@@ -787,7 +787,16 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     local alt; alt="$(einst "$1")"; local ein=""
     local hinweis=""; [ -n "$alt" ] && hinweis=" [Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
     if [ "$3" = "1" ]; then read -r -s -p "   $2$hinweis: " ein < /dev/tty; echo; else read -r -p "   $2$hinweis: " ein < /dev/tty; fi
+    ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
     if [ -n "$ein" ]; then setzen "$1" "$ein"; elif [ -z "$alt" ] && [ -n "${4:-}" ]; then setzen "$1" "$4"; fi
+  }
+  loeschen() { az functionapp config appsettings delete -g "$RG" -n "$APP" --setting-names "$@" -o none; }
+  # Schluessel gleich bei Stripe bzw. PayPal pruefen; bei Ablehnung erneut fragen (Enter = Zahlart weglassen)
+  stripe_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' -u "$1:" https://api.stripe.com/v1/balance)" = "200" ]; }
+  paypal_ok() {
+    local basis="https://api-m.sandbox.paypal.com"; [ "$(einst PAYPAL_MODUS)" = "live" ] && basis="https://api-m.paypal.com"
+    [ "$(curl -s -o /dev/null -w '%{http_code}' -u "$1:$2" -d grant_type=client_credentials "$basis/v1/oauth2/token")" = "200" ]
   }
   frage LXP_BENUTZER "LetterXpress-Benutzername" 0
   frage LXP_APIKEY "LetterXpress-API-Key" 1
@@ -797,6 +806,24 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   frage PAYPAL_GEHEIM "PayPal Secret" 1
   frage PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0 sandbox
+  while [ -n "$(einst STRIPE_GEHEIM)" ] && ! stripe_ok "$(einst STRIPE_GEHEIM)"; do
+    echo "   Stripe lehnt den Secret Key ab (falsch oder unvollstaendig kopiert?)."
+    echo "   Tipp: auf dashboard.stripe.com/apikeys den Schluessel anklicken (kopiert ihn ganz) und hier einfuegen."
+    read -r -s -p "   Stripe Secret Key erneut [Enter = Stripe weglassen]: " ein < /dev/tty; echo
+    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
+    if [ -z "$ein" ]; then loeschen STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM STRIPE_WEBHOOK_FUER; else echo "   (${#ein} Zeichen erhalten)"; setzen STRIPE_GEHEIM "$ein"; fi
+  done
+  [ -n "$(einst STRIPE_GEHEIM)" ] && echo "   Stripe-Schluessel geprueft: ok."
+  while [ -n "$(einst PAYPAL_CLIENT_ID)" ] && ! paypal_ok "$(einst PAYPAL_CLIENT_ID)" "$(einst PAYPAL_GEHEIM)"; do
+    echo "   PayPal lehnt Client-ID/Secret ab (falsch kopiert oder Modus sandbox/live vertauscht?)."
+    read -r -p "   PayPal Client-ID erneut [Enter = PayPal weglassen]: " ein < /dev/tty
+    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
+    if [ -z "$ein" ]; then loeschen PAYPAL_CLIENT_ID PAYPAL_GEHEIM; break; fi
+    setzen PAYPAL_CLIENT_ID "$ein"
+    read -r -s -p "   PayPal Secret erneut: " ein < /dev/tty; echo
+    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; setzen PAYPAL_GEHEIM "$ein"
+  done
+  [ -n "$(einst PAYPAL_CLIENT_ID)" ] && echo "   PayPal-Zugang geprueft: ok."
   frage PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 150
   frage PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 10
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"

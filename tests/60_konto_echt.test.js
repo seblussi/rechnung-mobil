@@ -164,6 +164,12 @@ module.exports = async ({ browser, basis, pr })=>{
       const r = !document.getElementById('einrBriefEigen') && kontoBriefe() && !kontoEigenerLxp();
       delete ini.werte.BRIEF_BENUTZER; delete ini.werte.BRIEF_APIKEY; return r; }));
   } else {
+    pr('Alpha mit Konto-Vorschau: eigene Zugangsdaten werden nicht genutzt, Briefe über das Guthaben', await p.evaluate(()=>{
+      const alt = iniCacheLaden, ini = alt() || { werte: {} };
+      iniCacheLaden = ()=> Object.assign({}, ini, { werte: Object.assign({}, ini.werte, { BRIEF_BENUTZER: 'x', BRIEF_APIKEY: 'y' }) });
+      const an = kontoBriefe() && !kontoEigenerLxp();
+      LS.set('konto_vorschau', false); const aus = !kontoBriefe() && kontoEigenerLxp(); LS.set('konto_vorschau', true);
+      iniCacheLaden = alt; return an && aus; }));
     await p.evaluate(()=> document.getElementById('einrBriefEigen').click()); await p.waitForTimeout(300);
     pr('„Eigenes LetterXpress-Konto nutzen“ zeigt die Zugangsfelder', await p.evaluate(()=> !!document.getElementById('einrLxpNutzer')));
   }
