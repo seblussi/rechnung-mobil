@@ -793,6 +793,12 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   }
   loeschen() { az functionapp config appsettings delete -g "$RG" -n "$APP" --setting-names "$@" -o none; }
   # Schluessel gleich bei Stripe bzw. PayPal pruefen; bei Ablehnung erneut fragen (Enter = Zahlart weglassen)
+  lxp_ok() { # wie der Verbindungstest der App: Testauftrag ohne Brief -> 401 = Zugang falsch
+    local body; body="$(LXPU="$1" LXPK="$2" python3 -c 'import os,json; print(json.dumps({"auth":{"username":os.environ["LXPU"],"apikey":os.environ["LXPK"],"mode":"test"}}))')"
+    local aus; aus="$(curl -s -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d "$body" https://api.letterxpress.de/v3/printjobs)"
+    local code="${aus##*$'\n'}"
+    [ "$code" != "401" ] && [ "$code" != "000" ] && ! printf '%s' "$aus" | grep -qiE 'unauthori|invalid.{0,20}(api|key|user|credential)'
+  }
   stripe_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' -u "$1:" https://api.stripe.com/v1/balance)" = "200" ]; }
   paypal_ok() {
     local basis="https://api-m.sandbox.paypal.com"; [ "$(einst PAYPAL_MODUS)" = "live" ] && basis="https://api-m.paypal.com"
@@ -806,6 +812,14 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   frage PAYPAL_GEHEIM "PayPal Secret" 1
   frage PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0 sandbox
+  while [ -n "$(einst LXP_BENUTZER)" ] && ! lxp_ok "$(einst LXP_BENUTZER)" "$(einst LXP_APIKEY)"; do
+    echo "   LetterXpress lehnt Benutzername oder API-Key ab (Gross-/Kleinschreibung, Leerzeichen?)."
+    read -r -p "   LetterXpress-Benutzername erneut [Enter = behalten]: " ein < /dev/tty
+    ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"; [ -n "$ein" ] && setzen LXP_BENUTZER "$ein"
+    read -r -s -p "   LetterXpress-API-Key erneut: " ein < /dev/tty; echo
+    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; [ -n "$ein" ] && setzen LXP_APIKEY "$ein"
+  done
+  [ -n "$(einst LXP_BENUTZER)" ] && echo "   LetterXpress-Zugang geprueft: ok."
   while [ -n "$(einst STRIPE_GEHEIM)" ] && ! stripe_ok "$(einst STRIPE_GEHEIM)"; do
     echo "   Stripe lehnt den Secret Key ab (falsch oder unvollstaendig kopiert?)."
     echo "   Tipp: auf dashboard.stripe.com/apikeys den Schluessel anklicken (kopiert ihn ganz) und hier einfuegen."
