@@ -278,7 +278,7 @@ function erstelleKern(deps) {
   // ---------- Nutzung (Wunsch 29.11.2026) ----------
   // a) ohne Einwilligung, weil es ohnehin ueber die Weiterleitung laeuft: erster Kontakt und letzter aktiver Tag je
   //    Konto-Pseudonym; durchgereichte Briefe (eigene LetterXpress-Zugaenge) je Monat und Zugangscode-Pseudonym.
-  // b) nur mit Einwilligung in der App: woechentliche Meldung OHNE Kennung (Partition "nutzung", 13 Monate).
+  // b) nur mit Einwilligung in der App: woechentliche Meldung OHNE Kennung (Partition "nutzung", wird nicht geloescht).
   const heute = () => new Date(jetzt()).toISOString();
   async function kontaktMerken(kid, alle) {
     try {
@@ -303,7 +303,7 @@ function erstelleKern(deps) {
     } catch (_) {}
   }
   // Statistik je Brief (Wunsch 29.11.2026): Art, Falltag (nur Datum), Dienst (Beginn, Dauer, Art), Uhrzeit des Versands.
-  // Keine Patientendaten, keine Namen; Pseudonym = Kuerzel des Zugangscodes bzw. Anfang des Konto-Hashes. Loeschung nach 25 Monaten.
+  // Keine Patientendaten, keine Namen; Pseudonym = Kuerzel des Zugangscodes bzw. Anfang des Konto-Hashes. Wird nicht geloescht (Wunsch 29.11.2026).
   const STAT_ARTEN = ['ls', 'pt', 'gkv', 'andere'];
   function statPruefen(x) {
     if (!x || typeof x !== 'object') return null;
@@ -630,7 +630,7 @@ function erstelleKern(deps) {
     }
     return r;
   }
-  // freiwillige Meldungen (ohne Kennung): letzte 7 Tage ~ aktive Installationen; aeltere als 13 Monate werden geloescht
+  // freiwillige Meldungen (ohne Kennung): letzte 7 Tage ~ aktive Installationen
   function nutzungAuswerten(zeilen) {
     const grenze7 = new Date(jetzt() - 7 * 864e5).toISOString(), grenze30 = new Date(jetzt() - 30 * 864e5).toISOString();
     const woche = zeilen.filter((e) => String(e.zeit) >= grenze7).map((e) => { try { return JSON.parse(e.inhalt || '{}'); } catch (_) { return {}; } });
@@ -693,10 +693,7 @@ function erstelleKern(deps) {
   }
   async function zugriffeAufraeumen() {
     const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
-    // freiwillige Nutzungsmeldungen nach 13 Monaten loeschen
-    try { if (speicherAn()) { const g = new Date(jetzt() - 396 * 864e5).toISOString(); for (const e of await speicher().partition('nutzung')) if (String(e.zeit) < g) await speicher().loeschen('nutzung', e.rowKey); } } catch (_) {}
-    // Brief-Statistik nach 25 Monaten loeschen
-    try { if (speicherAn()) { const g = new Date(jetzt() - 761 * 864e5).toISOString(); for (const e of await speicher().partition('briefstat')) if (String(e.zeit) < g) await speicher().loeschen('briefstat', e.rowKey); } } catch (_) {}
+    // Statistik (Nutzung, Brief-Statistik) wird bewusst NICHT geloescht (Wunsch 29.11.2026); nur das IP-Protokoll nach 7 Tagen.
   }
   const mitProtokoll = (bereich, fn) => async (request, context) => {
     const r = await fn(request, context);
