@@ -53,5 +53,24 @@ module.exports = async ({ browser, basis, pr })=>{
   // 3. LS: Auswahl beim Speichern bietet die weitere Adresse an
   const o = await p.evaluate(()=> lsEmpfaengerOptionen({ txtBName: 'Ruhe', txtAdresse1: 'A 1', txtAdresse2: 'B', txtPAdresse1: 'P 1', txtPAdresse2: 'Q', weitereAdressen: [{ art: 'angehoerige', name: 'Tochter', str: 'S 2', ort: 'O', empf: true }] }).map(x=> x.key + ':' + x.label));
   pr('Leichenschau: Empfänger-Auswahl enthält die weitere Adresse', o.some(x=> /^wa0:Angehörige: z\. Hd\. Tochter, S 2, O/.test(x)), o);
+  // Wunsch 29.11.2026: PLZ-Ort-Erkennung bei weiteren Adressen; „Sterbeort abw.“ uebernimmt die Adresse als abweichenden Sterbeort
+  const w = await p.evaluate(async ()=>{
+    ortErmitteln = async (plz)=> plz === '77652' ? 'Offenburg' : '';
+    ansichtMaske('ls'); await new Promise(r=> setTimeout(r, 800));
+    document.getElementById('btnWaNeu').click(); await new Promise(r=> setTimeout(r, 100));
+    const k = document.querySelector('[data-wakarte="0"]');
+    const arten = [...k.querySelectorAll('[data-waart]')].map(b=> b.textContent);
+    const set = (key, v)=>{ const e = k.querySelector('input[data-wak="' + key + '"]'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('str', 'Lindenweg 4'); set('ort', '77652');
+    k.querySelector('input[data-wak="ort"]').dispatchEvent(new Event('blur')); await new Promise(r=> setTimeout(r, 400));
+    const plz = document.querySelector('[data-wakarte="0"] input[data-wak="ort"]').value;
+    set('name', 'Pflegeheim Sonnenhof');
+    document.querySelector('[data-wakarte="0"] [data-waart="sterbeort"]').click(); await new Promise(r=> setTimeout(r, 300));
+    return { arten, plz, s1: document.getElementById('txtSterbeAdr1').value, s2: document.getElementById('txtSterbeAdr2').value,
+      offen: !document.getElementById('sterbeAbwFelder').classList.contains('versteckt'), karten: document.querySelectorAll('[data-wakarte]').length };
+  });
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/50_sterbeort.png' });
+  pr('Weitere Adresse: PLZ → Ort wird ergänzt (ohne Kilometer)', w.plz === '77652 Offenburg', w);
+  pr('Weitere Adresse „Sterbeort abw.“: als abweichender Sterbeort übernommen, Karte entfällt', w.arten.includes('Sterbeort abw.') && w.s1 === 'Lindenweg 4' && w.s2 === '77652 Offenburg' && w.offen && w.karten === 0, w);
   await p.context().close();
 };

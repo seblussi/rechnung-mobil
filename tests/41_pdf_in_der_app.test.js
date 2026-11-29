@@ -22,6 +22,26 @@ module.exports = async ({ browser, basis, pr })=>{
   });
   pr('PDF in der App erzeugt (kein Umweg über Microsoft) und abgelegt', r.kopf === '%PDF-' && r.pdfOk && r.msErst === 0, r);
   pr('Scheitert die App-Umwandlung, wandelt Microsoft um', r.msPdf >= 1, r);
+  // Wunsch 29.11.2026: PDF sofort zeigen, Ablegen/Eintragen im Hintergrund; nach dem Versand PDF schliessen
+  const v = await p.evaluate(async ()=>{
+    LS.set('seitenhilfe', false);
+    const t0 = Date.now(); let pdfAm = 0, sendenObj = null;
+    const altA = betaPdfAnzeigen; betaPdfAnzeigen = (o)=>{ if(!pdfAm){ pdfAm = Date.now() - t0; sendenObj = o.senden; } return altA(o); };
+    const f = ladeFaelle('pt')[0];
+    const erg = await betaFaelleHochladen([Object.assign({}, f, { art: 'pt', idx: 0 })]);
+    const fertigAm = Date.now() - t0;
+    betaPdfAnzeigen = altA;
+    const ansicht = document.getElementById('betaPdfAnsicht');
+    const offen = !!ansicht && ansicht.classList.contains('aktiv');
+    const bereit = sendenObj && sendenObj.bereit ? await sendenObj.bereit.then(x=> !!(x && x.renu), ()=> false) : null;
+    // Senden: Dialog nachgebildet (echt gesendet) -> Ansicht schliesst
+    const altD = briefSendenDialog; briefSendenDialog = async ()=> ({ gesendet: [{}], test: false });
+    ansicht.querySelector('[data-a="senden"]').click(); await new Promise(r=> setTimeout(r, 400));
+    briefSendenDialog = altD;
+    return { pdfAm, fertigAm, offen, bereit, fehler: (erg[0] || {}).fehler || '', zuNachSenden: !ansicht.classList.contains('aktiv') };
+  });
+  pr('PDF erscheint, bevor Ablegen und Eintragen fertig sind; danach ist die Rechnung bereit zum Senden', v.pdfAm > 0 && v.pdfAm < v.fertigAm && v.offen && v.bereit === true && !v.fehler, v);
+  pr('Nach dem Versand als Brief schließt die PDF-Ansicht', v.zuNachSenden, v);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
 };

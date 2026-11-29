@@ -97,6 +97,15 @@ module.exports = async ({ browser, basis, pr })=>{
   });
   const an = lxpAnfragen[0] && JSON.parse(lxpAnfragen[0].opt.body);
   pr('Brief: über das Betreiberkonto, 1,60 € abgebucht', brief.ok && brief.j.konto.preis === 160 && brief.j.konto.guthaben === 1840 && an && an.auth.username === 'betreiber' && an.auth.mode === 'live', brief);
+  // Wunsch 29.11.2026: Abbuchung sichtbar, Kosten im Sende-Dialog, Guthaben in der Rechnungsverwaltung
+  const anim = await p.waitForSelector('.konto-abbuchung', { timeout: 2500 }).then(()=> p.evaluate(()=> document.querySelector('.konto-abbuchung').textContent)).catch(()=> '');
+  pr('Nach dem Brief: Abbuchung „−1,60 €“ wird kurz eingeblendet', /−1,60 €/.test(anim) && /18,40/.test(anim), anim);
+  const kost = await p.evaluate(()=> kontoKostenText([2]));
+  pr('Sende-Dialog nennt Kosten und Guthaben', /Kosten: 1,60 €/.test(kost) && /Guthaben: 18,40 €/.test(kost), kost);
+  await p.evaluate(()=>{ ansichtRechnungenGesamt(); }); await p.waitForTimeout(800);
+  const chip = await p.evaluate(()=> (document.getElementById('kontoChip') || {}).textContent || '');
+  if(B) await p.screenshot({ path: B + '/kecht_chip.png', clip: { x: 0, y: 0, width: 412, height: 260 } });
+  pr('Rechnungsverwaltung zeigt das Guthaben', /Guthaben/.test(chip) && /18,40/.test(chip), chip);
   // Storno
   const sto = await p.evaluate(async (id)=>{ try{ const j = await lxpAuftrag('DELETE', String(id), 'live'); return { ok: true, j }; }catch(e){ return { ok: false, e: e.message }; } }, brief.j && brief.j.data.id);
   pr('Storno: 1,60 € wieder gutgeschrieben', sto.ok && sto.j.konto.gutschrift === 160 && sto.j.konto.guthaben === 2000, sto);

@@ -117,9 +117,14 @@ module.exports = async ({ browser, pr })=>{
     await p.evaluate(async ()=> (await navigator.serviceWorker.getRegistration()).update());
     await p.waitForSelector('#updateHinweis', { timeout: 60000 }); await p.waitForTimeout(4500); s = await stand();
     pr('entsperrt: kein Neuladen von selbst, oben „Update verfügbar“ mit „Neu laden“', s.seite === 'v9006' && s.wartet === true && /Update verfügbar/.test(s.hinweis || '') && /Neu laden/.test(s.hinweis || ''), s);
-    await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.evaluate(()=> window.appUpdateBeimSperren())]); await p.waitForLoadState('load'); await p.waitForTimeout(800);
+    // Wunsch 29.11.2026: weggeklickt -> beim naechsten Vordergrund wieder da; uebernommen nur mit „Neu laden“
+    const weg = await p.evaluate(()=>{ [...document.querySelectorAll('#updateHinweis button')].find(b=> b.getAttribute('aria-label') === 'Später').click(); return !document.getElementById('updateHinweis') && typeof window.appUpdateBeimSperren === 'undefined'; });
+    await p.evaluate(()=> document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300);
+    const wieder = await p.evaluate(()=> !!document.getElementById('updateHinweis'));
+    pr('weggeklickt: Hinweis kommt beim nächsten Öffnen wieder, kein Übernehmen beim Sperren', weg && wieder, { weg, wieder });
+    await Promise.all([p.waitForNavigation({ timeout: 60000 }), p.evaluate(()=> document.getElementById('updateJetzt').click())]); await p.waitForLoadState('load'); await p.waitForTimeout(800);
     await p.evaluate(()=> sessionStorage.removeItem('test_entsperrt')); s = await stand();
-    pr('beim Sperren: wartendes Update wird übernommen', s.seite === 'v9007' && s.caches.join() === 'update-test-9007', s);
+    pr('erst mit „Neu laden“: wartendes Update wird übernommen', s.seite === 'v9007' && s.caches.join() === 'update-test-9007', s);
     pr('keine Skriptfehler', fehler.length === 0, fehler.slice(0, 3));
     // ---- 7. Umstieg vom bisherigen Service Worker (bis v470 / v432: lud die Seite immer zuerst aus dem Netz) ----
     await c.close();

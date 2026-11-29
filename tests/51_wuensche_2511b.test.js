@@ -35,5 +35,21 @@ module.exports = async ({ browser, basis, pr })=>{
     return { offen, weg: !!document.querySelector('.offen-weg'), status: [...document.querySelectorAll('#gesamtListe .gs-rechts small')].map(x=> x.textContent) };
   });
   pr('Offene Rechnungen: „wird nicht bezahlt“ verschwindet aus der Liste (✕ vorhanden), bleibt in der Übersicht', o.offen.includes('Test5, A') && !o.offen.includes('Test6, A') && o.weg && o.status.includes('nicht bezahlt'), o);
+  // Wunsch 29.11.2026: ✕ ohne Rueckfrage, Zeile sofort weg, Speichern im Hintergrund
+  const sofort = await p.evaluate(async ()=>{
+    let aufgerufen = 0, fragen = 0, neu = 0;
+    const altA = betaOffenAusbuchen, altF = betaOverlay.frage, altG = ansichtRechnungenGesamt;
+    betaOffenAusbuchen = async (l, aus, opt)=>{ aufgerufen++; await new Promise(r=> setTimeout(r, 400)); return !!(aus && opt && opt.still); };
+    betaOverlay.frage = async ()=>{ fragen++; return true; };
+    ansichtRechnungenGesamt = async ()=>{ neu++; };
+    const z = document.querySelector('.offen-zeile');
+    const vorher = document.querySelector('details.offen-dash summary b').textContent;
+    z.querySelector('.offen-weg').click();
+    await new Promise(r=> setTimeout(r, 250));
+    const r = { sofortWeg: z.hidden, fragen, vorher, nachher: document.querySelector('details.offen-dash summary b').textContent };
+    await new Promise(r2=> setTimeout(r2, 500));
+    r.aufgerufen = aufgerufen; r.neu = neu;
+    betaOffenAusbuchen = altA; betaOverlay.frage = altF; ansichtRechnungenGesamt = altG; return r; });
+  pr('✕: ohne Rückfrage, Zeile sofort weg, Zähler angepasst, Speichern im Hintergrund', sofort.sofortWeg && sofort.fragen === 0 && sofort.aufgerufen === 1 && sofort.neu === 1 && sofort.vorher !== sofort.nachher, sofort);
   await p.context().close();
 };
