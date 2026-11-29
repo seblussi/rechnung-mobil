@@ -43,13 +43,19 @@ module.exports = async ({ browser, basis, pr })=>{
     betaOverlay.frage = async ()=>{ fragen++; return true; };
     ansichtRechnungenGesamt = async ()=>{ neu++; };
     const z = document.querySelector('.offen-zeile');
-    const vorher = document.querySelector('details.offen-dash summary b').textContent;
+    const vorher = document.querySelector('details.offen-dash summary b').textContent, h0 = z.offsetHeight, name = z.querySelector('b').textContent;
     z.querySelector('.offen-weg').click();
+    await new Promise(r=> setTimeout(r, 200));
+    const hMitte = z.offsetHeight;
     await new Promise(r=> setTimeout(r, 250));
-    const r = { sofortWeg: z.hidden, fragen, vorher, nachher: document.querySelector('details.offen-dash summary b').textContent };
+    const r = { sofortWeg: z.hidden, h0, hMitte, fragen, vorher, nachher: document.querySelector('details.offen-dash summary b').textContent, name };
     await new Promise(r2=> setTimeout(r2, 500));
     r.aufgerufen = aufgerufen; r.neu = neu;
-    betaOffenAusbuchen = altA; betaOverlay.frage = altF; ansichtRechnungenGesamt = altG; return r; });
-  pr('✕: ohne Rückfrage, Zeile sofort weg, Zähler angepasst, Speichern im Hintergrund', sofort.sofortWeg && sofort.fragen === 0 && sofort.aufgerufen === 1 && sofort.neu === 1 && sofort.vorher !== sofort.nachher, sofort);
+    betaOffenAusbuchen = altA; betaOverlay.frage = altF; ansichtRechnungenGesamt = altG;
+    // Neuzeichnen mit noch altem Stand der Uebersicht: die Zeile darf nicht wieder aufblitzen
+    await ansichtRechnungenGesamt('still'); await new Promise(r2=> setTimeout(r2, 300));
+    r.wiederDa = [...document.querySelectorAll('.offen-zeile:not([hidden]) b')].some(b=> b.textContent === r.name);
+    return r; });
+  pr('✕: ohne Rückfrage, Zeile gleitet weg und klappt zusammen (keine Leerstelle, kein Aufblitzen), Zähler angepasst, Speichern im Hintergrund', sofort.sofortWeg && sofort.hMitte < sofort.h0 && !sofort.wiederDa && sofort.fragen === 0 && sofort.aufgerufen === 1 && sofort.neu === 1 && sofort.vorher !== sofort.nachher, sofort);
   await p.context().close();
 };
