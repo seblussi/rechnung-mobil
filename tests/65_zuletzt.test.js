@@ -1,0 +1,47 @@
+// Reiter „Zuletzt“ (Wunsch 29.11.2026): schmale Datumsleiste, Pfeile links/rechts (am Ende ausgegraut), kein blaues Aufblitzen,
+// Antippen der Uhr: Dienst aendern wie auf der Startseite; Dienstzeit in der Uhr mit Abstand zum Strich
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
+  await oeffnen(p, basis); await appLaeuft(p); await p.waitForTimeout(1200);
+  await p.evaluate(()=>{ const n = [...document.querySelectorAll('button')].find(b=> /Nein, danke/.test(b.textContent)); if(n) n.click();
+    const T = 3600000, tag = (vorTagen, h)=>{ const d = new Date(); d.setHours(h, 0, 0, 0); d.setDate(d.getDate() - vorTagen); return d.getTime(); };
+    LS.set('fb_dienste_cache', { am: Date.now(), dienste: [
+      { von: tag(2, 18), bis: tag(2, 18) + 14 * T, art: 'Fahrdienst 1', arzt: 'Dr. Petra Pflaster' },
+      { von: tag(4, 8), bis: tag(4, 8) + 10 * T, art: 'Sitzdienst', arzt: '' },
+      { von: tag(6, 20), bis: tag(6, 20) + 6 * T, art: 'Fahrdienst 2', arzt: 'Dr. Uwe Umsicht' }] });
+    LS.set('fb_aerzte_historie', { am: Date.now(), namen: ['Dr. Petra Pflaster', 'Dr. Uwe Umsicht'] });
+    dsDienstWahl = null; ansichtLetzteDienste(); });
+  await p.waitForTimeout(1500);
+  const stand = ()=> p.evaluate(()=>{ const l = [...document.querySelectorAll('.fbl-tag')]; const pl = document.querySelector('.ds-pfeil.links'), pr = document.querySelector('.ds-pfeil.rechts');
+    const z = document.querySelector('.ds-ring-zeit'), ring = z && z.closest('.ds-ring');
+    return { chips: l.length, an: l.findIndex(x=> x.classList.contains('an')), links: pl ? !pl.disabled : null, rechts: pr ? !pr.disabled : null, sichtbar: !!pl && getComputedStyle(pl).display !== 'none' && !!pr && getComputedStyle(pr).display !== 'none',
+      text: z && z.textContent, breite: z && z.scrollWidth, ring: ring && ring.clientWidth, hoehe: (document.querySelector('.fbl-tag') || { offsetHeight: 0 }).offsetHeight,
+      tap: getComputedStyle(document.querySelector('.ds-ring-knopf')).webkitTapHighlightColor }; });
+  let s = await stand();
+  pr('Datumsleiste: alle Dienste, schmal, der aktuelle (neueste) gewählt', s.chips === 4 && s.an === 3 && s.hoehe <= 32, s);
+  pr('Pfeile links und rechts sichtbar; beim neuesten Dienst rechts ausgegraut', s.sichtbar && s.links === true && s.rechts === false, s);
+  pr('Uhr antippen: kein blaues Aufblitzen', /rgba\(0, 0, 0, 0\)|transparent/.test(s.tap), s.tap);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_aktuell.png' });
+  await p.evaluate(()=> document.querySelectorAll('.fbl-tag')[0].click()); await p.waitForTimeout(1200);
+  s = await stand();
+  pr('Ältesten Dienst in der Leiste antippen: gewählt, links ausgegraut, rechts aktiv', s.an === 0 && s.links === false && s.rechts === true, s);
+  pr('Dienstzeit in der Uhr mit Abstand zum Strich und innerhalb des Rings', /20:00\s*–\s*02:00/.test(s.text) && s.breite <= s.ring * 0.57, s);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_alt.png' });
+  await p.evaluate(()=> document.querySelector('.ds-pfeil.rechts').click()); await p.waitForTimeout(1000);
+  s = await stand();
+  pr('Pfeil rechts: nächster Dienst, Leiste zieht mit', s.an === 1, s);
+  // Uhr antippen -> Dialog wie auf der Startseite, vorbelegt
+  await p.evaluate(()=> document.querySelector('.ds-live.fb-letzte [data-live]').click()); await p.waitForSelector('.ld-kompakt'); await p.waitForTimeout(400);
+  const dlg = await p.evaluate(()=> ({ titel: document.querySelector('.beta-overlay.aktiv').textContent.slice(0, 40), von: document.getElementById('liveVon').value, bis: document.getElementById('liveBis').value, arzt: document.getElementById('liveArzt').value,
+    knopf: [...document.querySelectorAll('.beta-overlay.aktiv button')].map(b=> b.textContent).filter(t=> /Übernehmen|starten|beenden/.test(t)) }));
+  pr('Uhr antippen: „Dienst ändern“ wie auf der Startseite, mit Zeit und Arzt vorbelegt', /Dienst ändern/.test(dlg.titel) && dlg.von === '08:00' && dlg.bis === '18:00' && dlg.arzt === '' && JSON.stringify(dlg.knopf) === '["Übernehmen"]', dlg);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_dialog.png' });
+  await p.evaluate(()=>{ document.getElementById('liveArzt').value = 'Dr. Uwe Umsicht'; document.getElementById('liveBis').value = '19:00';
+    [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Übernehmen').click(); });
+  await p.waitForTimeout(1500);
+  const nach = await p.evaluate(()=>{ const c = LS.get('fb_dienste_cache', null).dienste; const x = c.find(d=> /Sitzdienst/.test(d.art)); return { arzt: x.arzt, std: (x.bis - x.von) / 3600000, wahl: dsDienstWahl, text: (document.querySelector('.ds-ring-zeit') || {}).textContent, an: [...document.querySelectorAll('.fbl-tag')].findIndex(t=> t.classList.contains('an')) }; });
+  pr('Übernehmen: Dienst geändert (Arzt, Ende), weiter derselbe Dienst gewählt', nach.arzt === 'Dr. Uwe Umsicht' && nach.std === 11 && /08:00\s*–\s*19:00/.test(nach.text) && nach.an === 1, nach);
+  pr('keine Skriptfehler', !p.fehler.length, p.fehler);
+  await p.context().close();
+};

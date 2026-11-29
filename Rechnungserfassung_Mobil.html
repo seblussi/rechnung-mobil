@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-yXuifA8Py5XcwgqmDoGV2MpvDtsf7CA47si0NGNSyQE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-Qg0Sg6yW69YjeqlD3cNw9nhQ+cvAldwyPV8ITlThTQI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -1819,6 +1819,14 @@ try{
   .ds-pfeil{display:none; position:absolute; top:50%; transform:translateY(-50%); z-index:3; width:40px; height:64px; border:0; border-radius:14px; background:var(--karte); color:var(--text); box-shadow:0 1px 6px rgba(0,0,0,.18); font:inherit; font-size:34px; font-weight:700; line-height:1; cursor:pointer; padding:0 0 4px;}
   .ds-pfeil.links{left:2px;} .ds-pfeil.rechts{right:2px;}
   .ds-pfeil:disabled{opacity:.3; cursor:default;}
+  /* Wunsch 29.11.2026: kein blaues Aufblitzen beim Antippen der Uhr; Datumsleiste im Reiter „Zuletzt“ */
+  .ds-ring-knopf{-webkit-tap-highlight-color:transparent;} .ds-ring-knopf:focus:not(:focus-visible){outline:none;}
+  .fbl-leiste{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin:0 0 2px; scrollbar-width:none; -webkit-overflow-scrolling:touch;}
+  .fbl-leiste::-webkit-scrollbar{display:none;}
+  .fbl-tag{flex:0 0 auto; height:30px; margin:0; padding:0 12px; border-radius:15px; border:1px solid var(--rand); background:var(--karte); color:var(--text); font:inherit; font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+  .fbl-tag small{font-weight:500; color:var(--text-schwach); font-size:11px;}
+  .fbl-tag.an{border-color:var(--ds-akzent, var(--ls-farbe)); background:color-mix(in srgb, var(--ds-akzent, var(--ls-farbe)) 16%, var(--karte));}
+  .fbl-tag.laeuft::after{content:' ●'; color:var(--ds-akzent, var(--ls-farbe));}
   .ds-ring-block.pfeile .ds-pfeil{display:block;}
   #app.ds-vergangen > :not(.ds-live):not(.ds-dienst-reihe), #app.ds-vergangen > .ds-dienst-reihe > .ds-dienst-start{filter:blur(3px) saturate(.6); opacity:.55; transition:filter .2s, opacity .2s; cursor:pointer;}
   #app.ds-vergangen > :not(.ds-live) *{pointer-events:none;} #app.ds-vergangen #dsLetzter{pointer-events:auto;}
@@ -1846,7 +1854,8 @@ try{
   .fbx-foerder{border:0; background:none; padding:0; margin:0; font:inherit; color:var(--ds-akzent, #d9861a); text-decoration:underline; cursor:pointer;}
   .ds-ring-unten{align-self:start; display:flex; flex-direction:column; align-items:center; gap:4px;}
   .ds-ring-zeit{font-family:var(--ds-display); font-weight:300; font-size:clamp(43px, 16.2vw, 67px); line-height:1; letter-spacing:-.02em; font-variant-numeric:lining-nums tabular-nums;}
-  .ds-ring-zeit.dienstzeit{font-size:clamp(26px, 9.2vw, 38px); font-weight:400; margin:6px 0 4px;}
+  .ds-ring-zeit.dienstzeit{font-size:clamp(24px, 8.4vw, 35px); font-weight:400; margin:6px 0 4px; letter-spacing:0; display:inline-flex; align-items:baseline; gap:.22em; white-space:nowrap;}
+  .ds-ring-zeit.dienstzeit .dz-strich{font-weight:300; color:var(--text-schwach); transform:translateY(-.04em);}
   .ds-ring-rest{font-size:14px; color:var(--text-schwach);}
   .ds-ring-grenzen{display:flex; justify-content:space-between; width:min(280px, 74vw); margin:2px auto 0; font-size:12px; color:var(--text-schwach); letter-spacing:.04em;}
   .ds-foerd{margin:20px 0 0; padding:14px 18px; border:1px solid var(--rand); border-radius:20px; display:flex; align-items:center; gap:14px; justify-content:space-between;}
@@ -24536,12 +24545,70 @@ function ansichtLetzteDienste(){
   dsAnsichtFb = true; dsUebersichtNachholen();
   if(!dsDienstWahl && !liveDienstAnzeige()){ const l = liveDienstLetzter(); if(l) dsDienstWahl = dsDienstSchluessel(l); }
   const info = designDienstInfo();
-  app.innerHTML = fbTabsHtml('letzte') + (info.modus === 'leer'
+  app.innerHTML = fbTabsHtml('letzte') + (info.modus === 'leer' ? '' : fbLetzteLeisteHtml()) + (info.modus === 'leer'
     ? '<div class="leer-hinweis" id="fbLetzteLeer">' + (liveFbLaeuft ? 'Letzte Dienste werden aus dem Fahrtenbuch gelesen …' : 'Noch kein Dienst – sobald einer läuft oder im Fahrtenbuch steht, erscheint er hier.') + '</div>'
     : '<div class="ds-live fb-letzte quer-breit">' + designRingBlockHtml(info) + designDienstHtml(info) + '<div class="sk-karte" id="skKarte"></div></div>');
   fbTabsWiring();
-  if(info.modus !== 'leer'){ try{ standortKarteZeichnen(info); }catch(_){} designDienstWiring(app); }
+  if(info.modus !== 'leer'){ try{ standortKarteZeichnen(info); }catch(_){} designDienstWiring(app); fbLetzteWiring(); }
   if(!liveFbLaeuft){ const vorher = liveFbLaeuft; liveAutoAuffrischen(); if(liveFbLaeuft && !vorher && info.modus === 'leer'){ const e = document.getElementById('fbLetzteLeer'); if(e) e.textContent = 'Letzte Dienste werden aus dem Fahrtenbuch gelesen …'; } }
+}
+// Wunsch 29.11.2026: schmale Leiste mit den Diensten (nur Datum), aelteste links -- wie die Pfeile (rechts = spaeter)
+function fbLetzteLeisteHtml(){
+  const liste = dsDienstListe(); if(liste.length < 2) return '';
+  const akt = dsDienstWahl || dsDienstSchluessel(liveDienstAnzeige());
+  const proTag = {}; liste.forEach(d=>{ const k = liveDienstFenster(d).tag.toDateString(); proTag[k] = (proTag[k] || 0) + 1; });
+  return '<div class="fbl-leiste" role="tablist" aria-label="Dienste">' + liste.map(d=>{
+    const fe = liveDienstFenster(d), t = fe.tag, k = dsDienstSchluessel(d), mehr = proTag[t.toDateString()] > 1;
+    return '<button type="button" class="fbl-tag' + (k === akt ? ' an' : '') + (d.aktuell ? ' laeuft' : '') + '" data-fbl="' + htmlEsc(k) + '" role="tab" aria-selected="' + (k === akt) + '">' +
+      DESIGN_WT[t.getDay()] + ' ' + zz2(t.getDate()) + '.' + zz2(t.getMonth() + 1) + '.' + (mehr ? ' <small>' + htmlEsc(d.von) + '</small>' : '') + '</button>'; }).join('') + '</div>';
+}
+function fbLetzteWiring(){
+  const l = document.querySelector('.fbl-leiste');
+  if(l){
+    l.querySelectorAll('[data-fbl]').forEach(b=> b.onclick = ()=>{ const z = dsDienstListe().find(x=> dsDienstSchluessel(x) === b.dataset.fbl); if(!z) return; dsDienstWahl = z.aktuell ? null : dsDienstSchluessel(z); ansichtLetzteDienste(); });
+    const an = l.querySelector('.fbl-tag.an'); if(an) l.scrollLeft = an.offsetLeft - (l.clientWidth - an.offsetWidth) / 2;
+  }
+  // Klick auf die Uhr: Dienst ansehen und aendern wie auf der Startseite (Nummer, Zeit, vertretener Arzt ...)
+  document.querySelectorAll('.ds-live.fb-letzte [data-live]').forEach(b=> b.onclick = ()=> fbLetzteBearbeiten());
+}
+async function fbLetzteBearbeiten(){
+  const d = dsDienstGewaehlt() || liveDienstAnzeige(); if(!d) return;
+  if(!d.letzter){ if(await liveDienstDialog()) ansichtLetzteDienste(); return; }   // laufender Dienst: wie auf der Startseite
+  if(await liveDienstDialog({ bearbeiten: d, speichern: (neu)=> fbLetzteSpeichern(d, neu) })) ansichtLetzteDienste();
+}
+// vergangenen Dienst aendern: Kopf im Fahrtenbuch (Datum, Zeit, Dienstart/Nummer, Arzt) und die gemerkten Dienste
+async function fbLetzteSpeichern(alt, neu){
+  const feA = liveDienstFenster(alt), feN = liveDienstFenster(neu);
+  const std = (t)=>{ const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); return m ? +m[1] + +m[2] / 60 : NaN; };
+  let imBuch = false;
+  if(typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet' && !window.DEMO_MODUS){
+    betaOverlay.zeigen('Dienst ändern'); betaOverlay.fortschritt(null); betaOverlay.schritt('Fahrtenbuch wird geändert …');
+    try{
+      const kx = await fbKontext(null), jahr = String(feA.tag.getFullYear());
+      const blatt = kx.info.blaetter.includes(jahr) ? jahr : kx.info.blaetter[kx.info.blaetter.length - 1];
+      const fb = await fbLesen(null, kx, blatt);
+      const b = fb.daten.bloecke.find(x=>{ const z = fbBlockZeitraum(x); return z && !z.nurTag && z.von.getTime() === feA.von.getTime(); });
+      if(b){
+        if(kx.info.blaetter.includes(jahr) && feN.tag.getFullYear() !== feA.tag.getFullYear()) throw new Error('Der Dienst liegt dann in einem anderen Jahr – bitte im Fahrtenbuch am PC verschieben.');
+        const z = b.zeileStart;
+        await gx(fb.token, 'PATCH', fb.blattUrl + "/range(address='A" + z + ':C' + (z + 1) + "')", {
+          numberFormat: [['0', 'dd.mm.yyyy', '@'], ['General', '@', '@']],
+          values: [[Math.floor(feN.tag.getMonth() / 3) + 1, fbSerial(feN.tag), fbZeitText({ s: std(neu.von), e: std(neu.bis) })], [null, fbDienstartText(neu.art, neu.schicht), neu.arzt || eigenerArztName()]] });
+        imBuch = true;
+      }
+      betaOverlay.schliessen();
+    }catch(e){ betaOverlay.schliessen(); await betaOverlay.meldung('Der Dienst konnte im Fahrtenbuch nicht geändert werden: ' + (e.message || e)); return false; }
+  }
+  // gemerkte Dienste nachziehen
+  const ersetzen = (x)=> Object.assign({}, x, { datum: neu.datum, von: neu.von, bis: neu.bis, art: neu.art, schicht: neu.schicht, arzt: neu.arzt, profilId: neu.profilId || x.profilId });
+  try{ const l = LS.get('live_dienst_letzt', null); if(l && dsDienstSchluessel(l) === dsDienstSchluessel(alt)) LS.set('live_dienst_letzt', Object.assign(ersetzen(l), { beendet: feN.bis.toISOString() })); }catch(_){}
+  try{ const c = LS.get('fb_dienste_cache', null); if(c && Array.isArray(c.dienste)){ c.dienste = c.dienste.map(x=> x.von === feA.von.getTime() ? Object.assign({}, x, { von: feN.von.getTime(), bis: feN.bis.getTime(), art: fbDienstartText(neu.art, neu.schicht), arzt: neu.arzt }) : x); LS.set('fb_dienste_cache', c); } }catch(_){}
+  try{ fbBuchJe.clear(); }catch(_){} try{ fbBuchCache = null; }catch(_){}
+  if(neu.arzt && typeof fbArztMerken === 'function') try{ fbArztMerken(neu.arzt); }catch(_){}
+  dsDienstWahl = dsDienstSchluessel(Object.assign({}, alt, neu));
+  if(typeof syncBaldSchreiben === 'function') syncBaldSchreiben();
+  appToastAnzeigen(imBuch ? 'Dienst geändert – auch im Fahrtenbuch.' : 'Dienst geändert.', 2500);
+  return true;
 }
 function liveDienstLetzter(){
   // juengster vergangener Dienst aus der Liste (Fahrtenbuch + zuletzt in der App gelaufener)
@@ -24661,8 +24728,10 @@ function liveAutoAuffrischen(){
 
 // Auswahl des Dienstes (Anklicken der Live-Anzeige)
 async function liveDienstDialog(opt){
-  const akt = (opt && opt.neu) ? null : liveDienstAktiv(), jetzt = new Date();
-  const vorschlag = akt || (liveAuto() ? liveDienstAuto() : null);
+  // Wunsch 29.11.2026: opt.bearbeiten = vergangener Dienst (Reiter „Zuletzt“), opt.speichern(neu) schreibt ihn zurueck
+  const bearb = (opt && opt.bearbeiten) || null;
+  const akt = (opt && (opt.neu || bearb)) ? null : liveDienstAktiv(), jetzt = new Date();
+  const vorschlag = bearb || akt || (liveAuto() ? liveDienstAuto() : null);
   let datumD = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate()); if(jetzt.getHours() < 8) datumD.setDate(datumD.getDate() - 1);
   let datum = vorschlag ? vorschlag.datum : liveIso(datumD);
   let art = vorschlag ? vorschlag.art : LS.get('fb_dienstart', 'Fahrdienst');
@@ -24672,7 +24741,7 @@ async function liveDienstDialog(opt){
   if(!vorschlag && !arzt){ try{ const ld = liveDienstLetzter(); arzt = (ld && ld.arzt) || ''; }catch(_){} }
   let fehler = '';
   // Foerderpauschale nur fuer diesen einen Dienst (Wunsch 20.11.2026)
-  const fwAlt = akt ? foerderEinzeln(foerderSchluessel(liveDienstFenster(akt).tag, akt.von)) : null;
+  const fwAlt = (akt || bearb) ? foerderEinzeln(foerderSchluessel(liveDienstFenster(akt || bearb).tag, (akt || bearb).von)) : null;
   const fw = { modus: fwAlt ? fwAlt.modus : 'auto', satz: fwAlt ? fwAlt.satz : NaN };
   const vorschlaege = ()=>{
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum), tag = m ? new Date(+m[1], +m[2] - 1, +m[3]) : datumD;
@@ -24685,7 +24754,7 @@ async function liveDienstDialog(opt){
   };
   const tagVon = ()=>{ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datum); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : datumD; };
   let passtJetzt = null;
-  if(!akt){ passtJetzt = liveSchichtJetzt(); if(passtJetzt){ datum = passtJetzt.datum; art = passtJetzt.art; profil = passtJetzt.profil || dwProfilPassend(art, '');
+  if(!akt && !bearb){ passtJetzt = liveSchichtJetzt(); if(passtJetzt){ datum = passtJetzt.datum; art = passtJetzt.art; profil = passtJetzt.profil || dwProfilPassend(art, '');
     if(passtJetzt.kandidaten.length === 1){ von = passtJetzt.von; bis = passtJetzt.bis; schicht = passtJetzt.label; } } }
   const mehrere = ()=> !!(passtJetzt && passtJetzt.kandidaten.length > 1 && art === passtJetzt.art && datum === passtJetzt.datum);
   const passendSet = ()=> mehrere() ? new Set(passtJetzt.kandidaten.map(k=> k.label)) : null;
@@ -24700,7 +24769,7 @@ async function liveDienstDialog(opt){
     const vs = vorschlaege();
     // kompakt, damit die Maske auf einen Handy-Bildschirm passt (Wunsch 17.11.2026): kurzer Hinweis, Tag + Zeit in einer Zeile,
     // vertretene Aerzte als eine waagrecht wischbare Reihe
-    const hinweis = (!akt && vorschlag ? 'Vorschlag automatisch erkannt (' + (vorschlag.auto === 'fahrtenbuch' ? 'Fahrtenbuch' : 'GKV-Fälle') + '). ' : '') + (akt && liveAuto() ? '„Dienst beenden“ schaltet zurück auf automatisch. ' : '') +
+    const hinweis = (bearb ? 'Änderungen werden auch im Fahrtenbuch eingetragen. ' : '') + (!akt && !bearb && vorschlag ? 'Vorschlag automatisch erkannt (' + (vorschlag.auto === 'fahrtenbuch' ? 'Fahrtenbuch' : 'GKV-Fälle') + '). ' : '') + (akt && liveAuto() ? '„Dienst beenden“ schaltet zurück auf automatisch. ' : '') +
         (passtJetzt && !mehrere() && schicht === passtJetzt.label && art === passtJetzt.art ? '<b>Vorausgewählt: ' + htmlEsc(passtJetzt.art + ' · ' + passtJetzt.label) + '</b> (' + passtJetzt.von + '–' + passtJetzt.bis + '). ' : '') +
         (mehrere() && !schicht ? '<b>Passt zur Uhrzeit</b> (orange) – bitte deine Nummer anklicken. ' : '');
     const html = '<div class="fb-dialog ld-kompakt">' +
@@ -24720,8 +24789,8 @@ async function liveDienstDialog(opt){
       (()=>{ const a0 = foerderRegel(tagVon(), fbDienstartText(art, schicht), { key: '-', von, schicht, profilId: profil }); return foerderWahlHtml(fw, 'Automatisch', a0.satz ? foerderZahlText(a0.satz) + ' €/h · ' + a0.grund : a0.grund); })() + '</div>';
     const kn = [{ label: 'Abbrechen', akt: 'nein' }];
     if(akt) kn.push({ label: 'Dienst beenden', akt: 'ende' });
-    kn.push({ label: akt ? 'Übernehmen' : 'Dienst starten', akt: 'ok', primaer: true });
-    const warte = betaOverlay.ergebnis(akt ? 'Dienst ändern' : 'Welcher Dienst?', html, kn);
+    kn.push({ label: (akt || bearb) ? 'Übernehmen' : 'Dienst starten', akt: 'ok', primaer: true });
+    const warte = betaOverlay.ergebnis((akt || bearb) ? 'Dienst ändern' : 'Welcher Dienst?', html, kn);
     const lesen = ()=>{ datum = (document.getElementById('liveDatum') || {}).value || datum; von = (document.getElementById('liveVon') || {}).value || ''; bis = (document.getElementById('liveBis') || {}).value || ''; arzt = grossKleinKorrigieren(String((document.getElementById('liveArzt') || {}).value || '').trim()); };
     document.querySelectorAll('.beta-overlay [data-lart]').forEach(b=> b.onclick = ()=>{ lesen(); art = b.dataset.lart; profil = b.dataset.dwp || ''; schicht = ''; const v = vorschlaege()[0]; if(v) [von, bis] = v.split('-'); betaOverlay.loesen && betaOverlay.loesen('neu'); });
     document.querySelectorAll('.beta-overlay [data-lzeit]').forEach(b=> b.onclick = ()=>{ const [v1, b1] = b.dataset.lzeit.split('-'); document.getElementById('liveVon').value = v1; document.getElementById('liveBis').value = b1;
@@ -24755,6 +24824,7 @@ async function liveDienstDialog(opt){
     betaOverlay.schliessen();
     try{ const fk = foerderSchluessel(tagVon(), von); if(fw.modus !== 'auto' || foerderEinzeln(fk)) foerderEinzelnSetzen(fk, fw); }catch(_){}
     if(!dienstSchichten(art, tagVon(), profil).length) schicht = '';
+    if(bearb) return !!(await opt.speichern({ datum, von, bis, art, arzt, schicht, profilId: profil }));
     LS.set('live_dienst', { datum, von, bis, art, arzt, schicht, profilId: profil, am: new Date().toISOString() }); syncBaldSchreiben();
     // ersetzt einen geaenderten Dienst (gleicher Tag, ueberlappend) bzw. legt ihn neu an
     try{ appDienstMerken({ datum, von, bis, art, arzt, schicht, profilId: profil }); }catch(_){}
@@ -25521,12 +25591,14 @@ function dsUhrBlaetternWiring(wurzel){
   const i = liste.findIndex(x=> dsDienstSchluessel(x) === akt);
   // nur Pfeile in Richtungen, in denen es einen Dienst gibt (Wunsch 22.11.2026: nicht ausgrauen, ganz weglassen)
   const frueher = liste.length && i !== 0, spaeter = i >= 0 && i < liste.length - 1;
-  block.insertAdjacentHTML('beforeend', (frueher ? '<button type="button" class="ds-pfeil links" aria-label="früherer Dienst">‹</button>' : '') +
-    (spaeter ? '<button type="button" class="ds-pfeil rechts" aria-label="späterer Dienst">›</button>' : ''));
+  // Reiter „Zuletzt“ (Wunsch 29.11.2026): Pfeile immer links und rechts, ohne weiteren Dienst ausgegraut
+  const imFb = !!block.closest('.ds-live.fb-letzte');
+  block.insertAdjacentHTML('beforeend', (frueher || imFb ? '<button type="button" class="ds-pfeil links" aria-label="früherer Dienst"' + (frueher ? '' : ' disabled') + '>‹</button>' : '') +
+    (spaeter || imFb ? '<button type="button" class="ds-pfeil rechts" aria-label="späterer Dienst"' + (spaeter ? '' : ' disabled') + '>›</button>' : ''));
   block.classList.toggle('pfeile', dsPfeileAn || !!document.querySelector('.ds-live.fb-letzte') || (()=>{ try{ return !!designDienstInfo().letzter; }catch(_){ return false; } })());
   const pl = block.querySelector('.ds-pfeil.links'), pr = block.querySelector('.ds-pfeil.rechts');
-  if(pl) pl.onclick = (e)=>{ e.stopPropagation(); dsDienstBlaettern(-1); };
-  if(pr) pr.onclick = (e)=>{ e.stopPropagation(); dsDienstBlaettern(1); };
+  if(pl) pl.onclick = (e)=>{ e.stopPropagation(); if(!pl.disabled) dsDienstBlaettern(-1); };
+  if(pr) pr.onclick = (e)=>{ e.stopPropagation(); if(!pr.disabled) dsDienstBlaettern(1); };
   // waagerecht wischen: beim ersten Mal nur die Pfeile zeigen, danach einen Dienst weiter (nach rechts wischen = frueher)
   let x0 = null, y0 = 0, gewischt = false;
   block.addEventListener('pointerdown', (e)=>{ x0 = e.clientX; y0 = e.clientY; gewischt = false; });
@@ -25634,7 +25706,7 @@ function dsUhrEinpassen(wurzel){
   (wurzel || document).querySelectorAll('.ds-ring .ds-ring-zeit').forEach(z=>{
     const ring = z.closest('.ds-ring'); if(!ring || !ring.clientWidth) return;
     z.style.fontSize = '';
-    const max = ring.clientWidth * (z.classList.contains('dienstzeit') ? 0.66 : 0.6), w = z.scrollWidth;
+    const max = ring.clientWidth * (z.classList.contains('dienstzeit') ? 0.56 : 0.6), w = z.scrollWidth;
     if(w > max){ const fs = parseFloat(getComputedStyle(z).fontSize); z.style.fontSize = Math.floor(fs * max / w) + 'px'; }
   });
 }
@@ -25801,7 +25873,8 @@ function designRingHtml(info){
       '<text class="ds-ring-grenze"><textPath href="#dsRingTpBis" startOffset="100%" text-anchor="end">' + designUhr(fe.bis) + '</textPath></text>';
   }
   // vergangener Dienst (letzter/geblaettert, Wunsch 22.11.2026): gross die Dienstzeit statt der aktuellen Uhrzeit
-  const gross = info.aelter && fe ? designUhr(fe.von) + '–' + designUhr(fe.bis) : designUhr(info.jetzt);
+  // Wunsch 29.11.2026: Beginn und Ende mit Abstand zum Strich (der Strich ragte in die Ziffern)
+  const gross = info.aelter && fe ? '<span class="dz-von">' + designUhr(fe.von) + '</span><span class="dz-strich" aria-label="bis">–</span><span class="dz-bis">' + designUhr(fe.bis) + '</span>' : designUhr(info.jetzt);
   const unter = info.modus === 'leer' ? 'Dienst wählen' : designRestText(info);
   // Gesamtsumme aller Faelle (GKV + PT + LS), laufend mit jeder Aktualisierung (Wunsch 21.11.2026); die Sammelerfassung daneben
   let gesamt = 0;
