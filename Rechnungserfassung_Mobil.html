@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-Qg0Sg6yW69YjeqlD3cNw9nhQ+cvAldwyPV8ITlThTQI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-cT37WqGY2ox4IYqypr15CEyZIXGf0YGCLbCFW1VRsP8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -6895,6 +6895,7 @@ function ansichtStart(){
           (!LS.get('einrichtung_fertig', false) && !einrSchonEingerichtet()))){ ansichtEinrichtung(); return; } }catch(_){}   // ohne abgeschlossene Einrichtung kein Zugriff auf die App
   // App-Sperre ist freiwillig: noch keine eingerichtet -> einmal empfehlen ("Ohne App-Sperre weiter" moeglich)
   try{ if(LS.get('einrichtung_gesehen', false)) setTimeout(()=> alphaZugestimmt() ? (typeof AppSperre !== 'undefined' && AppSperre.pflichtPruefen()) : alphaZustimmungPruefen(), 300); }catch(_){}
+  try{ nutzungStart(); }catch(_){}
   einstellungenOffen = false;
   vorbereiteRuecksprung = ()=>{ ruecksprungAusEinstellungen = ()=>ansichtStart(); };
   // Dienst ist inzwischen vorbei (ohne "Dienst beenden"): vorgemerkte Fahrtenbuch-Statistik still nachholen
@@ -11138,7 +11139,7 @@ async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso){
   const base64 = await blobAlsBase64(pdfBlob);
   const koerper = {
     ...(konto ? { _konto: kontoSchluessel(true), _modus: test ? 'test' : 'live' } : { auth: { username: w.BRIEF_BENUTZER, apikey: w.BRIEF_APIKEY, mode: test ? 'test' : 'live' } }),
-    letter: { base64_file: base64, base64_file_checksum: md5Hex(base64), filename_original: dateiname + '.pdf',
+    letter: { base64_file: base64, base64_file_checksum: md5Hex(base64), filename_original: (String(dateiname || 'brief').normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'brief') + '.pdf',
               specification: { color: '1', mode: 'simplex', shipping: 'national' } }
   };
   if(versandDatumIso) koerper.letter.dispatch_date = versandDatumIso; // yyyy-mm-dd, muss in der Zukunft liegen
@@ -11159,6 +11160,7 @@ async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso){
     const kurz = /<html/i.test(txt) ? txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : txt;
     throw new Error('Versand abgelehnt (HTTP ' + r.status + ', über ' + host + '): ' + kurz.slice(0, 300) + ' – es wurde nichts verschickt.');
   }
+  if(!test) try{ nutzungBriefGezaehlt(); }catch(_){}
   if(konto && j && j.konto){ try{ LS.set('konto_guthaben', j.konto.guthaben); kontoAuftragMerken(j.data && j.data.id, dateiname); if(!test) setTimeout(()=> kontoAbbuchungZeigen(j.konto.preis, j.konto.guthaben), 300); }catch(_){} }
   return j || txt;
 }
@@ -11277,7 +11279,7 @@ async function betaBriefeVersenden(liste, frage, opts){
     for(const o of offen){
       let antwort;
       try{
-        antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.name, test, opts.versandDatumIso);
+        antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.renu || 'Rechnung', test, opts.versandDatumIso);   // Dateiname bei LetterXpress: Rechnungsnummer, nie der Patientenname (Wunsch 29.11.2026)
       }catch(err){ ergebnis.fehler.push(o.e.name + ': ' + (err.message || err)); continue; }
       if(!vermerken){ ergebnis.gesendet.push(o.e); continue; }
       try{
@@ -16220,6 +16222,58 @@ function betaProfileWiring(neuZeichnen){
   document.querySelectorAll('.gkv-profil-neu').forEach(b=> b.onclick = async ()=>{ if(await gkvProfilBearbeiten(null)) neuZeichnen(); });
 }
 
+// ---------- Nutzungsstatistik (Wunsch 29.11.2026) ----------
+// Nur mit Einwilligung (Haekchen startet leer, § 25 TDDDG): hoechstens einmal pro Woche eine Meldung OHNE Kennung und
+// ohne Patientendaten an die Weiterleitung. Ohne Einwilligung wertet der Betreiber nur aus, was ohnehin ueber die
+// Weiterleitung laeuft (Briefe, Guthaben, erster/letzter Kontakt des Guthabenkontos).
+function nutzungErlaubt(){ return LS.get('nutzung_erlaubt', null) === true; }
+function nutzungWahlHtml(){
+  const an = nutzungErlaubt();
+  return '<div class="pos-stil-wahl live-wahl" style="margin-top:10px;"><label class="pos-stil-option' + (an ? ' an' : '') + '"><input type="checkbox" id="chkNutzung"' + (an ? ' checked' : '') + '>' +
+    '<span><b>Anonyme Nutzungsstatistik senden</b><small>Hilft bei der Weiterentwicklung. Höchstens einmal pro Woche, ohne Kennung und ohne Patientendaten: ' +
+    'App-Version, Gerätetyp, Monat der Einrichtung, Anzahl Briefe und Fälle, ob Guthabenkonto bzw. Abo genutzt werden. Jederzeit abschaltbar.</small></span></label></div>';
+}
+function nutzungSetzen(an){
+  LS.set('nutzung_erlaubt', !!an);
+  if(an){ if(!LS.get('nutzung_seit', null)) LS.set('nutzung_seit', heuteIso().slice(0, 7)); setTimeout(()=>{ nutzungMelden().catch(()=>{}); }, 1500); }
+  else { LS.set('nutzung_seit', null); LS.set('nutzung_briefe', null); LS.set('nutzung_gesendet', null); }
+}
+document.addEventListener('change', (e)=>{ const c = e.target; if(c && c.id === 'chkNutzung'){ nutzungSetzen(c.checked); const o = c.closest('.pos-stil-option'); if(o) o.classList.toggle('an', c.checked); } });
+function nutzungBriefGezaehlt(){ if(nutzungErlaubt()) LS.set('nutzung_briefe', (+LS.get('nutzung_briefe', 0) || 0) + 1); }
+async function nutzungMelden(){
+  if(!nutzungErlaubt() || window.DEMO_MODUS || navigator.onLine === false) return false;
+  if(Date.now() - (+LS.get('nutzung_gesendet', 0) || 0) < 7 * 864e5) return false;
+  const w = ((iniCacheLaden() || {}).werte) || {}; let basis = ''; try{ basis = lxpBasisUrl(w); }catch(_){} if(!basis) return false;
+  const ua = navigator.userAgent || '';
+  const geraet = /Android/i.test(ua) ? 'android' : /iPhone|iPad|iPod/i.test(ua) ? 'ios' : /Windows|Macintosh|Linux|CrOS/i.test(ua) ? 'desktop' : 'andere';
+  let faelle = 0; try{ faelle = ladeFaelle('ls').length + ladeFaelle('pt').length + (typeof gkvFaelleLaden === 'function' ? gkvFaelleLaden().length : 0); }catch(_){}
+  const nutzung = { app: window.APP_KONFIG ? 'launch' : 'alpha', version: APP_VERSION, installiert: LS.get('nutzung_seit', '') || '', geraet,
+    abo: false, aboSeit: '', konto: typeof kontoBriefe === 'function' ? !!kontoBriefe() : false, briefe: +LS.get('nutzung_briefe', 0) || 0, faelle };
+  const r = await fetch(basis + '/konto/nutzung', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lxpMitZugang({ nutzung }, w)) });
+  if(r.ok){ LS.set('nutzung_gesendet', Date.now()); return true; }
+  return false;
+}
+// beim Start: einmal fragen (beide Antworten gleichwertig), danach hoechstens woechentlich melden
+function nutzungStart(){
+  if(window.DEMO_MODUS) return;
+  setTimeout(()=>{ nutzungMelden().catch(()=>{}); }, 8000);
+  if(LS.get('nutzung_erlaubt', null) !== null || !LS.get('einrichtung_gesehen', false)) return;
+  if(navigator.webdriver && !window.__nutzungFrage) return;   // automatisierte Tests: Frage nur, wenn ein Test sie ausdruecklich will
+  setTimeout(async ()=>{
+    try{
+      if(LS.get('nutzung_erlaubt', null) !== null || (typeof alphaZugestimmt === 'function' && !alphaZugestimmt())) return;
+      if(document.querySelector('.beta-overlay.aktiv, .as-dialog, #appCodeTor, #alphaPflicht') || !aktuelleAnsichtIstHauptbildschirm) return;
+      const a = await betaOverlay.ergebnis('Nutzungsstatistik',
+        'Darf die App eine <b>anonyme Nutzungsstatistik</b> senden? Das hilft bei der Weiterentwicklung.<br><br>' +
+        '<span style="font-size:13.5px;">Höchstens einmal pro Woche, ohne Kennung und ohne Patientendaten: App-Version, Gerätetyp, Monat der Einrichtung, Anzahl Briefe und Fälle, ob Guthabenkonto bzw. Abo genutzt werden. ' +
+        'Du kannst das jederzeit unter Einstellungen › Datenschutz &amp; Haftung ändern.</span>',
+        [{ label: 'Nein, danke', akt: 'nein' }, { label: 'Ja, senden', akt: 'ja' }]);
+      betaOverlay.schliessen();
+      if(a === 'ja' || a === 'nein') nutzungSetzen(a === 'ja');
+    }catch(_){}
+  }, 4000);
+}
+
 // ---------- Datenschutz & Haftung (Einstellungen, spaeter Einrichtung) ----------
 const LXP_AVV_LINK = 'https://www.letterxpress.de/storage/downloads/Auftragsverarbeitung.pdf';
 const MS_DPA_LINK = 'https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA';
@@ -16247,6 +16301,7 @@ function betaHaftungHtml(){
         <p>Vor dem Einsatz mit echten Patientendaten wird eine rechtliche bzw. datenschutzrechtliche Beratung
         empfohlen (z. B. Datenschutzbeauftragter, Landesärztekammer).</p>
       </div>
+      ${nutzungWahlHtml()}
     </div>`;
 }
 
@@ -24592,7 +24647,7 @@ async function fbLetzteSpeichern(alt, neu){
       const fb = await fbLesen(null, kx, blatt);
       const b = fb.daten.bloecke.find(x=>{ const z = fbBlockZeitraum(x); return z && !z.nurTag && z.von.getTime() === feA.von.getTime(); });
       if(b){
-        if(kx.info.blaetter.includes(jahr) && feN.tag.getFullYear() !== feA.tag.getFullYear()) throw new Error('Der Dienst liegt dann in einem anderen Jahr – bitte im Fahrtenbuch am PC verschieben.');
+        if(kx.info.blaetter.includes(jahr) && feN.tag.getFullYear() !== feA.tag.getFullYear()) throw new Error('Einen Dienst in ein anderes Jahr verschieben kann die App noch nicht – bitte den Dienst dort neu anlegen.');
         const z = b.zeileStart;
         await gx(fb.token, 'PATCH', fb.blattUrl + "/range(address='A" + z + ':C' + (z + 1) + "')", {
           numberFormat: [['0', 'dd.mm.yyyy', '@'], ['General', '@', '@']],
@@ -25290,8 +25345,16 @@ async function ansichtBetreiberStatistik(opt){
     '<div class="kt-k"><div class="kt-t">Je Monat</div>' + (j.monate.length ? tab(['Monat', 'Aktive Konten', 'Aufladungen', 'Eingezahlt', 'Briefe', 'Seiten', 'Briefumsatz', 'Stornos'],
       j.monate.map(m=> [m.monat, m.konten, m.aufladungen, kontoCent(m.eingezahlt), m.briefe, m.seiten, kontoCent(m.briefumsatz), m.stornos])) : '<p class="kt-h">Noch keine Buchungen.</p>') + '</div>' +
     '<div class="kt-k"><div class="kt-t">Je Konto (pseudonym)</div><p class="kt-h" style="margin-top:0;">Kennung = Anfang des Konto-Hashes. Wer dahintersteht, weiß nur der Nutzer selbst (und der Zahlungsdienst bei Aufladungen).</p>' +
-      (j.kontenDetail && j.kontenDetail.length ? tab(['Kennung', 'Briefe', 'Seiten', 'Stornos', 'Aufladungen', 'Eingezahlt', 'Guthaben', 'Seit', 'Zuletzt', 'Briefe je Monat'],
-        j.kontenDetail.map(k=> [k.pseudonym, k.briefe, k.seiten, k.stornos, k.aufladungen, kontoCent(k.eingezahlt), kontoCent(k.guthaben), d(k.seit), d(k.zuletzt), Object.entries(k.briefeJeMonat || {}).sort().reverse().slice(0, 6).map(([m, n])=> m.slice(5) + '/' + m.slice(2, 4) + ': ' + n).join(' · ')])) : '<p class="kt-h">Noch keine Konten.</p>') + '</div>' +
+      (j.kontenDetail && j.kontenDetail.length ? tab(['Kennung', 'Erster Kontakt', 'Zuletzt aktiv', 'Erste Aufladung', 'Briefe', 'Seiten', 'Stornos', 'Aufladungen', 'Eingezahlt', 'Guthaben', 'Seit', 'Zuletzt', 'Briefe je Monat'],
+        j.kontenDetail.map(k=> [k.pseudonym, d(k.ersterKontakt), d(k.zuletztAktiv), d(k.ersteAufladung), k.briefe, k.seiten, k.stornos, k.aufladungen, kontoCent(k.eingezahlt), kontoCent(k.guthaben), d(k.seit), d(k.zuletzt), Object.entries(k.briefeJeMonat || {}).sort().reverse().slice(0, 6).map(([m, n])=> m.slice(5) + '/' + m.slice(2, 4) + ': ' + n).join(' · ')])) : '<p class="kt-h">Noch keine Konten.</p>') + '</div>' +
+    // Wunsch 29.11.2026: durchgereichte Briefe (eigene LetterXpress-Zugaenge) und freiwillige Nutzungsmeldungen
+    '<div class="kt-k"><div class="kt-t">Durchgereichte Briefe (eigene LetterXpress-Zugänge)</div><p class="kt-h" style="margin-top:0;">Je Monat und Zugangscode (nur als Kürzel, ohne Namen).</p>' +
+      ((j.durchleitung || []).length ? tab(['Monat', 'Briefe', 'Seiten', 'Testbriefe', 'Je Code'], j.durchleitung.map(m=> [m.monat, m.briefe, m.seiten, m.testbriefe, Object.entries(m.codes || {}).map(([c, n])=> c + ': ' + n).join(' · ')]))
+        : '<p class="kt-h">Noch keine (wird ab Weiterleitung mit diesem Stand gezählt).</p>') + '</div>' +
+    (()=>{ const n = j.nutzung; if(!n) return ''; const liste = (o)=> Object.entries(o || {}).sort((a, b)=> b[1] - a[1]).map(([k, v])=> k + ' ' + v).join(' · ') || '–';
+      return '<div class="kt-k"><div class="kt-t">Nutzung (freiwillig, ohne Kennung)</div><p class="kt-h" style="margin-top:0;">Nur Geräte mit Einwilligung, höchstens eine Meldung pro Woche – die letzten 7 Tage entsprechen etwa den aktiven Installationen.</p>' +
+        tab(['', ''], [['Meldungen 7 / 30 Tage', n.meldungen7 + ' / ' + n.meldungen30], ['App', liste(n.apps)], ['Versionen', liste(n.versionen)], ['Geräte', liste(n.geraete)], ['Eingerichtet (Monat)', liste(n.installiert)],
+          ['Mit Guthabenkonto', n.mitKonto], ['Mit Abo', n.mitAbo + (Object.keys(n.aboSeit || {}).length ? ' (seit ' + liste(n.aboSeit) + ')' : '')], ['Briefe gesamt / Median je Gerät', n.briefeSumme + ' / ' + n.briefeMedian], ['Fälle auf den Geräten', n.faelleSumme]]) + '</div>'; })() +
     '<div class="kt-k"><div class="kt-t">Zugriffe der letzten 24 Stunden</div>' +
       (z ? '<p class="kt-h" style="margin-top:0;">' + z.anfragen + ' Anfragen von ' + z.ipAdressen + ' IP-Adressen, davon ' + z.abgelehnt + ' abgelehnt. Protokoll wird nach 7 Tagen gelöscht.</p>' +
         (z.top.length ? tab(['IP-Adresse', 'Anfragen', 'Abgelehnt', 'Bereiche', 'Zuletzt'], z.top.map(a=> [a.ip, a.anfragen, a.abgelehnt, a.bereiche, dz(a.letzte)])) : '')

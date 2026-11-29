@@ -12,6 +12,15 @@ Buchungen: Art, Betrag, Zeit, Seitenzahl und Auftragsnummer.
 - Das Konto ist der SHA-256-Hash eines Zufallsschlüssels aus der App.
 - Es gibt keine Namen, keine E-Mail-Adressen, keine IP-Adressen und keine Briefinhalte.
 - Jede Nacht wird eine Sicherung im Container `sicherung` abgelegt. Sie wird 90 Tage aufbewahrt.
+- Stripe-Sitzungs- und PayPal-Auftragsnummern stehen nur als Prüfsumme in der Tabelle (Doppelbuchungen werden
+  trotzdem erkannt). Der Dateiname an LetterXpress enthält nur die Rechnungsnummer, nie einen Patientennamen.
+
+## Sicherheitswarnungen
+
+Das Skript fragt einmal nach einer E-Mail-Adresse (App-Einstellung `ALARM_EMAIL`) und richtet kostenlose
+Azure-Warnungen ein: Einstellungen geändert oder ausgelesen, Funktion geändert, Hochladen mit Basis-Zugangsdaten
+wieder erlaubt, Schlüssel des Speicherkontos abgerufen, neue Zugriffsrechte im Abonnement. Hochladen mit
+Basis-Zugangsdaten ist nur während des Skripts erlaubt. Beim Ausführen des Skripts kommen diese Mails ebenfalls.
 
 ## Einrichten
 
@@ -75,6 +84,15 @@ Die Antwort enthält:
 - je Monat: Aufladungen, Briefe, Seiten, Briefumsatz und aktive Konten
 
 Test-Buchungen sind dabei nicht mitgezählt.
+
+Seit 29.11.2026 zusätzlich:
+
+- **Ohne Einwilligung** (läuft ohnehin über die Weiterleitung): je Konto-Pseudonym der erste Kontakt, der letzte
+  aktive Tag und die erste Aufladung; durchgereichte Briefe mit eigenen LetterXpress-Zugängen je Monat und
+  Zugangscode-Kürzel (ohne Code, ohne Benutzername).
+- **Nur mit Einwilligung in der App** (Häkchen leer voreingestellt): höchstens wöchentlich eine Meldung ohne
+  Kennung (App, Version, Gerätetyp, Monat der Einrichtung, Abo, Guthabenkonto ja/nein, Anzahl Briefe und Fälle).
+  Wird nach 13 Monaten gelöscht.
 
 ## Offen, bevor echtes Geld fließt
 

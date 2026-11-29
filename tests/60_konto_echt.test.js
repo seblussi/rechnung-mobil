@@ -157,6 +157,8 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=>{ document.getElementById('bsSchluessel').value = 'stat-1'; [...document.querySelectorAll('button')].find(b=> b.textContent === 'Anzeigen').click(); });
     await p.waitForFunction(()=> /Je Konto/.test(app.textContent), null, { timeout: 8000 }).catch(()=>{});
     k = await p.evaluate(()=> ({ t: app.textContent, zeilen: document.querySelectorAll('.bs-tab tbody tr').length, gemerkt: !!LS.get('betreiber_statistik_schluessel', '') }));
+    pr('Betreiber-Statistik: erster Kontakt / zuletzt aktiv je Konto, durchgereichte Briefe, freiwillige Nutzung', /Erster Kontakt/.test(k.t) && /Zuletzt aktiv/.test(k.t) && /Durchgereichte Briefe/.test(k.t) && /Nutzung \(freiwillig, ohne Kennung\)/.test(k.t), k.t.slice(0, 200));
+    if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik.png', fullPage: true });
     pr('Betreiber-Statistik: Überblick, Monate, Konten pseudonym, Zugriffe je IP', /Konten/.test(k.t) && /Je Monat/.test(k.t) && /Je Konto \(pseudonym\)/.test(k.t) && /Zugriffe der letzten 24 Stunden/.test(k.t) && /127\.0\.0\.1|unbekannt/.test(k.t) && k.zeilen >= 3 && k.gemerkt, { z: k.zeilen, t: k.t.slice(0, 300) });
     if(B) await p.screenshot({ path: B + '/kecht_9.png', fullPage: true });
   }

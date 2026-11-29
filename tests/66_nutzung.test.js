@@ -1,0 +1,31 @@
+// Nutzungsstatistik (Wunsch 29.11.2026): nur mit Einwilligung (Haekchen leer voreingestellt), Meldung ohne Kennung,
+// hoechstens woechentlich; Frage beim Start mit gleichwertigen Antworten; abschaltbar.
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
+  await oeffnen(p, basis); await appLaeuft(p); await p.waitForTimeout(1200);
+  await p.evaluate(()=>{ const n = [...document.querySelectorAll('button')].find(b=> /Nein, danke/.test(b.textContent)); if(n) n.click(); LS.set('nutzung_erlaubt', null); ansichtEinstellungen(); });
+  await p.waitForTimeout(800);
+  const e0 = await p.evaluate(()=>{ const c = document.getElementById('chkNutzung'); return { da: !!c, an: c && c.checked }; });
+  pr('Einstellungen: Schalter „Anonyme Nutzungsstatistik senden“, leer voreingestellt', e0.da && e0.an === false, e0);
+  // Frage beim Start
+  await p.evaluate(()=>{ try{ localStorage.setItem('beta_zustimmung', ALPHA_BED_VERSION); LS.set('alpha_zustimmung', { version: ALPHA_BED_VERSION, am: new Date().toISOString() }); }catch(_){} window.DEMO_MODUS = false; window.__nutzungFrage = true; LS.set('einrichtung_gesehen', true); ansichtStart(); aktuelleAnsichtIstHauptbildschirm = true;
+    window.__gesendet = []; window.__fetchAlt = window.fetch; window.fetch = async (u, o)=>{ if(/\/konto\/nutzung$/.test(String(u))){ window.__gesendet.push(JSON.parse(o.body)); return new Response('{"ok":true}', { status: 200 }); } return window.__fetchAlt(u, o); };
+    lxpBasisUrl = ()=> 'https://beispiel.azurewebsites.net/api'; nutzungStart(); });
+  await p.waitForTimeout(4600);
+  const f = await p.evaluate(()=>{ const o = document.querySelector('.beta-overlay.aktiv'); const k = o ? [...o.querySelectorAll('button')].filter(b=> /Nein, danke|Ja, senden/.test(b.textContent)) : [];
+    return { text: o ? o.textContent.slice(0, 80) : '', knoepfe: k.map(b=> b.textContent), primaer: k.some(b=> b.classList.contains('primaer') || b.classList.contains('btn-primaer')) }; });
+  pr('Beim Start einmal gefragt, „Nein, danke“ und „Ja, senden“ gleichwertig', /Nutzungsstatistik/.test(f.text) && f.knoepfe.length === 2 && !f.primaer, f);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/nutzung_frage.png' });
+  await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Ja, senden').click());
+  await p.waitForTimeout(2200);
+  const m = await p.evaluate(async ()=>{ nutzungBriefGezaehlt(); nutzungBriefGezaehlt(); LS.set('nutzung_gesendet', 0); const ok = await nutzungMelden(); const nochmal = await nutzungMelden();
+    return { erlaubt: LS.get('nutzung_erlaubt', null), ok, nochmal, body: window.__gesendet[window.__gesendet.length - 1] }; });
+  const n = m.body && m.body.nutzung;
+  pr('Zustimmung: Meldung mit Version, Gerät, Briefen – ohne Konto-Schlüssel oder Namen; höchstens einmal pro Woche', m.erlaubt === true && m.ok === true && m.nochmal === false && n && n.version && n.geraet && n.briefe === 2 && !('token' in m.body) && !/token|_konto|Umsicht|Wimmerforth/i.test(JSON.stringify(n)), m);
+  const aus = await p.evaluate(async ()=>{ nutzungSetzen(false); nutzungBriefGezaehlt(); LS.set('nutzung_gesendet', 0); const vorher = window.__gesendet.length; const ok = await nutzungMelden();
+    return { ok, neu: window.__gesendet.length - vorher, briefe: LS.get('nutzung_briefe', null), seit: LS.get('nutzung_seit', null) }; });
+  pr('Abgeschaltet: nichts gesendet, Zähler gelöscht', aus.ok === false && aus.neu === 0 && !aus.briefe && !aus.seit, aus);
+  pr('keine Skriptfehler', !p.fehler.length, p.fehler);
+  await p.context().close();
+};

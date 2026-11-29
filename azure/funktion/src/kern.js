@@ -36,6 +36,9 @@ function gleich(a, b) {
 function liste(s) { return String(s || '').split(',').map((x) => x.trim()).filter(Boolean); }
 function ganz(s, std) { const n = parseInt(s, 10); return Number.isFinite(n) && n >= 0 ? n : std; }
 function sha(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
+// Zahlungsnummern von Stripe/PayPal nur als Pruefsumme speichern (Wunsch 29.11.2026): Doppelbuchungen werden weiter
+// erkannt, aber aus der Tabelle bzw. einer Sicherung allein laesst sich keine Zahlung (und damit keine Person) zuordnen.
+function zahlRef(id) { return sha('zahlung|' + id).slice(0, 40); }
 
 // Seitenzahl eines PDF: Seitenobjekte zaehlen, auch in komprimierten Objektstroemen (pdf-lib speichert so).
 function pdfSeiten(buf) {
@@ -99,6 +102,7 @@ function erstelleKern(deps) {
   let speicherObj = null;
   const speicher = () => (speicherObj = speicherObj || (typeof deps.speicher === 'function' ? deps.speicher() : deps.speicher));
 
+  const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   const codes = () => liste(env.ZUGANGSCODES);
   const preise = () => ({ brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 });
@@ -180,7 +184,7 @@ function erstelleKern(deps) {
     if (!c || !gueltig.some((x) => gleich(x, c))) { await fehlversuch(id, t, logVon(context)); return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) }; }
     FEHL.delete(id);
     delete daten[geheimFeld];
-    return { cors, daten, text: JSON.stringify(daten) };
+    return { cors, daten, text: JSON.stringify(daten), codePseudonym: sha('code|' + c).slice(0, 8) };
   }
 
   // ---------- Konto ----------
@@ -190,7 +194,7 @@ function erstelleKern(deps) {
     return sha('konto|' + t);
   }
   async function buchungen(kid) {
-    const alle = await speicher().partition(kid);
+    const alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
     return alle.map((e) => ({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
@@ -231,7 +235,7 @@ function erstelleKern(deps) {
       const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
       const preis = briefPreis(seiten, test);
       const letter = {
-        base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: String(l.filename_original || 'brief.pdf').slice(0, 120),
+        base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: (/^[A-Za-z0-9._-]{1,60}\.pdf$/.test(String(l.filename_original || '')) ? String(l.filename_original) : 'brief.pdf'),   // nur neutrale Namen (Rechnungsnummer), nie Patientennamen
         specification: { color: '1', mode: 'simplex', shipping: 'national' }
       };
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(l.dispatch_date || ''))) letter.dispatch_date = l.dispatch_date;
@@ -270,6 +274,43 @@ function erstelleKern(deps) {
     return json(404, cors, { status: 404, message: 'Unbekannter Pfad' });
   }
 
+  // ---------- Nutzung (Wunsch 29.11.2026) ----------
+  // a) ohne Einwilligung, weil es ohnehin ueber die Weiterleitung laeuft: erster Kontakt und letzter aktiver Tag je
+  //    Konto-Pseudonym; durchgereichte Briefe (eigene LetterXpress-Zugaenge) je Monat und Zugangscode-Pseudonym.
+  // b) nur mit Einwilligung in der App: woechentliche Meldung OHNE Kennung (Partition "nutzung", 13 Monate).
+  const heute = () => new Date(jetzt()).toISOString();
+  async function kontaktMerken(kid, alle) {
+    try {
+      const iso = heute();
+      if (!alle.some((x) => x.rowKey === 'k-erst')) await speicher().anlegen({ partitionKey: kid, rowKey: 'k-erst', art: 'kontakt', betrag: 0, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false });
+      const z = alle.find((x) => x.rowKey === 'k-zuletzt');
+      if (!z) await speicher().anlegen({ partitionKey: kid, rowKey: 'k-zuletzt', art: 'kontakt', betrag: 0, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false });
+      else if (String(z.zeit).slice(0, 10) !== iso.slice(0, 10)) await speicher().aendern({ partitionKey: kid, rowKey: 'k-zuletzt', zeit: iso });
+    } catch (_) { /* Statistik darf den Betrieb nie stoeren */ }
+  }
+  async function durchleitungZaehlen(codePs, daten, status) {
+    try {
+      if (!speicherAn() || status < 200 || status >= 300) return;
+      const l = (daten && daten.letter) || {};
+      let seiten = 1; try { seiten = Math.max(1, pdfSeiten(Buffer.from(String(l.base64_file || ''), 'base64'))); } catch (_) {}
+      const test = !!(daten && daten.auth && daten.auth.mode === 'test');
+      const rk = heute().slice(0, 7) + '-' + codePs + (test ? '-t' : '');
+      const alt = (await speicher().partition('durchleitung')).find((x) => x.rowKey === rk);
+      if (alt) await speicher().aendern({ partitionKey: 'durchleitung', rowKey: rk, betrag: (+alt.betrag || 0) + 1, seiten: (+alt.seiten || 0) + seiten, zeit: heute() });
+      else await speicher().anlegen({ partitionKey: 'durchleitung', rowKey: rk, art: 'durchleitung', betrag: 1, seiten, zeit: heute(), ref: '', status: 'ok', test });
+    } catch (_) {}
+  }
+  const NUTZUNG_GERAETE = ['android', 'ios', 'desktop', 'andere'];
+  function nutzungPruefen(d) {
+    const monat = (x) => (/^\d{4}-\d{2}$/.test(String(x || '')) ? String(x) : '');
+    const zahl = (x, max) => { const n = Math.floor(+x); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
+    return {
+      app: d.app === 'alpha' ? 'alpha' : 'launch', version: /^v\d{1,5}$/.test(String(d.version || '')) ? String(d.version) : '',
+      installiert: monat(d.installiert), geraet: NUTZUNG_GERAETE.includes(d.geraet) ? d.geraet : 'andere',
+      abo: !!d.abo, aboSeit: monat(d.aboSeit), konto: !!d.konto, briefe: zahl(d.briefe, 1000000), faelle: zahl(d.faelle, 1000000)
+    };
+  }
+
   // ---------- /v3/... ----------
   async function lxp(request, context) {
     const log = logVon(context);
@@ -283,7 +324,7 @@ function erstelleKern(deps) {
     }
     const e = await eingang(request, context, '_zugang', codes());
     if (e.antwort) return e.antwort;
-    const { cors } = e;
+    const { cors, codePseudonym } = e;
     let { daten, text } = e;
     if (pfad === '_code') return json(200, cors, { ok: true });
     let methode = 'POST';
@@ -305,7 +346,9 @@ function erstelleKern(deps) {
       const antwort = await holeFetch()(ZIEL + '/v3/' + pfad, {
         method: methode, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: text
       });
-      return { status: antwort.status, headers: { ...cors, 'Content-Type': antwort.headers.get('content-type') || 'application/json' }, body: await antwort.text() };
+      const koerper = await antwort.text();
+      if (methode === 'POST' && pfad === 'printjobs') await durchleitungZaehlen(codePseudonym, daten, antwort.status);
+      return { status: antwort.status, headers: { ...cors, 'Content-Type': antwort.headers.get('content-type') || 'application/json' }, body: koerper };
     } catch (err) {
       log('LetterXpress nicht erreichbar'); // bewusst ohne Inhalte
       return json(502, cors, { fehler: 'LetterXpress nicht erreichbar: ' + err.message });
@@ -323,9 +366,15 @@ function erstelleKern(deps) {
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     try {
       if (statistik) return json(200, cors, await statistikBerechnen(log));
+      if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
+        const n = nutzungPruefen((daten && daten.nutzung) || {});
+        await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
+        return json(200, cors, { ok: true });
+      }
       const kid = kontoId(daten && daten.token);
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
       if (aktion === 'stand') {
+        await kontaktMerken(kid, await speicher().partition(kid));
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
@@ -373,8 +422,8 @@ function erstelleKern(deps) {
         if (!paypalAn()) return json(400, cors, { status: 400, message: 'PayPal ist nicht eingerichtet.' });
         const id = String(daten.bestellung || '');
         if (!/^[A-Z0-9]{8,40}$/.test(id)) return json(400, cors, { status: 400, message: 'Bestellnummer ungültig.' });
-        const rk = 'p-' + id;
-        const schon = (await speicher().partition(kid)).find((e) => e.rowKey === rk);
+        const rk = 'p-' + zahlRef(id);
+        const schon = (await speicher().partition(kid)).find((e) => e.rowKey === rk || e.rowKey === 'p-' + id);   // auch alte Eintraege (vor 29.11.2026)
         if (schon) return json(200, cors, { ok: true, betrag: +schon.betrag, schon: true });
         const o = await paypalAnfrage('/v2/checkout/orders/' + id, 'GET');
         const pu = o.j && o.j.purchase_units && o.j.purchase_units[0];
@@ -391,7 +440,7 @@ function erstelleKern(deps) {
         const wert = erfasst ? erfasst.amount : pu.amount;
         const betrag = Math.round(parseFloat(wert && wert.value) * 100);
         if (!(betrag > 0) || (wert && wert.currency_code !== 'EUR')) return json(502, cors, { status: 502, message: 'PayPal-Antwort unvollständig.' });
-        await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: id, status: 'ok', test: env.PAYPAL_MODUS !== 'live' });
+        await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: env.PAYPAL_MODUS !== 'live' });
         return json(200, cors, { ok: true, betrag });
       }
       return json(404, cors, { status: 404, message: 'Unbekannte Aktion' });
@@ -437,7 +486,8 @@ function erstelleKern(deps) {
     if (!/^[0-9a-f]{64}$/.test(kid) || !betrag || !s.id) { log('Stripe: Zahlung ohne Konto'); return { status: 200, body: 'ohne Konto' }; }
     try {
       // rowKey = Stripe-Sitzung -> jede Zahlung wird hoechstens einmal gutgeschrieben (Webhooks kommen ggf. mehrfach)
-      await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + s.id, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: s.id, status: 'ok', test: !s.livemode });
+      if ((await speicher().partition(kid)).some((e) => e.rowKey === 'a-' + s.id)) return { status: 200, body: 'ok' };   // alter Eintrag (vor 29.11.2026)
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + zahlRef(s.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !s.livemode });
       return { status: 200, body: 'ok' };
     } catch (err) {
       log('Stripe: Gutschrift fehlgeschlagen');
@@ -450,11 +500,17 @@ function erstelleKern(deps) {
     const alle = await speicher().alle();
     const monate = {}, konten = {};
     let vorgemerkt = 0;
+    const nutzungRoh = [], durch = [];
     for (const e of alle) {
+      if (e.partitionKey === 'nutzung') { nutzungRoh.push(e); continue; }
+      if (e.partitionKey === 'durchleitung') { durch.push(e); continue; }
+      if (!/^[0-9a-f]{64}$/.test(e.partitionKey)) continue;
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
       const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
+      if (e.art === 'kontakt') { if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit; else k.zuletztAktiv = e.zeit; if (String(e.zeit) < String(k.seit)) k.seit = e.zeit; continue; }
       k.guthaben += b;
+      if (!k.ersteAufladung && e.art === 'aufladung' && !e.test) k.ersteAufladung = e.zeit; else if (e.art === 'aufladung' && !e.test && String(e.zeit) < String(k.ersteAufladung)) k.ersteAufladung = e.zeit;
       if (String(e.zeit) < String(k.seit)) k.seit = e.zeit;
       if (String(e.zeit) > String(k.zuletzt)) k.zuletzt = e.zeit;
       if (e.status === 'vorgemerkt') vorgemerkt++;
@@ -478,7 +534,35 @@ function erstelleKern(deps) {
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_,
+      durchleitung: durchleitungAuswerten(durch),
+      nutzung: nutzungAuswerten(nutzungRoh),
       zugriffe: await zugriffeAuswerten(log)
+    };
+  }
+
+  // durchgereichte Briefe (eigene LetterXpress-Zugaenge) je Monat und Zugangscode-Pseudonym
+  function durchleitungAuswerten(zeilen) {
+    const m = {};
+    for (const e of zeilen) {
+      const [jahr, mon, code, t] = String(e.rowKey).split('-'); const monat = jahr + '-' + mon;
+      const x = m[monat] = m[monat] || { monat, briefe: 0, seiten: 0, testbriefe: 0, codes: {} };
+      if (t === 't') { x.testbriefe += +e.betrag || 0; continue; }
+      x.briefe += +e.betrag || 0; x.seiten += +e.seiten || 0; x.codes[code] = (x.codes[code] || 0) + (+e.betrag || 0);
+    }
+    return Object.values(m).sort((a, b) => b.monat.localeCompare(a.monat));
+  }
+  // freiwillige Meldungen (ohne Kennung): letzte 7 Tage ~ aktive Installationen; aeltere als 13 Monate werden geloescht
+  function nutzungAuswerten(zeilen) {
+    const grenze7 = new Date(jetzt() - 7 * 864e5).toISOString(), grenze30 = new Date(jetzt() - 30 * 864e5).toISOString();
+    const woche = zeilen.filter((e) => String(e.zeit) >= grenze7).map((e) => { try { return JSON.parse(e.inhalt || '{}'); } catch (_) { return {}; } });
+    const zaehl = (f) => woche.reduce((o, n) => { const k = f(n); if (k) o[k] = (o[k] || 0) + 1; return o; }, {});
+    const briefe = woche.map((n) => +n.briefe || 0).sort((a, b) => a - b);
+    return {
+      meldungen7: woche.length, meldungen30: zeilen.filter((e) => String(e.zeit) >= grenze30).length,
+      apps: zaehl((n) => n.app), versionen: zaehl((n) => n.version), geraete: zaehl((n) => n.geraet), installiert: zaehl((n) => n.installiert),
+      mitAbo: woche.filter((n) => n.abo).length, aboSeit: zaehl((n) => n.abo && n.aboSeit), mitKonto: woche.filter((n) => n.konto).length,
+      briefeSumme: briefe.reduce((a, b) => a + b, 0), briefeMedian: briefe.length ? briefe[Math.floor(briefe.length / 2)] : 0,
+      faelleSumme: woche.reduce((a, n) => a + (+n.faelle || 0), 0)
     };
   }
 
@@ -530,6 +614,8 @@ function erstelleKern(deps) {
   }
   async function zugriffeAufraeumen() {
     const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
+    // freiwillige Nutzungsmeldungen nach 13 Monaten loeschen
+    try { if (speicherAn()) { const g = new Date(jetzt() - 396 * 864e5).toISOString(); for (const e of await speicher().partition('nutzung')) if (String(e.zeit) < g) await speicher().loeschen('nutzung', e.rowKey); } } catch (_) {}
   }
   const mitProtokoll = (bereich, fn) => async (request, context) => {
     const r = await fn(request, context);
