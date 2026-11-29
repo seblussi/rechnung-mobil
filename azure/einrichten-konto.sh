@@ -46,6 +46,12 @@ done
 
 echo "2/6 Ressourcengruppe $RG ..."
 az group create -n "$RG" -l "$ORT" -o none
+# Standort festschreiben: in dieser Ressourcengruppe darf nichts ausserhalb von Frankfurt angelegt werden
+# (Azure-Richtlinie "Allowed locations"; Warnungen wie die Alarm-Mail sind "global" und davon ausgenommen).
+az policy assignment create -n nur-frankfurt --display-name "Nur Rechenzentrum Frankfurt" \
+  --policy e56962a6-4747-49cd-b67b-bf8b01975c4c --scope "$(az group show -n "$RG" --query id -o tsv | tr -d '\r')" \
+  --params "{\"listOfAllowedLocations\":{\"value\":[\"$ORT\"]}}" -o none 2>/dev/null \
+  || echo "   (Standort-Richtlinie konnte nicht gesetzt werden)"
 
 APP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null || true)"
 if [ -z "$APP" ]; then
@@ -978,6 +984,8 @@ if [ -n "$MAIL" ]; then
     warnung warn-funktion-geaendert "$RGID" Microsoft.Web/sites/write "Funktions-App geaendert"
     warnung warn-hochladen-erlaubt "$RGID" Microsoft.Web/sites/basicPublishingCredentialsPolicies/write "Hochladen mit Basis-Zugangsdaten umgestellt"
     warnung warn-speicher-schluessel "$RGID" Microsoft.Storage/storageAccounts/listKeys/action "Schluessel des Speicherkontos abgerufen"
+    warnung warn-speicher-geaendert "$RGID" Microsoft.Storage/storageAccounts/write "Speicherkonto geaendert (z. B. Kopie in andere Region)"
+    warnung warn-standort-regel "$RGID" Microsoft.Authorization/policyAssignments/delete "Standort-Richtlinie (nur Frankfurt) entfernt"
     warnung warn-zugriffsrechte "/subscriptions/$SUB" Microsoft.Authorization/roleAssignments/write "Neue Zugriffsrechte im Abonnement vergeben"
   else
     echo "   (Warnungen konnten nicht angelegt werden - Microsoft.Insights evtl. noch nicht freigeschaltet; Skript spaeter erneut ausfuehren)"
