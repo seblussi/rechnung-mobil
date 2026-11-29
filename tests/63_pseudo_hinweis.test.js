@@ -13,6 +13,9 @@ module.exports = async ({ browser, basis, pr })=>{
     return { voll: !!h.querySelector('.pseudo-zeile') && h.querySelectorAll('.pseudo-zeile').length === 2, vorUhr: !!live && !!(h.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING), punkt: pk && pk.textContent, sichtbar: h.getBoundingClientRect().top < window.innerHeight }; });
   pr('Hinweis groß über der Dienst-Uhr (nicht mehr unter der Karte), im sichtbaren Bereich', r.voll && r.vorUhr && r.sichtbar, r);
   pr('Anzahl am Start-Symbol der Leiste', r.punkt === '2', r);
+  const k = await p.evaluate(()=>{ const b = document.querySelector('[data-pseudo-ok]'), x = document.querySelector('[data-pseudo-weg]'), br = b.getBoundingClientRect(), t = b.querySelector('span').getBoundingClientRect(), h = b.querySelector('svg').getBoundingClientRect(), xr = x.getBoundingClientRect();
+    const mitte = (r)=> r.top + r.height / 2; return { b: mitte(br), t: mitte(t), h: mitte(h), x: mitte(xr), links: t.left - br.left, rechts: br.right - h.right, xw: xr.width, xh: xr.height }; });
+  pr('„In KV angelegt ✓“ sauber zentriert (Text, Haken und × auf einer Mittellinie)', Math.abs(k.b - k.t) < 1.5 && Math.abs(k.b - k.h) < 1.5 && Math.abs(k.b - k.x) < 1.5 && Math.abs(k.links - k.rechts) < 2 && Math.abs(k.xw - k.xh) < 1, k);
   if(process.env.BILD) await p.screenshot({ path: process.env.BILD });
   await p.evaluate(()=>{ const b = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].find(x=> x.dataset.nav === 'verwaltung'); b && b.click(); });
   await p.waitForTimeout(1200);
