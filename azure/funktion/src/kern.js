@@ -235,7 +235,7 @@ function erstelleKern(deps) {
       const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
       const preis = briefPreis(seiten, test);
       const letter = {
-        base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: (/^[A-Za-z0-9._-]{1,60}\.pdf$/.test(String(l.filename_original || '')) ? String(l.filename_original) : 'brief.pdf'),   // nur neutrale Namen (Rechnungsnummer), nie Patientennamen
+        base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: 'brief.pdf',   // immer neutral (Rechnungsnummer enthaelt Initialen und Datum)
         specification: { color: '1', mode: 'simplex', shipping: 'national' }
       };
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(l.dispatch_date || ''))) letter.dispatch_date = l.dispatch_date;
@@ -375,6 +375,8 @@ function erstelleKern(deps) {
     let methode = 'POST', stat = null;
     if (daten && typeof daten === 'object') {
       // Statistik-Angaben der App: nie an LetterXpress weitergeben
+      // Dateiname immer neutral (Wunsch 30.11.2026), auch bei eigenen LetterXpress-Zugaengen
+      if (daten.letter && typeof daten.letter === 'object' && 'filename_original' in daten.letter) { daten.letter.filename_original = 'brief.pdf'; text = JSON.stringify(daten); }
       if ('_stat' in daten) { stat = statPruefen(daten._stat); delete daten._stat; text = JSON.stringify(daten); }
       if (daten._methode) { methode = String(daten._methode).toUpperCase(); delete daten._methode; text = JSON.stringify(daten); }
       if (!METHODEN.includes(methode)) return json(400, cors, { status: 400, message: 'Methode nicht erlaubt' });
