@@ -39,7 +39,10 @@ module.exports = async ({ browser, basis, pr })=>{
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_dialog.png' });
   await p.evaluate(()=>{ document.getElementById('liveArzt').value = 'Dr. Uwe Umsicht'; document.getElementById('liveBis').value = '19:00';
     [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Übernehmen').click(); });
-  await p.waitForTimeout(1500);
+  // Speichern dauert auf langsamen Rechnern (CI) laenger: auf das Ergebnis warten statt fester Pause
+  await p.waitForFunction(()=>{ const c = (LS.get('fb_dienste_cache', null) || {}).dienste || []; const x = c.find(d=> /Sitzdienst/.test(d.art)); const z = document.querySelector('.ds-ring-zeit');
+    return x && x.arzt === 'Dr. Uwe Umsicht' && z && /19:00/.test(z.textContent); }, null, { timeout: 15000 }).catch(()=>{});
+  await p.waitForTimeout(300);
   const nach = await p.evaluate(()=>{ const c = LS.get('fb_dienste_cache', null).dienste; const x = c.find(d=> /Sitzdienst/.test(d.art)); return { arzt: x.arzt, std: (x.bis - x.von) / 3600000, wahl: dsDienstWahl, text: (document.querySelector('.ds-ring-zeit') || {}).textContent, an: [...document.querySelectorAll('.fbl-tag')].findIndex(t=> t.classList.contains('an')) }; });
   pr('Übernehmen: Dienst geändert (Arzt, Ende), weiter derselbe Dienst gewählt', nach.arzt === 'Dr. Uwe Umsicht' && nach.std === 11 && /08:00\s*–\s*19:00/.test(nach.text) && nach.an === 1, nach);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
