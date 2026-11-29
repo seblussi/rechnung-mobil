@@ -223,7 +223,7 @@ function erstelleKern(deps) {
   }
 
   // Brief ueber das Betreiberkonto (Inhalt mit "_konto" statt "auth")
-  async function kontoBrief(pfad, methode, daten, cors, log) {
+  async function kontoBrief(pfad, methode, daten, cors, log, stat) {
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     const kid = kontoId(daten._konto);
     if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
@@ -253,6 +253,7 @@ function erstelleKern(deps) {
       catch (e) { await speicher().loeschen(kid, rk); log('LetterXpress nicht erreichbar'); return json(502, cors, { fehler: 'LetterXpress nicht erreichbar: ' + e.message }); }
       if (!lxpOk(r.status, r.j)) { await speicher().loeschen(kid, rk); return mitKonto(r, cors, { preis: 0, guthaben: stand + preis }); }
       await speicher().aendern({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) });
+      await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
       return mitKonto(r, cors, { preis, seiten, guthaben: stand });
     }
     const m = /^printjobs\/([0-9]+)$/.exec(pfad);
@@ -288,7 +289,7 @@ function erstelleKern(deps) {
       else if (String(z.zeit).slice(0, 10) !== iso.slice(0, 10)) await speicher().aendern({ partitionKey: kid, rowKey: 'k-zuletzt', zeit: iso });
     } catch (_) { /* Statistik darf den Betrieb nie stoeren */ }
   }
-  async function durchleitungZaehlen(codePs, daten, status) {
+  async function durchleitungZaehlen(codePs, daten, status, stat) {
     try {
       if (!speicherAn() || status < 200 || status >= 300) return;
       const l = (daten && daten.letter) || {};
@@ -298,6 +299,50 @@ function erstelleKern(deps) {
       const alt = (await speicher().partition('durchleitung')).find((x) => x.rowKey === rk);
       if (alt) await speicher().aendern({ partitionKey: 'durchleitung', rowKey: rk, betrag: (+alt.betrag || 0) + 1, seiten: (+alt.seiten || 0) + seiten, zeit: heute() });
       else await speicher().anlegen({ partitionKey: 'durchleitung', rowKey: rk, art: 'durchleitung', betrag: 1, seiten, zeit: heute(), ref: '', status: 'ok', test });
+      await briefStatMerken('durchleitung', codePs, stat, seiten, test);
+    } catch (_) {}
+  }
+  // Statistik je Brief (Wunsch 29.11.2026): Art, Falltag (nur Datum), Dienst (Beginn, Dauer, Art), Uhrzeit des Versands.
+  // Keine Patientendaten, keine Namen; Pseudonym = Kuerzel des Zugangscodes bzw. Anfang des Konto-Hashes. Loeschung nach 25 Monaten.
+  const STAT_ARTEN = ['ls', 'pt', 'gkv', 'andere'];
+  function statPruefen(x) {
+    if (!x || typeof x !== 'object') return null;
+    const von = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(x.dienstVon || '')) ? String(x.dienstVon) : '';
+    const std = +x.dienstStd;
+    return {
+      app: x.app === 'alpha' ? 'alpha' : x.app === 'launch' ? 'launch' : '',
+      art: STAT_ARTEN.includes(x.art) ? x.art : 'andere',
+      falltag: /^\d{4}-\d{2}-\d{2}$/.test(String(x.falltag || '')) ? String(x.falltag) : '',
+      dienstVon: von, dienstStd: von && Number.isFinite(std) && std > 0 && std <= 48 ? Math.round(std * 4) / 4 : 0,
+      dienstArt: von ? String(x.dienstArt || '').replace(/[^A-Za-zÄÖÜäöüß0-9 ().\/-]/g, '').slice(0, 30) : ''
+    };
+  }
+  function stundeBerlin() {
+    try { return +new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(new Date(jetzt())); }
+    catch (_) { return new Date(jetzt()).getUTCHours(); }
+  }
+  async function briefStatMerken(quelle, ps, stat, seiten, test) {
+    try {
+      if (!speicherAn() || !stat || !/^[0-9a-f]{8,12}$/.test(String(ps || ''))) return;
+      const rk = heute().slice(0, 10) + '-' + ps + '-' + crypto.randomBytes(3).toString('hex') + (test ? '-t' : '');
+      await speicher().anlegen({ partitionKey: 'briefstat', rowKey: rk, art: 'briefstat', betrag: 1, seiten: seiten || 1, zeit: heute(), ref: '', status: 'ok', test: !!test,
+        inhalt: JSON.stringify(Object.assign({}, stat, { quelle, stunde: stundeBerlin() })) });
+    } catch (_) {}
+  }
+  // Installationsbestaetigung (Wunsch 29.11.2026): Die Pflicht-Pruefung des Freischaltcodes beim ersten Start (und alle
+  // 3 Tage) wird je Code-Pseudonym vermerkt: erste Pruefung = Installation, letzte Pruefung, Tage mit Pruefung, App, Version.
+  async function installMerken(ps, d) {
+    try {
+      if (!speicherAn() || !/^[0-9a-f]{8}$/.test(String(ps || ''))) return;
+      const app = d && d._app === 'alpha' ? 'alpha' : d && d._app === 'launch' ? 'launch' : '';
+      const version = /^v\d{1,5}$/.test(String((d && d._version) || '')) ? String(d._version) : '';
+      const iso = heute(), alt = (await speicher().partition('installation')).find((x) => x.rowKey === ps);
+      if (!alt) { await speicher().anlegen({ partitionKey: 'installation', rowKey: ps, art: 'installation', betrag: 1, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ erst: iso, zuletzt: iso, app, version }) }); return; }
+      let x = {}; try { x = JSON.parse(alt.inhalt || '{}'); } catch (_) {}
+      const neuerTag = String(x.zuletzt || '').slice(0, 10) !== iso.slice(0, 10);
+      if (neuerTag || (version && version !== x.version)) {
+        await speicher().aendern({ partitionKey: 'installation', rowKey: ps, betrag: (+alt.betrag || 0) + (neuerTag ? 1 : 0), inhalt: JSON.stringify({ erst: x.erst || alt.zeit, zuletzt: iso, app: app || x.app || '', version: version || x.version || '' }) });
+      }
     } catch (_) {}
   }
   const NUTZUNG_GERAETE = ['android', 'ios', 'desktop', 'andere'];
@@ -326,14 +371,16 @@ function erstelleKern(deps) {
     if (e.antwort) return e.antwort;
     const { cors, codePseudonym } = e;
     let { daten, text } = e;
-    if (pfad === '_code') return json(200, cors, { ok: true });
-    let methode = 'POST';
+    if (pfad === '_code') { await installMerken(codePseudonym, daten); return json(200, cors, { ok: true }); }
+    let methode = 'POST', stat = null;
     if (daten && typeof daten === 'object') {
+      // Statistik-Angaben der App: nie an LetterXpress weitergeben
+      if ('_stat' in daten) { stat = statPruefen(daten._stat); delete daten._stat; text = JSON.stringify(daten); }
       if (daten._methode) { methode = String(daten._methode).toUpperCase(); delete daten._methode; text = JSON.stringify(daten); }
       if (!METHODEN.includes(methode)) return json(400, cors, { status: 400, message: 'Methode nicht erlaubt' });
       if (methode !== 'POST' && !/\/[0-9]+$/.test(pfad)) return json(400, cors, { status: 400, message: 'Auftragsnummer fehlt' });
       if ('_konto' in daten) {
-        try { return await kontoBrief(pfad, methode, daten, cors, log); }
+        try { return await kontoBrief(pfad, methode, daten, cors, log, stat); }
         catch (err) { log('Konto: Fehler beim Speicher'); return json(500, cors, { status: 500, message: 'Konto vorübergehend nicht erreichbar. Es wurde nichts verschickt oder abgebucht.' }); }
       }
       const erlaubt = liste(env.ERLAUBTE_LXP_NUTZER).map((s) => s.toLowerCase());
@@ -347,7 +394,7 @@ function erstelleKern(deps) {
         method: methode, headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: text
       });
       const koerper = await antwort.text();
-      if (methode === 'POST' && pfad === 'printjobs') await durchleitungZaehlen(codePseudonym, daten, antwort.status);
+      if (methode === 'POST' && pfad === 'printjobs') await durchleitungZaehlen(codePseudonym, daten, antwort.status, stat);
       return { status: antwort.status, headers: { ...cors, 'Content-Type': antwort.headers.get('content-type') || 'application/json' }, body: koerper };
     } catch (err) {
       log('LetterXpress nicht erreichbar'); // bewusst ohne Inhalte
@@ -500,10 +547,12 @@ function erstelleKern(deps) {
     const alle = await speicher().alle();
     const monate = {}, konten = {};
     let vorgemerkt = 0;
-    const nutzungRoh = [], durch = [];
+    const nutzungRoh = [], durch = [], briefstat = [], install = [];
     for (const e of alle) {
       if (e.partitionKey === 'nutzung') { nutzungRoh.push(e); continue; }
       if (e.partitionKey === 'durchleitung') { durch.push(e); continue; }
+      if (e.partitionKey === 'briefstat') { briefstat.push(e); continue; }
+      if (e.partitionKey === 'installation') { install.push(e); continue; }
       if (!/^[0-9a-f]{64}$/.test(e.partitionKey)) continue;
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
@@ -535,6 +584,9 @@ function erstelleKern(deps) {
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_,
       durchleitung: durchleitungAuswerten(durch),
+      briefe: briefstatAuswerten(briefstat),
+      installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
+        .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
       zugriffe: await zugriffeAuswerten(log)
     };
@@ -550,6 +602,33 @@ function erstelleKern(deps) {
       x.briefe += +e.betrag || 0; x.seiten += +e.seiten || 0; x.codes[code] = (x.codes[code] || 0) + (+e.betrag || 0);
     }
     return Object.values(m).sort((a, b) => b.monat.localeCompare(a.monat));
+  }
+  // Briefe der letzten 12 Monate: je Art, Wochentag des Falls, Uhrzeit des Versands, je Dienst(-art) und Pseudonym
+  function briefstatAuswerten(zeilen) {
+    const grenze = new Date(jetzt() - 366 * 864e5).toISOString().slice(0, 10), WT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+    const leer = () => ({ ls: 0, pt: 0, gkv: 0, andere: 0 });
+    const r = { briefe: 0, seiten: 0, jeArt: leer(), jeWochentag: {}, jeStunde: new Array(24).fill(0), ohneDienst: 0, dienste: 0, jeDienstart: {}, jePseudonym: {}, jeApp: {} };
+    WT.forEach((w) => { r.jeWochentag[w] = leer(); });
+    const dienste = {};
+    for (const e of zeilen) {
+      const rk = String(e.rowKey);
+      if (e.test === true || /-t$/.test(rk) || rk.slice(0, 10) < grenze) continue;
+      let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {}
+      const art = STAT_ARTEN.includes(x.art) ? x.art : 'andere', ps = rk.split('-')[3] || '?';
+      r.briefe++; r.seiten += +e.seiten || 0; r.jeArt[art]++;
+      (r.jePseudonym[ps] = r.jePseudonym[ps] || leer())[art]++;
+      if (x.app) r.jeApp[x.app] = (r.jeApp[x.app] || 0) + 1;
+      if (x.falltag) { const d = new Date(x.falltag + 'T12:00:00Z'); if (!isNaN(d)) r.jeWochentag[WT[(d.getUTCDay() + 6) % 7]][art]++; }
+      if (Number.isInteger(x.stunde) && x.stunde >= 0 && x.stunde < 24) r.jeStunde[x.stunde]++;
+      if (x.dienstVon) { const k = ps + '|' + x.dienstVon; const d = dienste[k] = dienste[k] || Object.assign({ art: x.dienstArt || 'ohne Art', std: +x.dienstStd || 0 }, leer()); d[art]++; }
+      else r.ohneDienst++;
+    }
+    const liste = Object.values(dienste); r.dienste = liste.length;
+    for (const d of liste) {
+      const a = r.jeDienstart[d.art] = r.jeDienstart[d.art] || Object.assign({ dienste: 0, stunden: 0 }, leer());
+      a.dienste++; a.stunden += d.std; STAT_ARTEN.forEach((k) => { a[k] += d[k]; });
+    }
+    return r;
   }
   // freiwillige Meldungen (ohne Kennung): letzte 7 Tage ~ aktive Installationen; aeltere als 13 Monate werden geloescht
   function nutzungAuswerten(zeilen) {
@@ -616,6 +695,8 @@ function erstelleKern(deps) {
     const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
     // freiwillige Nutzungsmeldungen nach 13 Monaten loeschen
     try { if (speicherAn()) { const g = new Date(jetzt() - 396 * 864e5).toISOString(); for (const e of await speicher().partition('nutzung')) if (String(e.zeit) < g) await speicher().loeschen('nutzung', e.rowKey); } } catch (_) {}
+    // Brief-Statistik nach 25 Monaten loeschen
+    try { if (speicherAn()) { const g = new Date(jetzt() - 761 * 864e5).toISOString(); for (const e of await speicher().partition('briefstat')) if (String(e.zeit) < g) await speicher().loeschen('briefstat', e.rowKey); } } catch (_) {}
   }
   const mitProtokoll = (bereich, fn) => async (request, context) => {
     const r = await fn(request, context);

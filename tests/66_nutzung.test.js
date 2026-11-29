@@ -26,6 +26,11 @@ module.exports = async ({ browser, basis, pr })=>{
   const aus = await p.evaluate(async ()=>{ nutzungSetzen(false); nutzungBriefGezaehlt(); LS.set('nutzung_gesendet', 0); const vorher = window.__gesendet.length; const ok = await nutzungMelden();
     return { ok, neu: window.__gesendet.length - vorher, briefe: LS.get('nutzung_briefe', null), seit: LS.get('nutzung_seit', null) }; });
   pr('Abgeschaltet: nichts gesendet, Zähler gelöscht', aus.ok === false && aus.neu === 0 && !aus.briefe && !aus.seit, aus);
+  // Brief-Statistik (Wunsch 29.11.2026): Art, Falltag, Dienst an diesem Tag -- ohne Patientendaten
+  const st = await p.evaluate(()=>{ LS.set(APP_DIENSTE_KEY, [{ id: 'x1', datum: '2026-11-27', von: '20:00', bis: '08:00', art: 'Fahrdienst' }]);
+    const e = { art: 'LS', datum: '27.11.2026', nachname: 'Wimmerforth', vorname: 'Uwe', renu: 'R-1' };
+    nutzungSetzen(false); const ohne = briefStatDaten(e); nutzungSetzen(true); const mit = briefStatDaten(e); nutzungSetzen(false); return { ohne, mit }; });
+  pr('Brief-Statistik: Art, Falltag und Dienst (Beginn, Dauer), ohne Namen – Alpha immer', st.ohne && st.ohne.app === 'alpha' && st.mit && st.mit.art === 'ls' && st.mit.falltag === '2026-11-27' && st.mit.dienstVon === '2026-11-27T20:00' && st.mit.dienstStd === 12 && !/Wimmerforth|Uwe|R-1/.test(JSON.stringify(st.mit)), st);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

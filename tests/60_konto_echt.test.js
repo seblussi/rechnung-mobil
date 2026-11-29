@@ -151,6 +151,14 @@ module.exports = async ({ browser, basis, pr })=>{
   if(B) await p.screenshot({ path: B + '/kecht_8.png' });
 
   // Statistik fuer den Betreiber (nur Alpha)
+  // Beispieldaten fuer Installationen und Brief-Statistik (Wunsch 29.11.2026)
+  const heuteIso = new Date().toISOString();
+  tab.set('installation|1a2b3c4d', { partitionKey: 'installation', rowKey: '1a2b3c4d', betrag: 9, zeit: heuteIso, inhalt: JSON.stringify({ erst: '2026-10-02T18:00:00.000Z', zuletzt: heuteIso, app: 'alpha', version: 'v530' }) });
+  [['ls', '2026-11-27', '2026-11-27T20:00', 12, 'Fahrdienst'], ['ls', '2026-11-28', '2026-11-27T20:00', 12, 'Fahrdienst'], ['pt', '2026-11-28', '2026-11-27T20:00', 12, 'Fahrdienst'],
+   ['pt', '2026-11-22', '2026-11-22T08:00', 10, 'Sitzdienst'], ['ls', '2026-11-25', '', 0, '']].forEach((x, i)=>{
+    const rk = heuteIso.slice(0, 10) + '-1a2b3c4d-00000' + i;
+    tab.set('briefstat|' + rk, { partitionKey: 'briefstat', rowKey: rk, betrag: 1, seiten: 2, zeit: heuteIso, test: false, inhalt: JSON.stringify({ app: 'alpha', art: x[0], falltag: x[1], dienstVon: x[2], dienstStd: x[3], dienstArt: x[4], quelle: 'durchleitung', stunde: 9 + i }) });
+  });
   if(await p.evaluate(()=> !kontoFest())){
     await p.evaluate(()=>{ ansichtBetreiberStatistik(); });
     await p.waitForTimeout(300);
@@ -158,6 +166,7 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.waitForFunction(()=> /Je Konto/.test(app.textContent), null, { timeout: 8000 }).catch(()=>{});
     k = await p.evaluate(()=> ({ t: app.textContent, zeilen: document.querySelectorAll('.bs-tab tbody tr').length, gemerkt: !!LS.get('betreiber_statistik_schluessel', '') }));
     pr('Betreiber-Statistik: erster Kontakt / zuletzt aktiv je Konto, durchgereichte Briefe, freiwillige Nutzung', /Erster Kontakt/.test(k.t) && /Zuletzt aktiv/.test(k.t) && /Durchgereichte Briefe/.test(k.t) && /Nutzung \(freiwillig, ohne Kennung\)/.test(k.t), k.t.slice(0, 200));
+    pr('Betreiber-Statistik: Installationen je Freischaltcode und Briefe je Art/Dienst/Wochentag', /Installationen \(je Freischaltcode\)/.test(k.t) && /Briefe \(12 Monate/.test(k.t), k.t.slice(0, 200));
     if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik.png', fullPage: true });
     pr('Betreiber-Statistik: Überblick, Monate, Konten pseudonym, Zugriffe je IP', /Konten/.test(k.t) && /Je Monat/.test(k.t) && /Je Konto \(pseudonym\)/.test(k.t) && /Zugriffe der letzten 24 Stunden/.test(k.t) && /127\.0\.0\.1|unbekannt/.test(k.t) && k.zeilen >= 3 && k.gemerkt, { z: k.zeilen, t: k.t.slice(0, 300) });
     if(B) await p.screenshot({ path: B + '/kecht_9.png', fullPage: true });

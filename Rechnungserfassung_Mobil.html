@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-cT37WqGY2ox4IYqypr15CEyZIXGf0YGCLbCFW1VRsP8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-E6F0Ls4U0ssz1rLA8kWqFGWTIymgdX98cD6g+GckDWY=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -6706,7 +6706,7 @@ async function appCodePruefen(code){
     finally{ clearTimeout(t); }
   };
   try{
-    const r = await post('_code', { _zugang: code });
+    const r = await post('_code', { _zugang: code, _app: window.APP_KONFIG ? 'launch' : 'alpha', _version: APP_VERSION });   // erste Pruefung = Installationsbestaetigung (Statistik)
     if(r.status === 200) return 'ok';
     const txt = await r.text().catch(()=> '');
     if(r.status === 403 && /Zugangscode/i.test(txt)) return 'falsch';
@@ -11130,7 +11130,36 @@ function pdfSeitenZaehlen(bytes){
 function briefTestmodus(werte, ziel){
   return !ziel.echt;
 }
-async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso){
+// Wunsch 29.11.2026: Statistik je Brief, ohne Patientendaten: Art (LS/PT/GKV), Falltag (nur Datum) und der Dienst
+// an diesem Tag (Beginn, Dauer, Art) -- damit lassen sich Briefe je Dienst und je Wochentag auswerten.
+// Launch nur mit Einwilligung (Datenschutz & Haftung), Alpha immer (Testphase).
+function briefStatDaten(e){
+  try{
+    const launch = !!window.APP_KONFIG;
+    if(launch && !nutzungErlaubt()) return null;
+    const a = String((e && e.art) || '').trim().toLowerCase();
+    const s = { app: launch ? 'launch' : 'alpha', art: /^ls\b|leich/.test(a) ? 'ls' : /^pt\b|priv/.test(a) ? 'pt' : /gkv|kasse/.test(a) ? 'gkv' : 'andere' };
+    const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String((e && e.datum) || '').trim());
+    if(!m) return s;
+    s.falltag = m[3] + '-' + m[2] + '-' + m[1];
+    // Dienst mit der groessten Ueberschneidung mit dem Falltag (ohne Uhrzeit des Falls)
+    const t0 = new Date(+m[3], +m[2] - 1, +m[1]).getTime(), t1 = t0 + 864e5;
+    let best = null, bestU = 0;
+    (typeof appDiensteLaden === 'function' ? appDiensteLaden() : []).forEach(d=>{
+      const fe = liveDienstFenster(d); if(!fe) return;
+      const v = +fe.von, b = +fe.bis, u = Math.min(b, t1) - Math.max(v, t0);
+      if(u > bestU){ bestU = u; best = { d, v, b }; }
+    });
+    if(best){
+      const v = new Date(best.v);
+      s.dienstVon = v.getFullYear() + '-' + zz2(v.getMonth() + 1) + '-' + zz2(v.getDate()) + 'T' + zz2(v.getHours()) + ':' + zz2(v.getMinutes());
+      s.dienstStd = Math.round((best.b - best.v) / 9e5) / 4;
+      try{ s.dienstArt = String(fbDienstartText(best.d.art, best.d.schicht) || '').slice(0, 30); }catch(_){ s.dienstArt = ''; }
+    }
+    return s;
+  }catch(_){ return null; }
+}
+async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso, stat){
   const ini = iniCacheLaden();
   const w = ini ? ini.werte : {};
   // Guthabenkonto (Weiterleitung 7): statt eigener Zugangsdaten der anonyme Kontoschluessel
@@ -11142,6 +11171,7 @@ async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso){
     letter: { base64_file: base64, base64_file_checksum: md5Hex(base64), filename_original: (String(dateiname || 'brief').normalize('NFKD').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'brief') + '.pdf',
               specification: { color: '1', mode: 'simplex', shipping: 'national' } }
   };
+  if(stat) koerper._stat = stat;   // wird von der Weiterleitung entfernt, nie an LetterXpress geschickt
   if(versandDatumIso) koerper.letter.dispatch_date = versandDatumIso; // yyyy-mm-dd, muss in der Zukunft liegen
   // Antwort enthaelt die Auftragsnummer (data.id) -- fuer spaeteres Aendern/Stornieren
   const basis = lxpBasisUrl(w);
@@ -11279,7 +11309,7 @@ async function betaBriefeVersenden(liste, frage, opts){
     for(const o of offen){
       let antwort;
       try{
-        antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.renu || 'Rechnung', test, opts.versandDatumIso);   // Dateiname bei LetterXpress: Rechnungsnummer, nie der Patientenname (Wunsch 29.11.2026)
+        antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.renu || 'Rechnung', test, opts.versandDatumIso, briefStatDaten(o.e));   // Dateiname bei LetterXpress: Rechnungsnummer, nie der Patientenname (Wunsch 29.11.2026)
       }catch(err){ ergebnis.fehler.push(o.e.name + ': ' + (err.message || err)); continue; }
       if(!vermerken){ ergebnis.gesendet.push(o.e); continue; }
       try{
@@ -23819,7 +23849,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v529';
+const APP_VERSION = 'v530';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -25351,6 +25381,26 @@ async function ansichtBetreiberStatistik(opt){
     '<div class="kt-k"><div class="kt-t">Durchgereichte Briefe (eigene LetterXpress-Zugänge)</div><p class="kt-h" style="margin-top:0;">Je Monat und Zugangscode (nur als Kürzel, ohne Namen).</p>' +
       ((j.durchleitung || []).length ? tab(['Monat', 'Briefe', 'Seiten', 'Testbriefe', 'Je Code'], j.durchleitung.map(m=> [m.monat, m.briefe, m.seiten, m.testbriefe, Object.entries(m.codes || {}).map(([c, n])=> c + ': ' + n).join(' · ')]))
         : '<p class="kt-h">Noch keine (wird ab Weiterleitung mit diesem Stand gezählt).</p>') + '</div>' +
+    // Wunsch 29.11.2026: Installationen (Pflicht-Pruefung des Freischaltcodes) und Briefe je Art, Wochentag, Dienst
+    '<div class="kt-k"><div class="kt-t">Installationen (je Freischaltcode)</div><p class="kt-h" style="margin-top:0;">Erste Prüfung des Codes = Installation; die App prüft danach alle 3 Tage. Code nur als Kürzel.</p>' +
+      ((j.installationen || []).length ? tab(['Code', 'Installiert', 'Zuletzt geprüft', 'Tage mit Prüfung', 'App', 'Version'], j.installationen.map(x=> [x.code, d(x.erst), d(x.zuletzt), x.tage, x.app || '–', x.version || '–']))
+        : '<p class="kt-h">Noch keine (wird ab Weiterleitung mit diesem Stand erfasst).</p>') + '</div>' +
+    (()=>{ const b = j.briefe; if(!b) return '';
+      const ARTN = { ls: 'LS', pt: 'PT', gkv: 'GKV', andere: 'Sonst.' }, arten = Object.keys(ARTN);
+      const schnitt = (n, g)=> g ? (Math.round(n / g * 10) / 10).toString().replace('.', ',') : '–';
+      if(!b.briefe) return '<div class="kt-k"><div class="kt-t">Briefe (12 Monate)</div><p class="kt-h">Noch keine (wird ab Weiterleitung mit diesem Stand erfasst).</p></div>';
+      const stunden = b.jeStunde.map((n, h)=> n ? zz2(h) + ' Uhr: ' + n : '').filter(Boolean).join(' · ');
+      return '<div class="kt-k"><div class="kt-t">Briefe (12 Monate, ohne Testbriefe)</div><p class="kt-h" style="margin-top:0;">Ohne Patientendaten: Art, Tag des Falls und der Dienst an diesem Tag. Alpha immer, Launch nur mit Einwilligung.</p>' +
+        tab(['', ...arten.map(a=> ARTN[a]), 'Gesamt'], [['Briefe', ...arten.map(a=> b.jeArt[a]), b.briefe]]) +
+        '<div class="kt-t" style="margin-top:12px;">Je Dienst</div><p class="kt-h" style="margin-top:0;">' + b.dienste + ' Dienste mit mindestens einem Brief; ' + b.ohneDienst + ' Briefe ohne erfassten Dienst. Dienste ganz ohne Brief zählen hier nicht mit.</p>' +
+        (Object.keys(b.jeDienstart).length ? tab(['Dienstart', 'Dienste', 'Ø Stunden', ...arten.map(a=> 'Ø ' + ARTN[a]), 'Ø gesamt'],
+          Object.entries(b.jeDienstart).sort((x, y)=> y[1].dienste - x[1].dienste).map(([k, a])=> [k, a.dienste, schnitt(a.stunden, a.dienste), ...arten.map(x=> schnitt(a[x], a.dienste)), schnitt(arten.reduce((s2, x)=> s2 + a[x], 0), a.dienste)])) : '') +
+        '<div class="kt-t" style="margin-top:12px;">Je Wochentag (Tag des Falls)</div>' +
+        tab(['', ...arten.map(a=> ARTN[a])], Object.entries(b.jeWochentag).map(([w, a])=> [w, ...arten.map(x=> a[x])])) +
+        '<div class="kt-t" style="margin-top:12px;">Je Nutzer (Kürzel)</div>' +
+        tab(['Kürzel', ...arten.map(a=> ARTN[a])], Object.entries(b.jePseudonym).map(([k, a])=> [k, ...arten.map(x=> a[x])])) +
+        (stunden ? '<p class="kt-h">Versandzeit: ' + htmlEsc(stunden) + '</p>' : '') + '</div>';
+    })() +
     (()=>{ const n = j.nutzung; if(!n) return ''; const liste = (o)=> Object.entries(o || {}).sort((a, b)=> b[1] - a[1]).map(([k, v])=> k + ' ' + v).join(' · ') || '–';
       return '<div class="kt-k"><div class="kt-t">Nutzung (freiwillig, ohne Kennung)</div><p class="kt-h" style="margin-top:0;">Nur Geräte mit Einwilligung, höchstens eine Meldung pro Woche – die letzten 7 Tage entsprechen etwa den aktiven Installationen.</p>' +
         tab(['', ''], [['Meldungen 7 / 30 Tage', n.meldungen7 + ' / ' + n.meldungen30], ['App', liste(n.apps)], ['Versionen', liste(n.versionen)], ['Geräte', liste(n.geraete)], ['Eingerichtet (Monat)', liste(n.installiert)],
