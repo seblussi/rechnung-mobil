@@ -27,14 +27,14 @@ module.exports = async ({ browser, basis, pr })=>{
       leisteUnten: l.parentElement === mit && Math.abs(lr.left - kr.left) < 30 && lr.width > kr.width * 0.8,
       text: l.querySelector('.ar-renu').textContent, status: l.querySelector('.ar-status').textContent, an: l.querySelector('.ar-status').classList.contains('an'),
       reihe, eineZeile, pdfSymbolLinks: !!sym && symR.right <= renuR.left + 1 && Math.abs((symR.top + symR.bottom) / 2 - (renuR.top + renuR.bottom) / 2) < 20, ohneKnopf: ohne ? [...ohne.querySelectorAll('.ar-knoepfe button')].map(b=> b.textContent) : null,
-      ohneRechts: ohne ? !!ohne.querySelector('.fd-arzt-zeile > .ar-knoepfe') : false
+      ohneRechts: ohne ? !!ohne.querySelector('.fd-arzt-kopf > .ar-knoepfe') : false
     };
   });
   pr('Mit Rechnung: Leiste über die ganze Kartenbreite unter den Summen', r.leisteUnten, r);
   pr('Leiste: Rechnung, Betrag, Abweichung und Status „✓ erhalten 20.11.“', /AR-2026-002 · 812,40 €/.test(r.text) && /berechnet 795,00 €/.test(r.text) && r.status === '✓ erhalten 20.11.' && r.an, r);
   // Wunsch 29.11.2026: PDF als Symbol links neben der Rechnung (wie bei den Privatrechnungen), darunter Bearbeiten + 🗑
   pr('Leiste: PDF-Symbol links neben der Rechnung, darunter Bearbeiten und 🗑 in einer Reihe', JSON.stringify(r.reihe) === JSON.stringify(['Bearbeiten', '🗑']) && r.eineZeile && r.pdfSymbolLinks, r);
-  pr('Ohne Rechnung: wie bisher ein Knopf „Rechnung erstellen“ rechts neben den Diensten', JSON.stringify(r.ohneKnopf) === JSON.stringify(['Rechnung erstellen']) && r.ohneRechts, r);
+  pr('Ohne Rechnung: Knopf „Rechnung erstellen“ rechts auf Höhe des Arztnamens', JSON.stringify(r.ohneKnopf) === JSON.stringify(['Rechnung erstellen']) && r.ohneRechts, r);
   await p.evaluate(()=> document.body.classList.add('dunkel')); await p.waitForTimeout(300);
   const box = await p.evaluate(()=>{ const l = document.querySelector('.ar-leiste').closest('.fahrdienst-arzt-karte'); const n = l.nextElementSibling; const a = l.getBoundingClientRect(), b = (n || l).getBoundingClientRect(); return { x: 0, y: Math.max(0, a.top - 12), width: innerWidth, height: b.bottom - a.top + 24 }; });
   if(process.env.BILD) await p.screenshot({ path: process.env.BILD, clip: box });

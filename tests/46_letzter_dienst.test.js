@@ -28,7 +28,7 @@ module.exports = async ({ browser, basis, pr })=>{
 
   // Blättern: zwei frühere Dienste aus dem Fahrtenbuch
   await p.evaluate(()=>{ const T = 86400000, h = (tage, std)=>{ const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime() - tage * T + std * 3600000; };
-    LS.set('fb_dienste_cache', { dienste: [{ von: h(4, 8), bis: h(4, 18), art: 'Fahrdienst 1' }, { von: h(3, 18), bis: h(2, 8), art: 'Fahrdienst 3' }] }); });
+    LS.set('fb_dienste_cache', { dienste: [{ von: h(4, 8), bis: h(4, 18), art: 'Fahrdienst 1' }, { von: h(3, 18), bis: h(2, 8), art: 'Fahrdienst 3' }], am: Date.now() }); });
   await start();
   await p.evaluate(()=> document.getElementById('dsLetzter').click()); await p.waitForTimeout(1000);
   const kn = await p.locator('.ds-ring-block').boundingBox();
