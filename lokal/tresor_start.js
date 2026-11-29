@@ -396,11 +396,49 @@
     const warten = ()=>{ if(!bereit()) return; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); setTimeout(versuch, 250); };
     document.addEventListener('visibilitychange', warten); window.addEventListener('focus', warten);
   }
+  // ---------- Microsoft-Anmeldung VOR dem Entsperren (Wunsch 29.11.2026) ----------
+  // Muss man sich bei Microsoft neu anmelden, kam das bisher erst nach dem Entsperren -- die Anmeldung laedt die Seite
+  // neu, danach war die App wieder gesperrt: zweimal hintereinander anmelden. Ist die stille Erneuerung gescheitert
+  // (Microsoft verlangt eine Eingabe), bietet die Sperrseite die Anmeldung jetzt vorher an. Den Code verarbeitet die
+  // App wie gewohnt nach dem Entsperren (MsEigen.rueckkehr) -- also nur einmal entsperren.
+  function msStillGescheitertJetzt(){
+    // gerade von der stillen Erneuerung zurueck, Microsoft wollte eine Eingabe: Fehlschlag merken, Adresse saeubern
+    try{
+      const q = new URLSearchParams(location.search);
+      if(!q.has('error') || !q.has('state')) return false;
+      const p = JSON.parse(sessionStorage.getItem('ms_eigen_pkce') || 'null');
+      if(!p || !p.still || p.state !== q.get('state')) return false;
+      sessionStorage.removeItem('ms_eigen_pkce'); history.replaceState(null, '', location.pathname);
+      MsErneuerung.fehlMerken(); console.warn('Stille Erneuerung der Microsoft-Anmeldung', q.get('error'));
+      return true;
+    }catch(_){ return false; }
+  }
+  function msAnmeldungVorherNoetig(){
+    try{
+      if(sessionStorage.getItem('demo_modus')) return false;
+      const q = new URLSearchParams(location.search); if(q.has('code')) return false;   // gerade angemeldet
+      const o = MsErneuerung.lesen();
+      return o.art === 'eigen' && !!o.fehl && o.fehl > (o.am || 0);
+    }catch(_){ return false; }
+  }
+  async function msVorherAnmelden(){
+    if(navigator.onLine === false){ const f = $('tsFehler'); if(f) f.textContent = 'Dafür ist eine Internetverbindung nötig.'; return; }
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(18)));
+    const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    try{ sessionStorage.setItem('ms_eigen_pkce', JSON.stringify({ verifier, state, t: Date.now() })); }catch(_){ return; }
+    location.assign(MS.auth + '/authorize?' + new URLSearchParams({ client_id: MS.client, response_type: 'code', redirect_uri: MS.zurueck, response_mode: 'query',
+      scope: MS.scope, state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' }).toString());
+  }
   async function sperre(fehler){
     let pk = [], pkGeht = false;
     try{ pkGeht = await Tresor.passkeyUnterstuetzt(); if(pkGeht) pk = await Tresor.passkeys(); }catch(_){}
     const pkAngebot = pkGeht && !pk.length;
+    msStillGescheitertJetzt();
+    const msVorher = msAnmeldungVorherNoetig();
+    let msFrisch = false; try{ msFrisch = new URLSearchParams(location.search).has('code') && !!JSON.parse(sessionStorage.getItem('ms_eigen_pkce') || 'null'); }catch(_){}
     seite('<h1>' + APP_NAME + '</h1><p>Die App ist gesperrt.</p>' +
+      (msVorher ? '<div class="ts-ms-vorher" id="tsMsVorher"><b>Microsoft-Anmeldung erneuern</b><span>Am besten jetzt zuerst bei Microsoft anmelden – dann musst du danach nur einmal entsperren.</span><button type="button" class="btn-sekundaer ts-voll" id="tsMsAn">Bei Microsoft anmelden</button></div>' : '') +
+      (msFrisch ? '<div class="ts-ms-vorher ok" id="tsMsOk">✓ Bei Microsoft angemeldet – jetzt nur noch entsperren.</div>' : '') +
       (pk.length ? '<button type="button" class="btn-primaer ts-voll" id="tsPasskey">🔓 Mit Fingerabdruck / Face ID entsperren</button><div class="ts-oder">oder mit Passwort</div>' : '') +
       '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
       '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
@@ -408,6 +446,7 @@
       '<div class="ts-fehler" id="tsFehler">' + esc(fehler || '') + '</div>' +
       '<button type="submit" class="btn-primaer ts-voll" id="tsAuf">Entsperren</button></form>' +
       '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>');
+    if($('tsMsAn')) $('tsMsAn').onclick = ()=>{ $('tsMsAn').disabled = true; msVorherAnmelden().finally(()=>{ const b = $('tsMsAn'); if(b) b.disabled = false; }); };
     let uhr = null;
     const warteAnzeigen = ()=>{
       const b = $('tsAuf'), f = $('tsFehler'); if(!b){ clearInterval(uhr); return; }

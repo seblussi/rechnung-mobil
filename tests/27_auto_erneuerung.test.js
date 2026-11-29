@@ -84,6 +84,25 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Notausgang aktiv: keine stille Umleitung', ms.authorize.length === 2, ms.authorize.length);
   await p.evaluate(()=> sessionStorage.removeItem('msal_notfall'));
 
+  // Wunsch 29.11.2026: stille Erneuerung gescheitert -> Sperrseite bietet die Microsoft-Anmeldung VOR dem Entsperren an (nur einmal entsperren)
+  ms.modus = 'ok';
+  await setzeMerker({ am: Date.now() - 14 * STD, art: 'eigen', fehl: Date.now() - STD });
+  await p.goto(basis + SEITE); await p.waitForSelector('#tsPw', { timeout: 60000 });
+  const vorher = await p.evaluate(()=> ({ knopf: !!document.getElementById('tsMsAn'), text: (document.getElementById('tsMsVorher') || {}).textContent || '' }));
+  pr('Sperrseite: „Bei Microsoft anmelden“ vor dem Entsperren angeboten', vorher.knopf && /nur einmal entsperren/.test(vorher.text), vorher);
+  const nAuth = ms.authorize.length, nCode = ms.token.filter((g)=> g === 'authorization_code').length;
+  await Promise.all([p.waitForURL(/[?&]code=/, { timeout: 30000 }), p.click('#tsMsAn')]);
+  await p.waitForSelector('#tsPw', { timeout: 60000 });
+  const zur = await p.evaluate(()=> ({ ok: !!document.getElementById('tsMsOk'), knopf: !!document.getElementById('tsMsAn') }));
+  const a2 = ms.authorize[nAuth];
+  pr('Zurück von Microsoft: Hinweis „nur noch entsperren“, kein Anmeldeknopf mehr; Anmeldung mit Kontoauswahl', zur.ok && !zur.knopf && !!a2 && a2.searchParams.get('prompt') === 'select_account', { zur, prompt: a2 && a2.searchParams.get('prompt') });
+  await entsperren(p); await laeuft();
+  m = await merker(); z = await zustand();
+  pr('Einmal entsperrt: Code eingelöst, neu angemeldet, Merker frisch', ms.token.filter((g)=> g === 'authorization_code').length === nCode + 1 && /^RT-NEU-/.test(z.rt) && z.status === 'angemeldet' && !z.url && m && Date.now() - m.am < 60000 && !(m.fehl > m.am), { m, rt: z.rt, url: z.url });
+  await p.goto(basis + SEITE); await p.waitForSelector('#tsPw', { timeout: 60000 });
+  pr('Danach: kein Anmeldeknopf mehr auf der Sperrseite', !(await p.$('#tsMsAn')));
+  await entsperren(p); await laeuft();
+
   // Abmelden: nicht mehr erneuern
   await p.evaluate(()=> MsEigen.abmelden());
   pr('Abmelden: Merker gelöscht (keine Erneuerung mehr)', (await merker()) === null);
