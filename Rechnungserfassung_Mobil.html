@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-GsmQ5PIjHcZxt0BlDIPeGN3Fknmx3/oOymvKta6eTUA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-hs6o4mqOjvqMJtXiTiEsN9RJqV8uHPdI6eggkOgXZqs=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -405,6 +405,8 @@ try{
   .beta-overlay-text{white-space:pre-line;}
   .dienst-beginnen{display:block; width:100%; margin:10px 0 0; padding:10px; font-weight:600;}
   .dienst-beginnen span{font-weight:400; font-size:12px; color:var(--text-schwach);}
+  .ds-nav [data-nav="start"]{position:relative;}
+  .nav-punkt{position:absolute; top:1px; right:1px; min-width:18px; height:18px; padding:0 5px; border-radius:9px; background:#e8a33d; color:#1b1205; font:800 11px/18px system-ui, sans-serif; text-align:center; pointer-events:none; box-shadow:0 0 0 2px var(--ds-nav, #fff);}
   .pseudo-hinweis{margin:10px 0 0; padding:10px 12px; border-radius:10px; border:1px solid var(--warnung-rand); background:var(--warnung-bg); color:var(--warnung-text); font-size:13.5px;}
   .pseudo-zeile{display:flex; align-items:center; gap:6px; margin-top:8px;}
   .pseudo-zeile span{flex:1;}
@@ -17344,10 +17346,24 @@ async function pseudoOffeneDienste(neu){
     return offen;
   }catch(e){ return c ? c.offen : []; }
 }
+// Wunsch 29.11.2026: Hinweis gross ueber der Dienst-Uhr (ging unter der Karte unter) und Zahl am Start-Symbol der Leiste
+function pseudoPunktAktualisieren(){
+  try{
+    const c = LS.get('pseudo_pruefung', null), n = (c && Array.isArray(c.offen)) ? c.offen.length : 0;
+    document.querySelectorAll('#dsGlobalNav [data-nav="start"]').forEach(b=>{
+      let pk = b.querySelector('.nav-punkt');
+      if(!n){ if(pk) pk.remove(); return; }
+      if(!pk){ pk = document.createElement('span'); pk.className = 'nav-punkt'; b.appendChild(pk); }
+      pk.textContent = n > 9 ? '9+' : String(n); pk.title = n + (n === 1 ? ' Dienst' : ' Dienste') + ' ohne Pseudo-Fall 99999';
+    });
+  }catch(_){}
+}
 async function pseudoHinweisZeichnen(el){
   if(!el) return;
   const offen = await pseudoOffeneDienste();
+  pseudoPunktAktualisieren();
   if(!document.body.contains(el)) return;
+  { const live = document.querySelector('#app .ds-live'); if(live && live.parentElement === el.parentElement && live.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) live.before(el); }
   if(!offen.length){ el.innerHTML = ''; return; }
   el.innerHTML = '<div class="pseudo-hinweis"><b>Pseudo-Fall 99999 vergessen?</b> In diesen Diensten steht kein GKV-Patient – ohne Pseudo-Fall in der KV-Abrechnung keine Förderung:' +
     offen.map(o=> '<div class="pseudo-zeile"><span>' + htmlEsc(o.datumText + ' · ' + o.zeit + ' Uhr' + (o.arzt ? ' · ' + o.arzt : '')) + '</span>' +
@@ -17357,7 +17373,7 @@ async function pseudoHinweisZeichnen(el){
     const d = new Date(o.von);
     const r = await gkvPseudoEintragen(new Date(d.getFullYear(), d.getMonth(), d.getDate()), zz2(d.getHours()) + ':' + zz2(d.getMinutes()), { ohneFrage: true });
     if(r && !r.ok){ alertBanner ? alertBanner(r.text) : alert(r.text); }
-    pseudoPruefungVergessen(); pseudoHinweisZeichnen(el);
+    pseudoPruefungVergessen(); pseudoHinweisZeichnen(el); pseudoPunktAktualisieren();
   });
   el.querySelectorAll('[data-pseudo-weg]').forEach(b=> b.onclick = ()=>{
     const l = LS.get('pseudo_ignoriert', []); l.push(b.dataset.pseudoWeg); LS.set('pseudo_ignoriert', l.slice(-200));
@@ -25349,6 +25365,7 @@ function designGlobalNav(){
     }
     const akt = designAktSeite();
     nav.querySelectorAll('[data-nav]').forEach(b=> b.classList.toggle('an', b.dataset.nav === akt));
+    if(typeof pseudoPunktAktualisieren === 'function') pseudoPunktAktualisieren();
   }catch(_){}
 }
 // Speichern-/Uebernehmen-Leisten: merken, ob sie gerade unten kleben
