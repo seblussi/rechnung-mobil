@@ -162,6 +162,9 @@ try{
   body.dunkel #tourLicht{box-shadow:0 0 0 9999px rgba(0,0,0,.74), 0 0 0 2.5px #ffb43c, 0 0 24px 6px rgba(255,180,60,.6);}
   body.dunkel #tourDecke.dunkel{background:rgba(0,0,0,.74);}
   .beta-overlay{position:fixed; inset:0; background:rgba(0,0,0,.5); display:none; align-items:center; justify-content:center; z-index:10000; padding:16px; box-sizing:border-box;}
+  /* Wunsch 29.11.2026: Hintergrund hinter allen Fenstern im Vordergrund weichzeichnen */
+  .beta-overlay, .as-dialog, .od-popup, .ns-gross{-webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}
+  @media (prefers-reduced-transparency: reduce){ .beta-overlay, .as-dialog, .od-popup, .ns-gross{-webkit-backdrop-filter:none; backdrop-filter:none;} }
   .beta-overlay.aktiv{display:flex;}
   .beta-overlay-karte{position:relative;}
   .beta-overlay-zu{display:none; position:absolute; top:6px; right:6px; width:34px; height:34px; margin:0; padding:0; border:0; border-radius:50%; background:none;
@@ -477,6 +480,12 @@ try{
   .ds-pseudo-text{display:flex; flex-direction:column; gap:2px; padding-right:22px;} .ds-pseudo-text b{color:#b3261e;} .ds-pseudo-text span{font-size:13px; color:var(--text);}
   body.dunkel .ds-pseudo-text b{color:#ff8a80;}
   .ds-pseudo-knoepfe{display:flex; gap:8px;} .ds-pseudo-knoepfe .btn-primaer, .ds-pseudo-knoepfe .btn-sekundaer{flex:1; margin:0; min-height:40px; padding:6px 10px; font-size:14px;}
+  /* Wunsch 29.11.2026: Knoepfe dezenter, passend zur Hinweisbox (wie beim orangen Pseudo-Hinweis) */
+  .ds-pseudo-knoepfe .btn-primaer, .ds-pseudo-knoepfe .btn-sekundaer, body[class] .ds-pseudo-knoepfe .btn-primaer, body[class] .ds-pseudo-knoepfe .btn-sekundaer{
+    flex:none; width:auto; min-height:0; height:34px; padding:0 12px; font-size:13.5px; font-weight:600; border-radius:8px; box-shadow:none;
+    display:inline-flex; align-items:center; justify-content:center; line-height:1; background:var(--karte); color:var(--text); border:1px solid color-mix(in srgb, #c0392b 55%, transparent);}
+  body[class] .ds-pseudo-knoepfe .btn-primaer{color:#b3261e; border-color:#c0392b;}
+  body.dunkel .ds-pseudo-knoepfe .btn-primaer{color:#ff8a80;}
   .ds-pseudo-zu{position:absolute; top:4px; right:6px; border:0; background:transparent; color:var(--text-schwach); font-size:18px; cursor:pointer;}
   .ns-schema{display:block; width:100%; max-width:440px; height:auto; margin:8px auto 4px; cursor:zoom-in;}
   .ns-schema .ns-blatt{fill:#fbe9e4; stroke:#d0021b; stroke-width:1;} .ns-schema .ns-feld{fill:#fff; stroke:#d0021b; stroke-width:.7;} .ns-schema .ns-linie{stroke:#d0021b; stroke-width:.7;}
@@ -1620,7 +1629,7 @@ try{
   .ds-dz .ds-fall-marke.pt{background:var(--pt-farbe);} .ds-dz .ds-fall-marke.gkv{background:#7d4e9e;}
   .ds-live > .ds-dz + *, .ds-live > * + .ds-dz{margin-top:12px;}
   .ds-neu-knopf.werkzeug .ds-code{background:#5b6576; font-size:12px;}
-  #dsWerkzeugStapel .ws-hinter{position:fixed; inset:0; z-index:960; background:rgba(15,20,30,.32); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); opacity:0; transition:opacity .15s;}
+  #dsWerkzeugStapel .ws-hinter{position:fixed; inset:0; z-index:960; background:rgba(15,20,30,.32); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); opacity:0; transition:opacity .15s;}
   body.dunkel #dsWerkzeugStapel .ws-hinter{background:rgba(0,0,0,.62);}
   body.dunkel #dsWerkzeugStapel .ws-text{background:#2f3846; border-color:#56627a; color:#fff; box-shadow:0 3px 12px rgba(0,0,0,.6);}
   body.dunkel #dsWerkzeugStapel .ws-icon{border-color:rgba(255,255,255,.4); box-shadow:0 4px 14px rgba(0,0,0,.65);}

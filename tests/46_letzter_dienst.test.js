@@ -11,14 +11,14 @@ module.exports = async ({ browser, basis, pr })=>{
   const unscharf = ()=> p.evaluate(()=>{ const f = (sel)=>{ const e = document.querySelector(sel); return e ? getComputedStyle(e).filter : 'none'; };
     return { app: document.getElementById('app').classList.contains('ds-vergangen'), kacheln: f('.kachelreihe'), start: f('#dsDienstStart'), aus: f('#dsLetzter'), uhr: f('.ds-ring-block'), dz: f('.ds-dz'), karte: f('.ds-live .sk-karte') }; });
   // ein Dienst von gestern, 13 h nach Ende abgelaufen -> wird als „letzter“ gemerkt
-  await p.evaluate(()=>{ LS.set('live_auto', false); const g = new Date(Date.now() - 30 * 3600000); LS.set('live_dienst', { datum: liveIso(g), von: '08:00', bis: '18:00', art: 'Fahrdienst', schicht: '2' }); LS.set('fb_dienste_cache', null); liveDienstLaden(); });
+  await p.evaluate(()=>{ LS.set('live_auto', false); const e = new Date(Date.now() - 16 * 3600000), g = new Date(e.getTime() - 6 * 3600000), hm = (d)=> zz2(d.getHours()) + ':' + zz2(d.getMinutes()); LS.set('live_dienst', { datum: liveIso(g), von: hm(g), bis: hm(e), art: 'Fahrdienst', schicht: '2' });  /* Ende vor 16 h: abgelaufen (> 12 h), Knopf noch da (< 24 h, Wunsch 29.11.2026) */ LS.set('fb_dienste_cache', null); liveDienstLaden(); });
   await start();
   const a = await p.evaluate(()=> ({ ring: !!document.getElementById('dsRing'), knopf: !!document.getElementById('dsLetzter'), neben: (()=>{ const s = document.getElementById('dsDienstStart').getBoundingClientRect(), l = document.getElementById('dsLetzter').getBoundingClientRect(); return Math.abs(s.top - l.top) < 4 && l.left > s.right && l.width < 90; })(), gemerkt: !!LS.get('live_dienst_letzt', null) }));
   pr('Kein Dienst: keine Uhr, Ecke „letzter Dienst“ rechts neben „Neuen Dienst starten“', !a.ring && a.knopf && a.neben && a.gemerkt, a);
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/46_ecke.png' });
   await p.evaluate(()=> document.getElementById('dsLetzter').click()); await p.waitForTimeout(1000);
   const b = await p.evaluate(()=> ({ ring: !!document.getElementById('dsRing'), modus: designDienstInfo().modus, titel: (document.querySelector('.ds-dz') || {}).textContent || '', knopf: (document.getElementById('dsLetzter') || {}).textContent, fuer: !!liveDienstFuer(new Date()), uhr: !!document.getElementById('dsUhr') }));
-  pr('Klick: Uhr und Übersicht des letzten Dienstes wie zum Dienstende (Uhrzeit, „Dienst beendet“)', b.ring && b.modus === 'vorbei' && /Dienst beendet/.test(b.titel) && /08:00–18:00/.test(b.titel) && /ausblenden/.test(b.knopf) && b.uhr, b);
+  pr('Klick: Uhr und Übersicht des letzten Dienstes wie zum Dienstende (Uhrzeit, „Dienst beendet“)', b.ring && b.modus === 'vorbei' && /Dienst beendet/.test(b.titel) && /\d\d:\d\d–\d\d:\d\d/.test(b.titel) && /ausblenden/.test(b.knopf) && b.uhr, b);
   pr('Neue Fälle hängen sich nicht an den letzten Dienst', !b.fuer);
   const u0 = await unscharf();
   pr('Neuester (zuletzt beendeter) Dienst: nichts unscharf', !u0.app && !/blur/.test(u0.kacheln) && !/blur/.test(u0.start), u0);

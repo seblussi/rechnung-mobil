@@ -28,6 +28,9 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ LS.set('pseudo_pruefung', { am: Date.now(), offen: [] }); ansichtStart(); }); await p.waitForTimeout(1200);
   const leer = await p.evaluate(()=> ({ punkt: !!document.querySelector('.nav-punkt'), text: document.getElementById('pseudoHinweis').textContent }));
   pr('Nichts offen: kein Hinweis, keine Zahl', !leer.punkt && !leer.text, leer);
+  // Wunsch 29.11.2026: Fenster im Vordergrund -> Hintergrund weichgezeichnet
+  const bf = await p.evaluate(async ()=>{ betaOverlay.meldung('Test'); await new Promise(r=> setTimeout(r, 300)); const o = document.querySelector('.beta-overlay.aktiv'); const v = o ? getComputedStyle(o).backdropFilter : ''; betaOverlay.schliessen(); return v; });
+  pr('Fenster im Vordergrund: Hintergrund weichgezeichnet', /blur\(/.test(bf), bf);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };
