@@ -32,6 +32,11 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate((a)=> document.querySelector('.ld-kompakt [data-larzt="' + CSS.escape(a) + '"]').click(), arzt); await p.waitForTimeout(200);
   const s3 = await stand();
   pr('Wieder anklicken: gewählt', s3.wert === arzt && s3.an.length === 1, s3);
-  await p.evaluate(()=>{ try{ betaOverlay.schliessen(); }catch(_){} });
+  // Wunsch 29.11.2026: Knopf „letzter Dienst“ auf der Startseite nur bis 24 h nach Dienstende
+  const knopf = (stunden)=> p.evaluate(async (h)=>{ try{ betaOverlay.schliessen(); }catch(_){} const T = 3600000;
+    LS.set('live_dienst', null); LS.set('live_dienst_letzt', { datum: liveIso(new Date(Date.now() - (h + 5) * T)), von: designUhr(new Date(Date.now() - (h + 5) * T)), bis: designUhr(new Date(Date.now() - h * T)), art: 'Fahrdienst', arzt: '', beendet: new Date(Date.now() - h * T).toISOString() });
+    LS.set('fb_dienste_cache', { dienste: [], am: Date.now() }); ansichtStart(); await new Promise(r=> setTimeout(r, 500)); return !!document.getElementById('dsLetzter'); }, stunden);
+  const k2 = await knopf(2), k30 = await knopf(30);
+  pr('Startseite: „letzter Dienst“ nur bis 24 h nach Dienstende (2 h: da, 30 h: weg)', k2 && !k30, { k2, k30 });
   await p.close();
 };

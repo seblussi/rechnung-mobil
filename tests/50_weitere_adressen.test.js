@@ -67,10 +67,27 @@ module.exports = async ({ browser, basis, pr })=>{
     set('name', 'Pflegeheim Sonnenhof');
     document.querySelector('[data-wakarte="0"] [data-waart="sterbeort"]').click(); await new Promise(r=> setTimeout(r, 300));
     return { arten, plz, s1: document.getElementById('txtSterbeAdr1').value, s2: document.getElementById('txtSterbeAdr2').value,
-      offen: !document.getElementById('sterbeAbwFelder').classList.contains('versteckt'), karten: document.querySelectorAll('[data-wakarte]').length };
+      offen: !document.getElementById('sterbeAbwFelder').classList.contains('versteckt'), karten: document.querySelectorAll('[data-wakarte]').length,
+      hinweis: document.querySelector('#sterbeAbwFelder .wa-hinweis').textContent, vorAngeh: (()=>{ const c = [...document.querySelectorAll('#sterbeAbwFelder [data-sterbeart]')].map(b=> b.textContent); return c[0] === 'Abw. Sterbeort' && c[1] === 'Angehörige'; })(),
+      unterPlus: (()=>{ const sf = document.getElementById('sterbeAbwFelder'), pl = document.getElementById('txtPAdresse2'); return !!(pl.compareDocumentPosition(sf) & Node.DOCUMENT_POSITION_FOLLOWING) && !document.querySelector('.feld-zeile-mit-btn #btnSterbeAbw'); })(),
+      neuOhneSterbeChip: (()=>{ document.getElementById('btnWaNeu').click(); return !document.querySelector('[data-wakarte="0"] [data-waart="sterbeort"]'); })() };
   });
-  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/50_sterbeort.png' });
+  if(process.env.BILDER){ await p.evaluate(()=> document.getElementById('sterbeAbwFelder').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.BILDER + '/50_sterbeort.png' }); }
   pr('Weitere Adresse: PLZ → Ort wird ergänzt (ohne Kilometer)', w.plz === '77652 Offenburg', w);
-  pr('Weitere Adresse „Sterbeort abw.“: als abweichender Sterbeort übernommen, Karte entfällt', w.arten.includes('Sterbeort abw.') && w.s1 === 'Lindenweg 4' && w.s2 === '77652 Offenburg' && w.offen && w.karten === 0, w);
+  pr('Weitere Adresse „Abw. Sterbeort“ (erster Chip, vor Angehörige): wird zur Karte „Abweichender Sterbeort“', w.arten[0] === 'Abw. Sterbeort' && w.arten[1] === 'Angehörige' && w.s1 === 'Lindenweg 4' && w.s2 === '77652 Offenburg' && w.offen && w.karten === 0 && w.vorAngeh, w);
+  pr('Sterbeort-Karte: Hinweis Kilometer ab dieser Adresse; kein Knopf mehr neben PLZ/Ort; nur ein abw. Sterbeort', /Kilometer werden ab dieser Adresse/.test(w.hinweis) && w.unterPlus && w.neuOhneSterbeChip, w);
+  const z = await p.evaluate(async ()=>{
+    [...document.querySelectorAll('#sterbeAbwFelder [data-sterbeart]')].find(b=> b.dataset.sterbeart === 'betreuer').click(); await new Promise(r=> setTimeout(r, 300));
+    const k = [...document.querySelectorAll('[data-wakarte]')].pop();
+    return { zu: document.getElementById('sterbeAbwFelder').classList.contains('versteckt'), s1: document.getElementById('txtSterbeAdr1').value, str: k.querySelector('input[data-wak="str"]').value,
+      betreuer: !!k.querySelector('[data-waart="betreuer"].an'), sterbeChip: !!k.querySelector('[data-waart="sterbeort"]') };
+  });
+  pr('Sterbeort-Karte → „Betreuer“: wird wieder weitere Adresse, Sterbeort-Felder leer', z.zu && z.s1 === '' && z.str === 'Lindenweg 4' && z.betreuer && z.sterbeChip, z);
+  const x = await p.evaluate(async ()=>{
+    [...document.querySelectorAll('[data-wakarte]')].pop().querySelector('[data-waart="sterbeort"]').click(); await new Promise(r=> setTimeout(r, 300));
+    document.getElementById('btnSterbeAbw').click(); await new Promise(r=> setTimeout(r, 300));
+    return { zu: document.getElementById('sterbeAbwFelder').classList.contains('versteckt'), s1: document.getElementById('txtSterbeAdr1').value, s2: document.getElementById('txtSterbeAdr2').value };
+  });
+  pr('Sterbeort-Karte ✕: entfernt samt Inhalt', x.zu && x.s1 === '' && x.s2 === '', x);
   await p.context().close();
 };

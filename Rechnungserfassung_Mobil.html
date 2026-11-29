@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-6EUNdGNKF//Iw2AixNgd8gge7CNNCloxYLw8UElIPaA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-uh3wRzW4Z9YGIuNvEk+099EPRkqj49tAH2zXs6rK9Zk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -245,6 +245,7 @@ try{
   .wa-emp{display:flex !important; align-items:center; gap:8px; margin-top:10px; font-size:14px; font-weight:600; color:var(--text);}
   .wa-emp input{width:20px; height:20px; flex:none; margin:0;}
   .wa-hinweis{font-size:12px; color:var(--text-schwach); margin-top:4px;}
+  .wa-sterbe.versteckt{display:none;}
   .offen-seit, .offen-erin{display:block;} .offen-erin{opacity:.85;}
   .offen-zeile{display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--rand); cursor:pointer;}
   .offen-zeile:last-child{padding-bottom:12px;}
@@ -8351,7 +8352,7 @@ const SEITENTOUR = {
     { el: '#txtDienst', titel: 'Dienst', text: 'Zu welchem Dienst der Fall gehört – normalerweise automatisch nach der Uhrzeit.' },
     { el: '#btnZwischenablage', titel: 'Einsatzmeldung einlesen', text: 'Meldung kopiert? Ein Klick füllt Name, Adresse und Geburtsdatum aus.' },
     { el: '#txtName, #txtPAdresse1, #txtPAdresse2, #txtGeda', gruppe: true, titel: 'Verstorbene Person', text: 'Name, Anschrift und Geburtsdatum. Pflichtfelder sind markiert.' },
-    { el: '#btnSterbeAbw', titel: 'Anderer Sterbeort?', text: 'Starb die Person nicht an ihrer Anschrift, hier den Sterbeort eintragen.' },
+    { el: '#btnWaNeu', titel: 'Anderer Sterbeort?', text: 'Starb die Person nicht an ihrer Anschrift: hier „Abw. Sterbeort“ wählen. Die Kilometer werden dann ab dort berechnet.' },
     { el: '#txtKm, #btnGoogleMapsRoute', gruppe: true, titel: 'Entfernung', text: 'Hin- und Rückfahrt. Wegegeld oder Reiseentschädigung setzt die App danach selbst.' },
     { el: '#txtBName, #btnBestatterMaps, #btnBestatterAdresseEinlesen, #txtAdresse1, #txtAdresse2', gruppe: true, titel: 'Rechnungsempfänger', text: 'Meist das Bestattungshaus – aus der Liste wählen oder die Adresse einlesen.' },
     { el: '#lsAssi', titel: 'Abrechnungsassistent', text: 'Fragt nur, was wechselt: Nr. 100 oder 101, Dauer, Zuschlag 102 und Formularkosten.' },
@@ -13241,7 +13242,7 @@ async function betaPdfAnzeigen(opt){
     const e = Object.assign({}, opt.senden); delete e.bereit; if(blob && !e.pdfBlob && !e.pdfItemId) e.pdfBlob = blob;
     const r = await briefSendenDialog(e); if(r && r.gesendet && r.gesendet.length){ if(r.test){ try{ appToastAnzeigen('Testbrief angenommen – nichts wurde verschickt. Du kannst jetzt echt senden.', 4000); }catch(_){} } else { sk.textContent = '✉ Erneut senden'; sk.title = 'Gesendet – noch einmal als Brief senden';
       // Wunsch 29.11.2026: nach dem Versand die PDF-Ansicht schliessen
-      try{ appToastAnzeigen('✉ Brief übergeben.', 2500); }catch(_){} schliessen(); } } };
+      try{ appToastAnzeigen('✉ Brief gesendet.', 2500); }catch(_){} schliessen(); } } };
   // Herunterladen (Wunsch 25.11.2026: Teilen klappt unter Windows schlecht)
   el.querySelector('[data-a="laden"]').onclick = ()=>{
     if(!blob) return;
@@ -13948,7 +13949,7 @@ async function betaAktionSenden(eintraege, mitTermin){
     const r = await betaBriefeVersenden(offen.map(e=> ({ renu: e.renu, name: e.datei, ziel, typ: e.typ, pdfItemId: e.pdf.id })), betaFrage, { versandDatumIso });
     if(r.abgebrochen){ betaOverlay.schliessen(); return false; }
     const ok = r.gesendet.length;
-    await betaOverlay.ergebnis(ok ? (ok === 1 ? 'Brief übergeben' : ok + ' Briefe übergeben') : 'Nicht verschickt',
+    await betaOverlay.ergebnis(ok ? (ok === 1 ? 'Brief gesendet' : ok + ' Briefe gesendet') : 'Nicht verschickt',
       (ok ? '✓ ' + ok + ' an LetterXpress übergeben' + (r.test ? ' (Testmodus – nichts verschickt)' : '') + (versandDatumIso ? ', Versand am ' + versandDatumIso.split('-').reverse().join('.') : '') + (r.vermerkt === false ? '; nicht in der Übersicht vermerkt.' : ' und in der Übersicht vermerkt.') : '') +
       (r.uebersprungen ? '<br>' + r.uebersprungen + ' bereits verschickte übersprungen.' : '') +
       (r.fehler.length ? '<br>✗ ' + r.fehler.map(htmlEsc).join('<br>✗ ') : ''));
@@ -25810,7 +25811,9 @@ function designStartErgaenzen(){
     }
     if(info.modus !== 'laufend' && info.modus !== 'geplant'){
       const nach = app.querySelector('.ds-weiter-block') || reihe;
-      const letzter = info.modus === 'leer' || info.letzter ? liveDienstLetzter() : null;
+      // Wunsch 29.11.2026: Knopf „letzter Dienst“ nur bis 24 h nach Dienstende (aeltere Dienste unter Fahrtenbuch › Letzte)
+      const letzter = info.modus === 'leer' || info.letzter ? (()=>{ const l = liveDienstLetzter(); if(!l) return null; if(info.letzter) return l;
+        const e = Date.parse(l.beendet || '') || liveDienstFenster(l).bis.getTime(); return Date.now() - e <= 24 * 3600000 ? l : null; })() : null;
       nach.insertAdjacentHTML('afterend', (letzter ? '<div class="ds-dienst-reihe">' : '') + '<button type="button" class="ds-dienst-start" id="dsDienstStart"><span class="ds-ds-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span><span class="ds-ds-text">Neuen Dienst starten</span><span class="ds-ds-plus" aria-hidden="true">' + DS_ICON.plus + '</span></button>' +
         (letzter ? '<button type="button" class="ds-letzter" id="dsLetzter" aria-pressed="' + !!info.letzter + '">' + (info.letzter ? '<b>✕</b><small>ausblenden</small>' : '<b>↺</b><small>letzter Dienst</small>') + '</button></div>' : ''));
       const lk = document.getElementById('dsLetzter'); if(lk) lk.onclick = ()=>{ if(info.letzter){ dsDienstWahl = null; dsPfeileAn = false; } else { dsDienstWahl = dsDienstSchluessel(letzter); dsPfeileAn = true; } ansichtStart(); };
@@ -27011,23 +27014,23 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     feldHtml('Nachname, Vorname', 'txtName') +
     feldHtml(art==='ls' ? 'Straße + Hausnummer (Sterbeort)' : 'Straße + Hausnummer', 'txtPAdresse1') +
     (art==='ls' ? `
-      <div class="feld-zeile-mit-btn">
-        <div class="feld">
-          <label for="txtPAdresse2">PLZ + Stadt (Sterbeort)</label>
-          <input type="text" id="txtPAdresse2" value="${(werte.txtPAdresse2||'').replace(/"/g,'&quot;')}">
-        </div>
-        <button type="button" class="btn-inline-blass" id="btnSterbeAbw">
-          <span id="btnSterbeAbwText">${sterbeAbwOffen ? 'Sterbeort abw. ✕' : 'Sterbeort abw.?'}</span>
-        </button>
+      <div class="feld">
+        <label for="txtPAdresse2">PLZ + Stadt (Sterbeort)</label>
+        <input type="text" id="txtPAdresse2" value="${(werte.txtPAdresse2||'').replace(/"/g,'&quot;')}">
       </div>
-      <div class="warnhinweis" id="txtPAdresse2_warn"></div>
-      <div id="sterbeAbwFelder" class="${sterbeAbwOffen ? '' : 'versteckt'}">
-        ${feldHtml('Straße + Hausnummer (Sterbeort, abw.)', 'txtSterbeAdr1')}
-        ${feldHtml('PLZ + Stadt (Sterbeort, abw.)', 'txtSterbeAdr2')}
-      </div>` : feldHtml('PLZ + Stadt', 'txtPAdresse2')) +
+      <div class="warnhinweis" id="txtPAdresse2_warn"></div>` : feldHtml('PLZ + Stadt', 'txtPAdresse2')) +
     feldHtml('Geburtsdatum (TT.MM.JJJJ)', 'txtGeda') +
+    // Wunsch 29.11.2026: abweichender Sterbeort als Karte bei den weiteren Adressen (vor Angehoerige); Felder und Routenlogik wie bisher
+    (art==='ls' ? `
+      <div id="sterbeAbwFelder" class="wa-karte wa-sterbe ${sterbeAbwOffen ? '' : 'versteckt'}">
+        <div class="wa-kopf"><span>Abweichender Sterbeort</span><button type="button" id="btnSterbeAbw" aria-label="Abweichenden Sterbeort entfernen">✕</button></div>
+        <div class="wa-chips">${[['sterbeort', 'Abw. Sterbeort']].concat(WA_ARTEN).map(([k, l2])=> '<button type="button" class="' + (k === 'sterbeort' ? 'an' : '') + '" data-sterbeart="' + k + '">' + l2 + '</button>').join('')}</div>
+        ${feldHtml('Straße + Hausnummer', 'txtSterbeAdr1')}
+        ${feldHtml('PLZ + Stadt', 'txtSterbeAdr2')}
+        <div class="wa-hinweis">Die Kilometer werden ab dieser Adresse berechnet, nicht ab der Patientenadresse.</div>
+      </div>` : '') +
     // weitere Adressen (Wunsch 25.11.2026, Alpha-Tester): Angehoerige, Erben, Betreuer ... -- eine davon kann Rechnungsempfaenger sein
-    '<div id="waListe"></div><button type="button" class="wa-knopf" id="btnWaNeu"><b>+</b> Weitere Adresse (Angehörige, Erben, Betreuer …)</button>');
+    '<div id="waListe"></div><button type="button" class="wa-knopf" id="btnWaNeu"><b>+</b> Weitere Adresse (' + (art === 'ls' ? 'abw. Sterbeort, Angehörige, Erben …' : 'Angehörige, Erben, Betreuer …') + ')</button>');
 
   if(art==='ls'){
     html += abschnitt('Sterbedaten',
@@ -27136,8 +27139,9 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     const l = document.getElementById('waListe'); if(!l) return;
     const fh = (i, k, lab)=> '<div class="feld"><label>' + lab + '</label><input type="text" id="wa_' + k + '_' + i + '" data-wa="' + i + '" data-wak="' + k + '" value="' + htmlEsc((waDaten[i] || {})[k] || '') + '" autocomplete="off"></div>' +
       (k === 'ort' ? '<div class="warnhinweis" id="wa_ort_' + i + '_warn"></div>' : '');
-    // Wunsch 29.11.2026: bei Leichenschau auch „Sterbeort abw.“ -- uebernimmt die Adresse in den abweichenden Sterbeort
-    const arten = art === 'ls' ? WA_ARTEN.concat([['sterbeort', 'Sterbeort abw.']]) : WA_ARTEN;
+    // Wunsch 29.11.2026: bei Leichenschau zuerst „Abw. Sterbeort“ -- macht die Karte zum abweichenden Sterbeort (Kilometer ab dort)
+    const sf = document.getElementById('sterbeAbwFelder');
+    const arten = art === 'ls' && sf && sf.classList.contains('versteckt') ? [['sterbeort', 'Abw. Sterbeort']].concat(WA_ARTEN) : WA_ARTEN;
     l.innerHTML = waDaten.map((a, i)=> '<div class="wa-karte" data-wakarte="' + i + '"><div class="wa-kopf"><span>Weitere Adresse</span><button type="button" data-waweg="' + i + '" aria-label="Adresse entfernen">✕</button></div>' +
       '<div class="wa-chips">' + arten.map(([k, l2])=> '<button type="button" class="' + (a.art === k ? 'an' : '') + '" data-wa="' + i + '" data-waart="' + k + '">' + l2 + '</button>').join('') + '</div>' +
       fh(i, 'name', 'Name') + fh(i, 'str', 'Straße + Hausnummer') + fh(i, 'ort', 'PLZ + Stadt') +
@@ -27164,14 +27168,14 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     if(!s1 || !s2) return;
     s1.value = String(a.str || '').trim();   // nur Strasse (ein Name wie „Pflegeheim …“ stoert die Adresspruefung und die Route)
     s2.value = String(a.ort || '').trim();
-    const f = document.getElementById('sterbeAbwFelder'), t = document.getElementById('btnSterbeAbwText');
-    if(f) f.classList.remove('versteckt'); if(t) t.textContent = 'Sterbeort abw. ✕';
+    const f = document.getElementById('sterbeAbwFelder');
+    if(f) f.classList.remove('versteckt');
     [s1, s2].forEach(e=>{ e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
     waDaten.splice(i, 1); waGeaendert(); waZeichnen();
     try{ s1.scrollIntoView({ block: 'center' }); }catch(_){}
     if(s1.value && s2.value) plzOrtPruefen('txtSterbeAdr1', 'txtSterbeAdr2'); else s1.focus({ preventScroll: true });
     kmAutomatikAusloesen();
-    appToastAnzeigen('Als abweichender Sterbeort übernommen.', 2200);
+    appToastAnzeigen('Abweichender Sterbeort – die Kilometer werden ab dieser Adresse berechnet.', 2800);
   }
   { const b = document.getElementById('btnWaNeu'); if(b) b.onclick = ()=>{ waDaten.push({ art: 'angehoerige', name: '', str: '', ort: '', empf: false }); waGeaendert(); waZeichnen();
       const k = document.querySelector('[data-wakarte="' + (waDaten.length - 1) + '"] input[data-wak="name"]'); if(k){ k.focus({ preventScroll: true }); try{ k.scrollIntoView({ block: 'center' }); }catch(_){} } }; }
@@ -27319,19 +27323,17 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   if(art==='ls'){
     const btnSterbeAbw = document.getElementById('btnSterbeAbw');
     const sterbeAbwFelder = document.getElementById('sterbeAbwFelder');
-    const sterbeAbwText = document.getElementById('btnSterbeAbwText');
-    btnSterbeAbw.onclick = ()=>{
-      const offen = !sterbeAbwFelder.classList.contains('versteckt');
-      if(offen){
-        sterbeAbwFelder.classList.add('versteckt');
-        sterbeAbwText.textContent = 'Sterbeort abw.?';
-      } else {
-        sterbeAbwFelder.classList.remove('versteckt');
-        sterbeAbwText.textContent = 'Sterbeort abw. ✕';
-        document.getElementById('txtSterbeAdr1').focus();
-      }
-      kmAutomatikAusloesen();
-    };
+    // Wunsch 29.11.2026: Karte „Abweichender Sterbeort“ -- ✕ entfernt sie samt Inhalt (Loeschen heisst loeschen)
+    const sterbeLeeren = ()=>{ ['txtSterbeAdr1', 'txtSterbeAdr2'].forEach(id=>{ const e = document.getElementById(id); e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+      sterbeAbwFelder.classList.add('versteckt'); waZeichnen(); kmAutomatikAusloesen(); };
+    btnSterbeAbw.onclick = sterbeLeeren;
+    sterbeAbwFelder.querySelectorAll('[data-sterbeart]').forEach(b=> b.onclick = ()=>{
+      if(b.dataset.sterbeart === 'sterbeort') return;
+      const str = document.getElementById('txtSterbeAdr1').value.trim(), ort = document.getElementById('txtSterbeAdr2').value.trim();
+      waDaten.push({ art: b.dataset.sterbeart, name: '', str, ort, empf: false });
+      sterbeLeeren(); waGeaendert();
+      appToastAnzeigen('Als weitere Adresse übernommen – die Kilometer gelten wieder ab der Patientenadresse.', 2800);
+    });
     document.getElementById('txtSterbeAdr1').addEventListener('blur', ()=> strasseFeldBlur('txtSterbeAdr1'));
     ['txtSterbeAdr1','txtSterbeAdr2'].forEach(id=>{
       document.getElementById(id).addEventListener('blur', ()=> kmAutomatikAusloesen());
