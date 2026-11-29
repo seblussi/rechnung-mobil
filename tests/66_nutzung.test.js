@@ -31,6 +31,13 @@ module.exports = async ({ browser, basis, pr })=>{
     const e = { art: 'LS', datum: '27.11.2026', nachname: 'Wimmerforth', vorname: 'Uwe', renu: 'R-1' };
     nutzungSetzen(false); const ohne = briefStatDaten(e); nutzungSetzen(true); const mit = briefStatDaten(e); nutzungSetzen(false); return { ohne, mit }; });
   pr('Brief-Statistik: Art, Falltag und Dienst (Beginn, Dauer), ohne Namen – Alpha immer', st.ohne && st.ohne.app === 'alpha' && st.mit && st.mit.art === 'ls' && st.mit.falltag === '2026-11-27' && st.mit.dienstVon === '2026-11-27T20:00' && st.mit.dienstStd === 12 && !/Wimmerforth|Uwe|R-1/.test(JSON.stringify(st.mit)), st);
+  // Hinweis in den Bedingungen (Wunsch 29.11.2026)
+  const bed = await p.evaluate(()=>{ const d = document.createElement('div'); d.id = 'bedBild'; d.style.cssText = 'position:fixed;inset:0;overflow:auto;background:#fff;z-index:99999;padding:16px;font-size:14px';
+    d.innerHTML = alphaBedingungenHtml(); document.body.appendChild(d); const li = [...d.querySelectorAll('li')].find(x=> /Statistik:/.test(x.textContent)); if(li){ li.style.background = '#fff3c4'; li.scrollIntoView({ block: 'center' }); }
+    return { statistik: li ? li.textContent : '', dauer: d.textContent.includes('Die Rechnung selbst wird nicht gespeichert'), alt: /Es wird nichts gespeichert|Daten zum Löschen gibt es nicht/.test(d.textContent) }; });
+  pr('Bedingungen: Hinweis auf die Statistik (ohne Patientendaten), kein „nichts gespeichert“ mehr', /Keine Patientendaten/.test(bed.statistik) && /Tag des Falls/.test(bed.statistik) && bed.dauer && !bed.alt, bed);
+  if(process.env.ZIEL){ await p.waitForTimeout(200); await p.screenshot({ path: process.env.ZIEL + '/bedingungen_statistik.png' }); }
+  await p.evaluate(()=> document.getElementById('bedBild').remove());
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };
