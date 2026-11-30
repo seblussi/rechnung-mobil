@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-XvzQp1ueZafnnN64uKYhhpxqE1seQQv0i6V4fmm4vcM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-a8TTmWPln5g/QGsd75WbTrNtq6QAIGJGXjUAYamRZeY=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -317,6 +317,8 @@ try{
   .beta-pdf.aktiv{display:flex;}
   .beta-pdf-kopf{display:flex; align-items:center; gap:6px; padding:calc(8px + env(safe-area-inset-top)) 8px 8px; background:#2c3e50; color:#fff;}
   .beta-pdf-kopf button{width:40px; height:36px; padding:0; border:none; border-radius:8px; background:rgba(255,255,255,.12); color:#fff; font-size:18px;}
+  .beta-pdf-kopf button, .beta-pdf-zoom button, .fall-icons [data-akt]{cursor:pointer;}   /* Hand-Zeiger mit der Maus (Wunsch 30.11.2026) */
+  .beta-pdf-unter{display:block; font-size:12.5px; font-weight:600; opacity:.85; margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .beta-pdf-titel{flex:1; min-width:0; font-weight:600; font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .beta-pdf-seiten{flex:1; overflow:auto; padding:8px; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; display:flex; flex-direction:column;}
   .beta-pdf-inhalt{margin:auto; flex:none;}   /* kleiner als der Bildschirm: mittig; groesser: scrollbar ohne Abschneiden */
@@ -2816,6 +2818,27 @@ try{
     body.ds-leiste-global.design-einhand.nav-rechts main{padding-right:80px !important;}
     body.ds-leiste-global.design-einhand.nav-links .gkv-summe-leiste, body.ds-leiste-global.design-einhand.nav-links .pos-fuss{left:80px;}
     body.ds-leiste-global.design-einhand.nav-rechts .gkv-summe-leiste, body.ds-leiste-global.design-einhand.nav-rechts .pos-fuss{right:80px;}
+  }
+  /* Wunsch 30.11.2026: Menueleiste -- eckige Form auch seitlich im Querformat; am Handy den Platz nutzen;
+     auf grossen Displays (Tablet, PC) begrenzen, im Hoch- wie im Querformat */
+  @media (orientation: landscape) and (min-width: 640px){
+    body.design-einhand.nav-links .ds-nav, body.design-einhand.nav-rechts .ds-nav{display:flex; flex-direction:column; justify-content:space-evenly; align-items:center;
+      width:66px; height:min(calc(100vh - 110px), 440px); padding:8px 0;}
+    body.design-einhand.nav-links .ds-nav-btn:not(.gross), body.design-einhand.nav-rechts .ds-nav-btn:not(.gross),
+    body.design-einhand.nav-links .ds-nav.mit-konto .ds-nav-btn:not(.gross), body.design-einhand.nav-rechts .ds-nav.mit-konto .ds-nav-btn:not(.gross){width:50px; height:50px; flex:none;}
+    body.design-einhand.nav-links .ds-nav-btn.gross, body.design-einhand.nav-rechts .ds-nav-btn.gross{width:54px; height:54px; margin:0; flex:none;}
+    body.design-einhand.nav-eckig.nav-links .ds-nav, body.design-einhand.nav-eckig.nav-rechts .ds-nav{border-radius:22px;}
+    body.design-einhand.nav-eckig.nav-links .ds-nav-btn:not(.gross), body.design-einhand.nav-eckig.nav-rechts .ds-nav-btn:not(.gross){border-radius:15px;}
+  }
+  @media (orientation: landscape) and (min-width: 640px) and (max-height: 520px){
+    body.quer.design-einhand:not(.nav-links):not(.nav-rechts) .ds-nav{height:58px; border-radius:29px;}
+    body.quer.design-einhand.nav-eckig:not(.nav-links):not(.nav-rechts) .ds-nav{border-radius:20px;}
+    body.quer.design-einhand:not(.nav-links):not(.nav-rechts) .ds-nav-btn:not(.gross){height:46px;}
+    body.quer.design-einhand:not(.nav-links):not(.nav-rechts) .ds-nav-btn.gross{margin-top:-6px;}
+    body.quer.ds-leiste-global:not(.nav-links):not(.nav-rechts) main{padding-bottom:82px;}
+  }
+  @media (min-width: 700px) and (min-height: 600px){
+    body.design-einhand:not(.quer) .ds-nav, body.quer.design-einhand:not(.nav-links):not(.nav-rechts) .ds-nav{left:50%; right:auto; width:min(520px, calc(100% - 32px)); transform:translateX(-50%);}
   }
   .od-popup{position:fixed; inset:0; z-index:200; background:rgba(10,14,20,.45); display:flex; align-items:flex-start; justify-content:center; padding:calc(70px + env(safe-area-inset-top)) 16px 16px;}
   .od-popup-karte{position:relative; width:100%; max-width:420px; box-sizing:border-box; background:var(--karte); color:var(--text); border-radius:16px; padding:18px 18px 16px; box-shadow:0 12px 40px rgba(0,0,0,.3);}
@@ -13249,6 +13272,7 @@ async function betaPdfAnzeigen(opt){
   }
   const seitenEl = el.querySelector('.beta-pdf-seiten');
   el.querySelector('.beta-pdf-titel').textContent = opt.titel || 'PDF';
+  if(opt.hinweis){ const u = document.createElement('small'); u.className = 'beta-pdf-unter'; u.textContent = opt.hinweis; el.querySelector('.beta-pdf-titel').appendChild(u); }
   seitenEl.innerHTML = '<div class="leer-hinweis"><span class="beta-spinner klein"></span>PDF wird geladen …</div>';
   el.classList.add('aktiv');
   document.body.classList.add('beta-pdf-offen');
@@ -14397,7 +14421,7 @@ function betaGesamtZeichnen(suchtext, ziel){
           ${e.geplant ? '<div class="info termin-text">Versand geplant am ' + htmlEsc(isoDe(e.geplant.datum)) + (e.geplant.modus === 'test' ? ' (Testmodus)' : '') + '</div>' : ''}
         </div>
         ${!e.unter ? '<div class="gs-rechts">' + (e.betrag ? '<b>' + htmlEsc(e.betrag) + '</b>' : '') + betaZahlungKurz(e) + '</div>' : ''}
-        <div class="fall-icons">${e.geplant ? '<span class="badge-termin" data-akt="termin" title="Versand geplant – anklicken zum Ändern">&#9203;</span>' : (e.versendet ? BRIEF_SYMBOL : '')}${symbol}</div>
+        <div class="fall-icons">${e.geplant ? '<span class="badge-termin" data-akt="termin" title="Versand geplant – anklicken zum Ändern">&#9203;</span>' : (e.versendet ? BRIEF_SYMBOL.replace('class="badge-brief" title="per Brief verschickt"', 'class="badge-brief" data-akt="brief" title="verschickt – anklicken: PDF mit Versanddatum"') : '')}${symbol}</div>
       </div></div>`;
     });
     if(sichtbar.length > MAX) html += '<div class="leer-hinweis">' + (sichtbar.length - MAX) + ' weitere – bitte Suche eingrenzen.</div>';
@@ -14514,6 +14538,15 @@ function betaGesamtZeichnen(suchtext, ziel){
     const pdfEl = zeileEl.querySelector('[data-akt="pdf"]');
     const sendenE = (!e.versendet && !e.fassung && e.pdf) ? { renu: e.renu, name: e.datei, ziel, typ: e.typ, pdfItemId: e.pdf.id } : null;
     if(pdfEl) pdfEl.onclick = (ev)=>{ ev.stopPropagation(); betaPdfAnzeigen({ titel: e.datei, itemId: e.pdf.id, webUrl: e.pdf.webUrl, senden: sendenE }); };
+    // Wunsch 30.11.2026: Brief-Symbol anklicken -> PDF oeffnen, Versanddatum oben
+    const briefEl = zeileEl.querySelector('[data-akt="brief"]');
+    if(briefEl) briefEl.onclick = (ev)=>{ ev.stopPropagation();
+      const plan = versandPlaene(String((e.z && e.z.v && e.z.v[20]) || ''))[versandSchluessel(e.typ)];
+      const dat = e.typ === 'ORIG' && e.abgeschickt ? e.abgeschickt : (plan && plan.datum ? isoDe(plan.datum) : '');
+      const hinweis = dat ? 'Per Brief verschickt am ' + dat : 'Per Brief verschickt (Datum nicht vermerkt)';
+      if(e.pdf) betaPdfAnzeigen({ titel: e.datei, itemId: e.pdf.id, webUrl: e.pdf.webUrl, hinweis });
+      else appToastAnzeigen(hinweis + '. Die PDF-Datei wurde nicht gefunden.', 4000);
+    };
     const terminEl = zeileEl.querySelector('[data-akt="termin"]');
     if(terminEl) terminEl.onclick = async (ev)=>{ ev.stopPropagation(); if(await betaTerminBearbeiten(e, ziel)) ansichtRechnungenGesamt('still'); };
     zeileEl.querySelector('.inhalt').onclick = ()=>{
@@ -23850,7 +23883,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v532';
+const APP_VERSION = 'v533';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -24080,7 +24113,7 @@ function designWahlHtml(){
       <div class="sync-unter-titel" style="margin-top:14px;">Darstellung der Rechnungspositionen (PT, LS, GKV)</div>`;
 }
 // Wunsch 29.11.2026: Form der Menueleiste waehlbar (rund / eckig-abgerundet wie der Plus-Knopf)
-function navFormEinst(){ return (ladeEinstellungen() || {}).navForm === 'eckig' ? 'eckig' : 'rund'; }
+function navFormEinst(){ return (ladeEinstellungen() || {}).navForm === 'rund' ? 'rund' : 'eckig'; }   // Standard eckig (Wunsch 30.11.2026)
 function navFormAnwenden(){ try{ document.body.classList.toggle('nav-eckig', navFormEinst() === 'eckig'); }catch(_){} }
 function navQuerEinst(){ const v = (ladeEinstellungen() || {}).navQuer; return v === 'rechts' || v === 'unten' ? v : 'links'; }
 function navQuerAnwenden(){ const v = navQuerEinst(); document.body.classList.toggle('nav-links', v === 'links'); document.body.classList.toggle('nav-rechts', v === 'rechts'); }
@@ -25343,7 +25376,7 @@ async function ansichtBetreiberStatistik(opt){
   let schl = String(LS.get('betreiber_statistik_schluessel', '') || '');
   if(!schl || opt.neu){
     const akt = await betaOverlay.ergebnis('Statistik-Schlüssel', 'Den Schlüssel hat das Einrichtungsskript am Ende angezeigt. Er wird verschlüsselt auf diesem Gerät gespeichert.' +
-      '<input type="password" id="bsSchluessel" autocomplete="off" style="width:100%; margin-top:10px;">', [{ label: 'Abbrechen', akt: 'nein' }, { label: 'Anzeigen', akt: 'ja', primaer: true }]);
+      '<input type="password" id="bsSchluessel" autocomplete="off" style="width:100%; margin-top:10px; box-sizing:border-box; font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--rand); border-radius:8px; background:var(--karte); color:var(--text);">', [{ label: 'Abbrechen', akt: 'nein' }, { label: 'Anzeigen', akt: 'ja', primaer: true }]);
     schl = String((document.getElementById('bsSchluessel') || {}).value || '').trim();
     betaOverlay.schliessen();
     if(akt !== 'ja' || !schl){ ansichtStart(); return; }

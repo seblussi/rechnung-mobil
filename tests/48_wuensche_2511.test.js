@@ -87,6 +87,20 @@ module.exports = async ({ browser, basis, pr })=>{
     return { seit: seit && seit.textContent, erin: erin && erin.textContent, block: getComputedStyle(document.querySelector('.offen-seit')).display, erin2 };
   });
   pr('Offene Rechnung: „seit … Tagen“ in eigener Zeile, darunter die Erinnerung mit Datum', /seit 40 Tagen/.test(li.seit || '') && li.block === 'block' && /1\. Erinnerung 20\.11\.2026/.test(li.erin || ''), li);
+  // Wunsch 30.11.2026: Brief-Symbol anklicken -> PDF mit Versanddatum oben; Hand-Zeiger auf den Knöpfen der PDF-Ansicht
+  const bs = await p.evaluate(async ()=>{
+    const alt = betaPdfAnzeigen; let opt = null; betaPdfAnzeigen = async (o)=>{ opt = o; };
+    try{ const b = document.querySelector('[data-key="5|ORIG"] [data-akt="brief"]'); if(b) b.click(); await new Promise(r=> setTimeout(r, 50)); }
+    finally{ betaPdfAnzeigen = alt; }
+    const heute = new Date(Date.now() - 40 * 86400000), dt = zz2(heute.getDate()) + '.' + zz2(heute.getMonth() + 1) + '.' + heute.getFullYear();
+    betaPdfAnzeigen({ titel: 'PT-1', blob: new Blob(['x']), hinweis: 'Per Brief verschickt am ' + dt }); await new Promise(r=> setTimeout(r, 80));
+    const kopf = document.querySelector('#betaPdfAnsicht .beta-pdf-unter');
+    const zeiger = ['zu', 'laden', 'teilen'].map(a=> getComputedStyle(document.querySelector('#betaPdfAnsicht [data-a="' + a + '"]')).cursor);
+    if(window.__bild) await window.__bild('48_brief_pdf');
+    document.querySelector('#betaPdfAnsicht [data-a="zu"]').click();
+    return { opt: opt && { titel: opt.titel, item: opt.itemId, hinweis: opt.hinweis }, dt, kopf: kopf && kopf.textContent, zeiger };
+  });
+  pr('Brief-Symbol: öffnet das PDF, oben „Per Brief verschickt am …“; ✕, Teilen, Download mit Hand-Zeiger', bs.opt && bs.opt.item === 'a' && bs.opt.hinweis === 'Per Brief verschickt am ' + bs.dt && bs.kopf === bs.opt.hinweis && bs.zeiger.every(z=> z === 'pointer'), bs);
   pr('Brief gesendet: Liste zeigt es sofort (ohne Neu laden)', /✉/.test(li.erin2), li);
   await p.context().close();
 };

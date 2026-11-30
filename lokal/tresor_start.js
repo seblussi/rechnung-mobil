@@ -565,7 +565,8 @@
       // Feld mit eigener (schmaler) Breite behaelt sie; sonst volle Breite wie bisher
       const eltern = i.parentNode.clientWidth || 0, breit = i.offsetWidth || 0;
       if(breit && eltern && breit < eltern - 4) h.classList.add('schmal');
-      if(i.style.margin) { h.style.margin = i.style.margin; }
+      // Abstand des Feldes auf die Huelle uebertragen, sonst sitzt das Auge nicht mittig (auch bei nur margin-top)
+      ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'].forEach((k)=>{ if(i.style[k]){ h.style[k] = i.style[k]; i.style[k] = '0'; } });
       i.parentNode.insertBefore(h, i); h.appendChild(i);
       const b = document.createElement('button'); b.type = 'button'; b.className = 'pw-auge'; b.tabIndex = -1;
       b.setAttribute('aria-label', 'Passwort anzeigen'); b.innerHTML = AUF;
