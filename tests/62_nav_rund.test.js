@@ -12,5 +12,17 @@ module.exports = async ({ browser, basis, pr })=>{
     const r = { leiste: getComputedStyle(n).borderTopLeftRadius, knopf: getComputedStyle(b).borderTopLeftRadius, wahl: document.querySelectorAll('input[name="navForm"]').length, an: (document.querySelector('input[name="navForm"]:checked') || {}).value };
     x.navForm = 'rund'; speichereEinstellungen(x); designAnwenden(); r.zurueck = getComputedStyle(n).borderTopLeftRadius; ansichtStart(); return r; });
   pr('Einstellung „Form der Menüleiste“: eckig-abgerundet (Leiste 22 px, Knopf 15 px), zurück auf rund', e.wahl === 2 && e.an === 'eckig' && e.leiste === '22px' && e.knopf === '15px' && e.zurueck !== '22px', e);
+  // Wunsch 30.11.2026: Leiste im Querformat je Geraet (nur lokal), Standard links
+  const g = await p.evaluate(()=>{ localStorage.removeItem('nav_quer_geraet'); const std = navQuerEinst(); navQuerSetzen('unten'); navQuerAnwenden();
+    const r = { std, jetzt: navQuerEinst(), lokal: localStorage.getItem('nav_quer_geraet'), inEinst: 'navQuer' in (ladeEinstellungen() || {}), links: document.body.classList.contains('nav-links') };
+    localStorage.removeItem('nav_quer_geraet'); navQuerAnwenden(); return r; });
+  pr('Menüleiste quer: Standard links, Auswahl nur auf diesem Gerät (nicht in den synchronisierten Einstellungen)', g.std === 'links' && g.jetzt === 'unten' && g.lokal === 'unten' && !g.inEinst && !g.links, g);
+  // seitlich: Plus mittig, steht beidseitig gleich ueber die Leiste
+  await p.setViewportSize({ width: 915, height: 412 }); await p.evaluate(()=>{ navQuerAnwenden(); ansichtStart(); }); await p.waitForTimeout(500);
+  const s = await p.evaluate(()=>{ const n = document.getElementById('dsGlobalNav').getBoundingClientRect(), g = document.querySelector('#dsGlobalNav .gross').getBoundingClientRect();
+    return { links: Math.round(n.left - g.left), rechts: Math.round(g.right - n.right), breite: Math.round(g.width) }; });
+  pr('Querformat links: Plus mittig, steht links und rechts gleich weit über', s.links > 0 && s.links === s.rechts && s.breite === 74, s);
+  if(process.env.BILD) await p.screenshot({ path: process.env.BILD.replace(/\.png$/, '_quer.png') });
+  await p.setViewportSize({ width: 412, height: 915 });
   if(process.env.BILD) await p.screenshot({ path: process.env.BILD, clip: { x: 0, y: 815, width: 412, height: 100 } });
 };

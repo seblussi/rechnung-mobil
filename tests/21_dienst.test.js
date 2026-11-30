@@ -58,7 +58,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Startkarte: Bezirk → alle Fälle → Bezirk; ohne Fälle immer Bezirk', r.modus0 === 'bezirk' && r.modus1 === 'faelle' && r.modus2 === 'bezirk' && r.modusOhne === 'bezirk', r);
   // Plus-Menue neben der linken senkrechten Leiste
   await p.setViewportSize({ width: 1200, height: 760 });
-  await p.evaluate(()=>{ const e = ladeEinstellungen(); e.navQuer = 'links'; e.design = 'einhand'; e.querLayout = true; speichereEinstellungen(e); designAnwenden(); try{ designGlobalNav(); }catch(_){} navQuerAnwenden(); ansichtStart(); });
+  await p.evaluate(()=>{ navQuerSetzen('links'); const e = ladeEinstellungen(); e.design = 'einhand'; e.querLayout = true; speichereEinstellungen(e); designAnwenden(); try{ designGlobalNav(); }catch(_){} navQuerAnwenden(); ansichtStart(); });
   await p.waitForTimeout(800);
   const m = await p.evaluate(async ()=>{
     const nav = [...document.querySelectorAll('.ds-nav')].find(n=> n.getClientRects().length); if(!nav) return { fehlt: true };
