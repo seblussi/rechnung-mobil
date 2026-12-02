@@ -10,6 +10,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const pos = [...document.querySelectorAll('.abschnitt')].find(x=> /Rechnungspositionen/.test(x.querySelector('.trennlinie').textContent));
     const leiste = document.querySelector('.maske-summe-leiste');
     return { titel, datumInPos: !!(pos && pos.querySelector('#txtDatum')), betragVersteckt: (document.getElementById('txtBetrag') || {}).type, leiste: !!leiste, knopfInLeiste: !!(leiste && leiste.querySelector('#btnSpeichern')), summe: (document.getElementById('maskeSumme') || {}).textContent }; });
+  pr('PT: Routenberechnung vor der Diagnose', a.titel.indexOf('Routenberechnung') >= 0 && a.titel.indexOf('Routenberechnung') < a.titel.indexOf('Diagnose (ICD-Suche)'), a.titel);
   pr('Kein Abschnitt „Rechnungsstellung“; Rechnungsdatum steht bei den Rechnungspositionen', !a.titel.includes('Rechnungsstellung') && a.datumInPos && a.betragVersteckt === 'hidden', a);
   // Betrag folgt der Auswahl
   const b = await p.evaluate(async ()=>{ document.getElementById('txtBetrag').value = '87,43'; positionenAuswahl = new Set(['1', '5']); maskeSummeZeigen(); return document.getElementById('maskeSumme').textContent; });
