@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-3WTCs123ym70QRolbtv7ocrF4mGf/jOH12HKU+rqgEk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-Eq96N2/lxvBL2ma7oYvlc86UqcbA1WqekkM9I3LlngM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2439,7 +2439,12 @@ try{
   .fbx-m{display:inline-block; font-size:10px; font-weight:700; color:#fff; border-radius:4px; padding:1px 4px; vertical-align:1px; background:#7d4e9e;}
   .fbx-m.ls{background:var(--ls-farbe);} .fbx-m.pt{background:var(--pt-farbe);}
   .fbx-tab{background:var(--karte); border:1px solid var(--rand); border-radius:10px; overflow:hidden; font-size:12px;}
-  .fbx-tab.breit .fbx-tb-block{display:grid; grid-template-columns:minmax(0, 1fr) minmax(280px, 40%); border-top:1px solid var(--rand);}
+  .fbx-tab.breit{display:grid; grid-template-columns:minmax(0, 1fr) minmax(300px, 40%); align-items:start; overflow:visible;}   /* sonst klebt die Karte nicht (sticky) */
+  .fbx-tab.breit .fbx-tb-tabelle{border-radius:10px 0 0 10px; overflow:hidden;}
+  .fbx-tab.breit .fbx-tb-block{border-top:1px solid var(--rand);}
+  .fbx-tab.breit .fbx-tb-block.karte-an .fbx-dk{box-shadow:inset 3px 0 0 var(--ls-farbe);}
+  .fbx-tab.breit .fbx-tb-seite{align-self:stretch; border-left:1px solid var(--rand);}
+  .fbx-tab.breit .fbx-tb-sticky{position:sticky; top:100px; max-height:calc(100vh - 116px); overflow:auto;}
   .fbx-tab.breit .fbx-tb-block:first-child{border-top:0;}
   .fbx-tab.breit .fbx-tb-zeilen > .fbx-tr:first-child{border-top:0;}
   .fbx-tab.breit .fbx-tb-karte{border-left:1px solid var(--rand); padding:6px 8px; min-height:120px; align-self:stretch;}
@@ -2461,7 +2466,7 @@ try{
   .fbx-tr-offen{grid-row:2; grid-column:2 / -1; margin-top:-3px; font-size:10.5px; font-weight:600; color:#b06a00;}
   .fbx-tr-offen::before{content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:currentColor; margin-right:5px; vertical-align:1px;}
   .fbx-tr-offen.unfertig{color:#8e44ad;} body.dunkel .fbx-tr-offen{color:#ffb547;} body.dunkel .fbx-tr-offen.unfertig{color:#c79bff;}
-  .fbx-sum > span:last-child{text-align:left;}
+  .fbx-sum > span:last-child{text-align:right;}   /* Summen GKV/LS/PT rechtsbuendig (Wunsch 02.12.2026) */
   .fbx-nm, .fbx-zt{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .fbx-zt{color:var(--text-schwach);}
   .fbx-woche{display:flex; gap:6px; overflow-x:auto; padding:0 0 8px; margin:0 0 4px;}
@@ -2504,6 +2509,9 @@ try{
   /* kleine Karte: Knoepfe als Bloecke wie in der grossen Karte -- oben Ebene/Ansicht/Stil, unten Aktionen + Vollbild;
      Quaderform wie gross (56x44), verkleinert. Niedrige Karte: unterer Block als Reihe. */
   .mini-gruppe{position:absolute; right:8px; z-index:5; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none;}
+  .mini-zoom{position:absolute; left:8px; bottom:8px; z-index:5; display:flex; flex-direction:column; border-radius:9px; overflow:hidden; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.25);}
+  .mini-zoom button{width:36px; height:34px; margin:0; padding:0; border:0; border-radius:0; background:var(--karte); color:var(--text); font-size:20px; font-weight:700; line-height:1; cursor:pointer;}
+  .mini-zoom button + button{border-top:1px solid var(--rand);}
   .mini-gruppe.oben{top:8px;} .mini-gruppe.unten{bottom:8px;}
   .mini-gruppe.mitte{top:50%; transform:translateY(-50%);}
   .mini-ebenen.kurz .mini-gruppe.mitte{top:auto; bottom:8px; right:64px; transform:none; flex-direction:row-reverse;}
@@ -4894,7 +4902,8 @@ function fbAnsichtAQuer(buch){
 function fbTabelleBreit(){ return window.innerWidth >= 820; }
 function fbAnsichtB(buch){
   const breit = fbTabelleBreit();
-  return '<div class="fbx-tab' + (breit ? ' breit' : '') + '"><div class="fbx-tb-block"><div class="fbx-tb-zeilen"><div class="fbx-tr fbx-th"><span>Zeit</span><span>Patient</span><span>Kat</span><span>Ziffern</span><span>€</span></div></div>' + (breit ? '<div class="fbx-tb-karte kopf">Einsatzorte</div>' : '') + '</div>' +
+  // Wunsch 02.12.2026: fortlaufende Tabelle ohne Luecken; breit eine Karte rechts, die mit dem Dienst oben im Bild mitwechselt
+  return '<div class="fbx-tab' + (breit ? ' breit' : '') + '">' + (breit ? '<div class="fbx-tb-tabelle">' : '') + '<div class="fbx-tb-block"><div class="fbx-tb-zeilen"><div class="fbx-tr fbx-th"><span>Zeit</span><span>Patient</span><span>Kat</span><span>Ziffern</span><span>€</span></div></div></div>' +
     buch.dienste.map((d, di)=> '<div class="fbx-tb-block" data-tbdi="' + di + '"><div class="fbx-tb-zeilen"><div class="fbx-tr fbx-dk' + (fbLaufend(d) ? ' laeuft' : '') + '" data-fbdienst="' + di + '"><span class="fbx-dkt">' + fbTagText(d.tag) + ' · ' + htmlEsc(d.zeitLabel || '') + (d.arzt ? ' · ' + htmlEsc(d.arzt) : '') + '</span><span class="fbx-dk-arten">' + fbAnzahlArtenHtml(d, true) + '</span><span>' + betaEuro(d.gesamt).replace(' €', '') + '</span></div>' +
       d.faelle.map((f, fi)=> '<div class="fbx-tr" data-art="' + htmlEsc(f.art || '') + '" data-fbfall="' + di + '-' + fi + '"><span class="fbx-zeit">' + htmlEsc(f.zeit || '') + '</span><span class="fbx-nm">' + htmlEsc(f.name) + '</span><span>' + fbMarke(f.art) + '</span><span class="fbx-zt">' +
         f.ziffern.map(x=> (x.anz > 1 ? x.anz + '×' : '') + htmlEsc(x.gop)).join(' ') + '</span>' +
@@ -4902,10 +4911,30 @@ function fbAnsichtB(buch){
         (f.offen ? '<span class="fbx-tr-offen ' + f.offen + '">' + (f.offen === 'unfertig' ? 'unfertig' : 'noch nicht im Fahrtenbuch') + '</span>' : '') +
         '<span>' + fbFallEuro(d, f) + '</span></div>').join('') +
       '<div class="fbx-tr fbx-sum"><span><i class="fbx-n gkv">GKV</i> ' + betaEuro(d.gkv).replace(' €', '') + (d.pauschale ? ' (GP)' : '') + ' · <i class="fbx-n ls">LS</i> ' + betaEuro(d.ls).replace(' €', '') + ' · <i class="fbx-n pt">PT</i> ' + betaEuro(d.pt).replace(' €', '') + (d.dienststunden ? ' · ' + betaEuro(d.stundenlohn).replace(' €', '') + ' €/h' : '') + '</span></div></div>' +
-      (breit ? '<div class="fbx-tb-karte" data-tbkarte="' + di + '"></div>' : '') + '</div>').join('') + '</div>';
+      '</div>').join('') + (breit ? '</div><div class="fbx-tb-seite"><div class="fbx-tb-karte fbx-tb-sticky" id="fbxTabKarte"></div></div>' : '') + '</div>';
 }
 // Karten der Tabelle erst zeichnen, wenn der Dienst ins Bild kommt; weit weg wieder abbauen (WebGL-Grenze des Browsers)
 function fbTabelleKartenAnbinden(inhalt, buch){
+  // eine mitlaufende Karte rechts: zeigt den Dienst, der oben im Bild steht (oder den angeklickten)
+  const box = inhalt.querySelector('#fbxTabKarte');
+  if(box){
+    const bloecke = [...inhalt.querySelectorAll('.fbx-tb-block[data-tbdi]')]; if(!bloecke.length) return;
+    let akt = -1, t = null;
+    const waehlen = (di)=>{ if(di === akt) return; akt = di; bloecke.forEach(b=> b.classList.toggle('karte-an', +b.dataset.tbdi === di));
+      clearTimeout(t); t = setTimeout(()=>{ if(!document.body.contains(box)) return; box.querySelectorAll('.mini-ebenen').forEach(w=>{ try{ w._mk && w._mk.weg && w._mk.weg(); }catch(_){} });
+        box._kl = (box._kl || 0) + 1; fbTagKarteZeichnen(buch.dienste[di], di, box).catch(()=>{}); }, 250); };
+    const pruefen = ()=>{
+      if(!document.body.contains(box)){ document.removeEventListener('scroll', pruefen, true); return; }
+      const kopf = (document.querySelector('header') || { getBoundingClientRect: ()=> ({ bottom: 80 }) }).getBoundingClientRect().bottom;
+      box.style.top = Math.round(kopf + 8) + 'px'; box.style.maxHeight = 'calc(100vh - ' + Math.round(kopf + 24) + 'px)';
+      const oben = kopf + 60;
+      let best = bloecke[0]; for(const b of bloecke){ if(b.getBoundingClientRect().top <= oben) best = b; else break; }
+      waehlen(+best.dataset.tbdi);
+    };
+    document.addEventListener('scroll', pruefen, { passive: true, capture: true });
+    bloecke.forEach(b=> b.addEventListener('pointerenter', ()=>{ if(matchMedia('(hover: hover)').matches) waehlen(+b.dataset.tbdi); }));
+    pruefen(); return;
+  }
   const boxen = [...inhalt.querySelectorAll('[data-tbkarte]')]; if(!boxen.length || !('IntersectionObserver' in window)) return;
   const io = new IntersectionObserver((eintr)=>{
     if(!document.body.contains(inhalt)){ io.disconnect(); return; }
@@ -19684,7 +19713,8 @@ function miniKarteHtml(d, opt){
   const ueberWas = opt.bezirk && opt.modusSetzen && (opt.faelleN || 0) > 0 ? miniUeberNaechst(opt) : '';
   const ueberKnopf = '<button type="button" class="mini-ueber' + (ueberWas ? ' mit-was' : '') + '" aria-label="Übersicht' + (ueberWas ? ': ' + ueberWas : '') + '" title="Übersicht' + (ueberWas ? ': ' + ueberWas : '') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></svg>' + (ueberWas ? '<span class="mini-ueber-was">' + ueberWas + '</span>' : '') + '</button>';
   return '<div class="mini-ebenen" data-mk="' + id + '" data-ebene="' + e + '"><div class="mini-fenster" data-ar="' + (fit.bw / fit.bh).toFixed(4) + '" style="aspect-ratio:' + (opt.festeGroesse ? '560 / 330' : fit.bw.toFixed(0) + ' / ' + fit.bh.toFixed(0)) + ';"></div>' +
-    '<div class="mini-gruppe oben">' + knopf + auge + '</div><div class="mini-gruppe mitte">' + aedKnopf + posKnopf + ueberKnopf + '</div><div class="mini-gruppe unten">' + grossKnopf + '</div></div>' +
+    '<div class="mini-gruppe oben">' + knopf + auge + '</div><div class="mini-gruppe mitte">' + aedKnopf + posKnopf + ueberKnopf + '</div><div class="mini-gruppe unten">' + grossKnopf + '</div>' +
+    '<div class="mini-zoom"><button type="button" data-mz="1" aria-label="Vergrößern" title="Vergrößern">+</button><button type="button" data-mz="-1" aria-label="Verkleinern" title="Verkleinern">−</button></div></div>' +
     // Quellenangabe wie in der grossen Karte UNTER der Legende (Wunsch 21.11.2026)
     (opt.ohneLegende ? '' : karteLegendeHtml(d)) + '<div class="sk-hinweis mini-attr">' + (vkAn() ? VK_ATTR_HTML : '© <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · ' + OSM_ATTR_HTML) + '</div>';
 }
@@ -19734,6 +19764,8 @@ function miniKarteStarten(w){
   const cfg = MINI_KARTEN.get(w.dataset.mk); if(!cfg || w._mk) return;
   requestAnimationFrame(miniKurzPruefen); miniKarteFuellenBald();
   const f = w.querySelector('.mini-fenster'); if(!f) return;
+  // Zoom-Knoepfe +/- (Wunsch 02.12.2026)
+  w.querySelectorAll('[data-mz]').forEach(b=> b.onclick = (e)=>{ e.stopPropagation(); try{ w._mk && w._mk.zoomen && w._mk.zoomen(+b.dataset.mz); }catch(_){} });
   // OSM-Ebene als Vektorkarte (wie die grosse Karte), KVBW weiter als Bild
   if(w.dataset.ebene !== 'kvbw' && vkAn() && !w._vkFehler){ miniKarteVektor(w, cfg); return; }
   const { d, opt, fit } = cfg;
@@ -19770,7 +19802,8 @@ function miniKarteStarten(w){
       }
       ebene = e; w.dataset.ebene = e; karteEbeneKnopfSetzen(w.querySelector('.mini-ebene-knopf'), e); zeichnen();
     }, kvbwOk: !!opt.kvbwOk,
-    zuPosition: (g)=>{ d.pois = (d.pois || []).filter(q=> q.kl !== 'ich').concat([{ lat: g.lat, lon: g.lon, kl: 'ich' }]); ansicht = { lat: g.lat, lon: g.lon, z: Math.max(ansicht ? ansicht.z : 13, 14) }; zeichnen(); } };
+    zuPosition: (g)=>{ d.pois = (d.pois || []).filter(q=> q.kl !== 'ich').concat([{ lat: g.lat, lon: g.lon, kl: 'ich' }]); ansicht = { lat: g.lat, lon: g.lon, z: Math.max(ansicht ? ansicht.z : 13, 14) }; zeichnen(); },
+    zoomen: (dz)=>{ if(!ansicht) return; ansicht = Object.assign({}, ansicht, { z: zKlemm(ansicht.z + dz) }); zeichnen(); } };
   // Geste: Bildschirmpunkt m0 wandert nach m, Faktor k
   let g = null, gezogen = false;
   const anwenden = (m, k)=>{
@@ -19879,6 +19912,7 @@ function miniKarteVektor(w, cfg){
     neu: ()=>{ if(!map) return; vkModusAnwenden(map); try{ const q = map.getSource('vk-zonen'); if(q) q.setData(vkZonenGeo()); }catch(_){} },
     ebeneSetzen: (e)=>{ if(e === 'kvbw'){ w._ansichtStart = ansichtJetzt(); w.dataset.ebene = 'kvbw'; karteEbeneKnopfSetzen(w.querySelector('.mini-ebene-knopf'), 'kvbw'); zuRaster(false); } },
     weg: ()=>{ aktiv = false; try{ map && map.remove(); }catch(_){} },
+    zoomen: (dz)=>{ if(map){ if(dz > 0) map.zoomIn(); else map.zoomOut(); } },
     zuPosition: (g)=>{ if(!map) return; if(w._ich) w._ich.remove(); const el = document.createElement('div'); el.className = 'vk-marke'; el.innerHTML = '<span class="vk-ich"></span>';
       w._ich = new maplibregl.Marker({ element: el }).setLngLat([g.lon, g.lat]).addTo(map); map.easeTo({ center: [g.lon, g.lat], zoom: Math.max(map.getZoom(), 13.5) }); }
   };
