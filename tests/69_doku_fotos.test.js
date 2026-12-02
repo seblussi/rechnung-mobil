@@ -47,6 +47,19 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1200);
   const q = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); s.closest('.fall-zeile').querySelector('.inhalt').click(); return [...document.querySelectorAll('.quer-detail button')].map(b=> b.textContent.trim()); });
   pr('Querformat: in den Details Knöpfe Bearbeiten, PDF ansehen und Fotos', q.includes('Bearbeiten') && q.includes('PDF ansehen') && q.includes('Fotos'), q);
+  // Wunsch 02.12.2026: im Querformat Vorschaubilder rechts unter den Knoepfen; Antippen oeffnet genau dieses Foto
+  await p.waitForFunction(()=> [...document.querySelectorAll('#qdFotos img')].filter(i=> i.naturalWidth > 0).length === 3, null, { timeout: 6000 }).catch(()=>{});
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_quer_details.png' });
+  const qf = await p.evaluate(()=>{ const box = document.getElementById('qdFotos'), kn = document.querySelector('.quer-detail .qd-knoepfe'); return { n: box ? box.querySelectorAll('.doku-mini img').length : 0, unter: !!(box && kn && box.getBoundingClientRect().top >= kn.getBoundingClientRect().bottom - 1) }; });
+  await p.evaluate(()=> document.querySelectorAll('#qdFotos .doku-mini')[2].click()); await p.waitForTimeout(500);
+  const qt = await p.evaluate(()=> (document.querySelector('#dokuFotoAnsicht.aktiv .beta-pdf-unter') || {}).textContent || '');
+  await p.evaluate(()=>{ const z = document.querySelector('#dokuFotoAnsicht [data-a="zu"]'); if(z) z.click(); });
+  pr('Querformat: Vorschaubilder unter den Knöpfen; Antippen öffnet genau dieses Foto', qf.n === 3 && qf.unter && qt === 'Foto 3 von 3', { qf, qt });
+  // breiter Dokumentations-Knopf: mehr als drei Vorschaubilder
+  const br = await p.evaluate(async ()=>{ dokuSpeichernLokal({ id: 'DTEST-2', fotos: Array.from({ length: 12 }, (_, i)=> ({ name: 'x' + i + '.jpg' })) });
+    const t = document.createElement('div'); t.style.cssText = 'position:fixed; left:12px; width:760px; top:120px; z-index:9999'; t.innerHTML = dokuKnopfHtml('DTEST-2'); document.body.appendChild(t);
+    await new Promise(r=> setTimeout(r, 150)); const m = [...t.querySelectorAll('.doku-mini')]; const r = { n: m.length, mehr: m.length ? m[m.length - 1].dataset.mehr : '' }; t.remove(); return r; });
+  pr('Breiter Dokumentations-Knopf zeigt mehr Vorschaubilder (bis 8, Rest als +N)', br.n > 3 && br.n <= 8 && br.mehr === '+' + (12 - br.n), br);
   // Vorschaubilder im Dokumentations-Knopf; Antippen oeffnet genau dieses Foto
   await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(400);
   await p.evaluate(()=>{ document.querySelectorAll('.quer-detail').forEach(x=> x.remove()); const t = document.createElement('div'); t.id = 'testDoku'; t.style.cssText = 'position:fixed; left:12px; right:12px; top:120px; z-index:9999; background:var(--bg); padding:4px'; t.innerHTML = dokuKnopfHtml('DTEST-1'); document.body.appendChild(t); });

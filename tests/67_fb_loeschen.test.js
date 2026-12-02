@@ -30,6 +30,15 @@ module.exports = async ({ browser, basis, pr })=>{
   const karl = a.gkv.find(x=> x.name === 'Karl Kunterbunt' && /^T/.test(x.id || 'T') && x.status !== 'eingetragen') || a.gkv.find(x=> x.name === 'Karl Kunterbunt' && !x.zeile);
   pr('Fahrtenbuch-Dienst löschen fragt, ob die Fälle mitgelöscht werden', /Fälle auch löschen/.test(a.frage) && a.dienstWeg, a.frage.slice(0, 160));
   pr('„Nein“: GKV-Fall bleibt, nicht zugeordnet (nicht eingetragen, ohne Dienst); LS-Rechnung bleibt', karl && karl.status === 'offen' && !karl.zeile && !karl.dienst && a.reNamen.includes('Wackelzahn, Willi'), { karl, wackel: a.reNamen.includes('Wackelzahn, Willi') });
+  // Wunsch 02.12.2026: LS/PT bei „Nein“ in der Rechnungsverwaltung als „nicht zugeordnet“ markiert (Vermerk OHNEFB in Spalte U)
+  await p.waitForTimeout(500);
+  const vm = await p.evaluate(async ()=>{ const token = await msGraphTokenHolen(), ue = await uebersichtLaden(token, betaZiel().uebersicht);
+    const zs = (ue.zeilen || []).filter(z=> String((z.v || [])[5] || '') + ', ' + String((z.v || [])[6] || '') === 'Wackelzahn, Willi'), z = zs.find(z=> /OHNEFB/.test(String(z.v[20] || ''))) || zs[0];
+    betaGesamtCache = null; await ansichtRechnungenGesamt(); await new Promise(r=> setTimeout(r, 1500));
+    const zeile = [...document.querySelectorAll('.fall-zeile')].find(x=> /Wackelzahn/.test(x.textContent));
+    return { u: z && String(z.v[20] || ''), markiert: !!(zeile && zeile.querySelector('.ohne-fb')), andere: document.querySelectorAll('.ohne-fb').length }; });
+  if(process.env.ZIEL){ await p.evaluate(()=>{ const z = document.querySelector('.ohne-fb'); if(z) z.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: process.env.ZIEL + '/ohne_fb_vermerk.png' }); }
+  pr('„Nein“: LS-Rechnung in der Rechnungsverwaltung als „nicht zugeordnet“ markiert', /OHNEFB/.test(vm.u) && vm.markiert, vm);
   // Ja: Faelle weg, LS/PT-Rechnungen weg
   const b = await lauf('Mi 04.11.2026', 'ja');
   const vorher = await p.evaluate(()=> 0);
