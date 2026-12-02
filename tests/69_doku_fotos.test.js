@@ -41,11 +41,23 @@ module.exports = async ({ browser, basis, pr })=>{
     b.click(); const da = !el.classList.contains('pfeile-weg'); b.click(); const weg2 = el.classList.contains('pfeile-weg'); return { weg1, da, weg2 }; });
   pr('Pfeile als Overlay: blenden sich nach kurzer Zeit aus, ein Klick aufs Bild ein- bzw. ausblenden', pf.weg1 && pf.da && pf.weg2, pf);
   await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht [data-a="zu"]').click());
+  pr('Schließen blendet den Foto-Betrachter wirklich aus', await p.evaluate(()=> getComputedStyle(document.getElementById('dokuFotoAnsicht')).display === 'none'));
   // Querformat: Knopf „Fotos“ neben „PDF ansehen“ und „Bearbeiten“
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(600);
   await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1200);
   const q = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); s.closest('.fall-zeile').querySelector('.inhalt').click(); return [...document.querySelectorAll('.quer-detail button')].map(b=> b.textContent.trim()); });
   pr('Querformat: in den Details Knöpfe Bearbeiten, PDF ansehen und Fotos', q.includes('Bearbeiten') && q.includes('PDF ansehen') && q.includes('Fotos'), q);
+  // Vorschaubilder im Dokumentations-Knopf; Antippen oeffnet genau dieses Foto
+  await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(400);
+  await p.evaluate(()=>{ document.querySelectorAll('.quer-detail').forEach(x=> x.remove()); const t = document.createElement('div'); t.id = 'testDoku'; t.style.cssText = 'position:fixed; left:12px; right:12px; top:120px; z-index:9999; background:var(--bg); padding:4px'; t.innerHTML = dokuKnopfHtml('DTEST-1'); document.body.appendChild(t); });
+  await p.waitForFunction(()=> [...document.querySelectorAll('#dokuMinis img')].filter(i=> i.naturalWidth > 0).length === 3, null, { timeout: 6000 }).catch(()=>{});
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_knopf_minis.png', clip: { x: 0, y: 110, width: 412, height: 90 } });
+  const mi = await p.evaluate(()=> ({ n: document.querySelectorAll('#dokuMinis .doku-mini').length, bilder: [...document.querySelectorAll('#dokuMinis img')].filter(i=> i.naturalWidth > 0).length, optWeg: getComputedStyle(document.querySelector('#testDoku .doku-k-opt')).display === 'none' }));
+  await p.evaluate(()=> document.querySelectorAll('#dokuMinis .doku-mini')[1].click());
+  await p.waitForFunction(()=> document.querySelector('#dokuFotoAnsicht.aktiv'), null, { timeout: 5000 }).catch(()=>{});
+  const mt = await p.evaluate(()=> ((document.querySelector('#dokuFotoAnsicht.aktiv .beta-pdf-unter') || {}).textContent || '') + (document.querySelector('.beta-overlay.aktiv') ? ' | Dialog offen' : ''));
+  await p.evaluate(()=>{ const z = document.querySelector('#dokuFotoAnsicht [data-a="zu"]'); if(z) z.click(); document.getElementById('testDoku').remove(); });
+  pr('Dokumentations-Knopf zeigt Vorschaubilder; Antippen öffnet genau dieses Foto (nicht den Dialog)', mi.n === 3 && mi.bilder === 3 && mi.optWeg && mt === 'Foto 2 von 3', { mi, mt });
   // anderes Geraet: Dokumentation nicht im Geraet -> nachladen statt „noch nichts dokumentiert“
   const d = await p.evaluate(async ()=>{ const alt = dokuAusOneDrive; let gefragt = ''; dokuAusOneDrive = async (id)=>{ gefragt = id; const d = { id, fotos: [{ name: 'a.jpg' }, { name: 'b.jpg' }] }; LS.set('doku_' + id, d); return d; };   // wie das echte: legt die Doku im Geraet ab
     try{ const h = dokuKnopfHtml('DANDERS-1'); const t = document.createElement('div'); t.innerHTML = h; document.body.appendChild(t); const vor = t.querySelector('#dokuKurz').textContent;
