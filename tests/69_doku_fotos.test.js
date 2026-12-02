@@ -25,26 +25,24 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForFunction(()=>{ const i = document.querySelector('#dokuFotoAnsicht.aktiv .df-bild img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(()=>{});
   const b = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'); return { aktiv: el && el.classList.contains('aktiv'), bild: el.querySelector('.df-bild img').naturalWidth, leiste: el.querySelectorAll('.df-mini').length, pfeile: el.querySelectorAll('.df-pfeil').length, text: el.querySelector('.beta-pdf-unter').textContent,
     zeiger: getComputedStyle(el.querySelector('[data-a="zu"]')).cursor }; });
-  pr('Antippen öffnet das erste Foto sofort (Layout wie PDF), unten Leiste mit allen Fotos, Pfeile links/rechts', b.aktiv && b.bild > 0 && b.leiste === 3 && b.pfeile === 2 && /Foto 1 von 3/.test(b.text) && b.zeiger === 'pointer', b);
+  pr('Antippen öffnet das erste Foto sofort (Layout wie PDF), unten Leiste mit allen Fotos, keine Pfeile (Wischen/Leiste)', b.aktiv && b.bild > 0 && b.leiste === 3 && b.pfeile === 0 && /Foto 1 von 3/.test(b.text) && b.zeiger === 'pointer', b);
   await p.waitForFunction(()=> [...document.querySelectorAll('#dokuFotoAnsicht .df-mini img')].every(i=> i.naturalWidth > 0), null, { timeout: 5000 }).catch(()=>{});
   pr('Leiste zeigt Vorschaubilder', await p.evaluate(()=> [...document.querySelectorAll('#dokuFotoAnsicht .df-mini img')].every(i=> i.naturalWidth > 0)));
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_fotos.png' });
-  await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .df-pfeil.rechts').click()); await p.waitForTimeout(400);
+  await p.keyboard.press('ArrowRight');
+  const anim = await p.evaluate(async ()=>{ await new Promise(r=> setTimeout(r, 90)); const i = document.querySelector('#dokuFotoAnsicht .df-bild img'); return { tr: i.style.transform, op: getComputedStyle(i).opacity }; });
+  await p.waitForTimeout(500);
   await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
   const c = await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .beta-pdf-unter').textContent + ' | ' + document.querySelector('#dokuFotoAnsicht .df-mini.an').dataset.i);
   await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .df-mini[data-i="0"]').click()); await p.waitForTimeout(300);
   const c2 = await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .beta-pdf-unter').textContent);
-  pr('Pfeil, Pfeiltaste und Leiste blättern durch die Fotos', /Foto 3 von 3/.test(c) && /\\| 2$/.test(c) && /Foto 1 von 3/.test(c2), { c, c2 });
-  // Pfeile als Overlay: nach kurzer Zeit weg, ein Klick aufs Bild holt sie zurueck, noch ein Klick blendet sie aus
-  await p.waitForTimeout(2900);
-  const pf = await p.evaluate(async ()=>{ const el = document.getElementById('dokuFotoAnsicht'), b = el.querySelector('.df-bild'); const weg1 = el.classList.contains('pfeile-weg');
-    const warte = ()=> new Promise(r=> setTimeout(r, 380));
-    b.click(); await warte(); const da = !el.classList.contains('pfeile-weg'); b.click(); await warte(); const weg2 = el.classList.contains('pfeile-weg'); return { weg1, da, weg2 }; });
-  pr('Pfeile als Overlay: blenden sich nach kurzer Zeit aus, ein Klick aufs Bild ein- bzw. ausblenden', pf.weg1 && pf.da && pf.weg2, pf);
+  pr('Wechsel mit Animation (Foto gleitet hinaus)', /translateX\(-/.test(anim.tr) && +anim.op < 1, anim);
+  pr('Pfeiltaste und Leiste blättern durch die Fotos', /Foto 3 von 3/.test(c) && /\\| 2$/.test(c) && /Foto 1 von 3/.test(c2), { c, c2 });
   // Wunsch 02.12.2026: Querformat-Fotos hochkant -> groessere Vorschauleiste; Pfeile durchsichtiger; Doppelklick-Zoom
-  const lz = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'), m = el.querySelector('.df-mini'), pf = el.querySelector('.df-pfeil');
-    const bg = getComputedStyle(pf).backgroundColor, a = /rgba\([^)]*,\s*([\d.]+)\)/.exec(bg); return { mini: Math.round(m.getBoundingClientRect().width), alpha: a ? +a[1] : 1 }; });
-  pr('Querformat-Foto am Handy hochkant: Vorschauleiste deutlich größer; Pfeile durchsichtig', lz.mini >= 90 && lz.alpha <= 0.4, lz);
+  const lz = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'), m = el.querySelector('.df-mini');
+    return { mini: Math.round(m.getBoundingClientRect().width) }; });
+  pr('Querformat-Foto am Handy hochkant: Vorschauleiste deutlich größer', lz.mini >= 90, lz);
+  await p.waitForTimeout(700);   // Wechsel-Animation abwarten
   const zm = await p.evaluate(async ()=>{ const el = document.getElementById('dokuFotoAnsicht'), b = el.querySelector('.df-bild'), img = b.querySelector('img'), r = img.getBoundingClientRect();
     const klick = (x, y)=> b.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
     const x = r.left + r.width * 0.25, y = r.top + r.height * 0.25;
