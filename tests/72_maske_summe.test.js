@@ -22,13 +22,13 @@ module.exports = async ({ browser, basis, pr })=>{
       labels: [...document.querySelectorAll('.pt-dz-zeile label')].map(l=> l.textContent).join('/') }; });
   if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.screenshot({ path: process.env.ZIEL + '/pt_hausbesuch.png', clip: { x: 0, y: 0, width: 412, height: 420 } }); }
   pr('PT: Datum und Uhrzeit nebeneinander (Kalender/Uhr), in beide Richtungen mit den Textfeldern verbunden', !!dz && dz.typen === 'date/time' && dz.neben && dz.gespiegelt && dz.zurueck === '24.12.2026 21:30' && dz.versteckt && dz.labels === 'Datum/Uhrzeit', dz);
-  pr('PT: Wegegeld vor der Diagnose', a.titel.indexOf('Wegegeld') >= 0 && a.titel.indexOf('Wegegeld') < a.titel.indexOf('Diagnose (ICD-Suche)'), a.titel);
+  pr('PT: Routenberechnung vor der Diagnose', a.titel.indexOf('Routenberechnung') >= 0 && a.titel.indexOf('Routenberechnung') < a.titel.indexOf('Diagnose (ICD-Suche)'), a.titel);
   pr('Kein Abschnitt „Rechnungsstellung“; Rechnungsdatum steht bei den Rechnungspositionen', !a.titel.includes('Rechnungsstellung') && a.datumInPos && a.betragVersteckt === 'hidden', a);
   // Betrag folgt der Auswahl
-  const b = await p.evaluate(async ()=>{ document.getElementById('txtBetrag').value = '87,43'; positionenAuswahl = new Set(['1', '5']); maskeSummeZeigen(); return document.getElementById('maskeSumme').textContent; });
+  const b = await p.evaluate(async ()=>{ document.getElementById('txtBetrag').value = '87,43'; maskeSummeZeigen(2); return document.getElementById('maskeSumme').textContent + ' / ' + document.getElementById('punkteStatus').textContent + ' / ' + document.getElementById('btnPunkte').childNodes[0].textContent.trim(); });
   await p.evaluate(()=> document.getElementById('txtDatum').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/pt_maske_summe.png' });
-  pr('Betrag unten neben „Speichern“ wie bei GKV', a.leiste && a.knopfInLeiste && /87,43 €/.test(b) && /2 Positionen/.test(b), { a, b });
+  pr('Betrag unten neben „Speichern“ wie bei GKV', a.leiste && a.knopfInLeiste && /87,43 €/.test(b) && /2 Positionen/.test(b) && /2 Positionen ausgewählt · 87,43 €/.test(b) && /Rechnungspositionen auswählen$/.test(b), { a, b });
   await p.evaluate(()=> ansichtGkv()); await p.waitForTimeout(1000);
   const g = await p.evaluate(()=> document.getElementById('gkvSpeichern').textContent.trim());
   pr('GKV-Knopf heißt „Speichern“', g === 'Speichern', g);

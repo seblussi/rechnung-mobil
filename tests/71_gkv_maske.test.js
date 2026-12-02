@@ -13,7 +13,7 @@ module.exports = async ({ browser, basis, pr })=>{
       dokuUnten: nach(hin, doku) && nach(doku, summe), schnell: { foto: !!document.querySelector("#gkvDokuBox input[data-dokuschnell=foto][capture]"), text: !!document.querySelector("#gkvDokuBox [data-dokuschnell=text]") },
       eineZeile: (()=>{ const k = document.getElementById("btnDoku").getBoundingClientRect(), s = document.querySelector("#gkvDokuBox .doku-schnell").getBoundingClientRect(); return Math.abs(k.top - s.top) < 8 && s.left >= k.right; })() }; });
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_oben.png" }); await p.evaluate(()=> document.getElementById("gkvDokuBox").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_doku.png" }); }
-  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient mit Adresse, Wegegeld, Rechnungspositionen)", a.titel.join("|") === "Einsatz|Patient|Wegegeld|Rechnungspositionen" && a.leist, a);
+  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient mit Adresse, Routenberechnung, Rechnungspositionen)", a.titel.join("|") === "Einsatz|Patient|Routenberechnung|Rechnungspositionen" && a.leist, a);
   // Wunsch 02.12.2026: Ziffern hinter dem Knopf „Rechnungspositionen“ (wie LS/PT)
   const r = await p.evaluate(async ()=>{ const liste = document.getElementById("gkvListe"), sichtbar = ()=> !!liste.offsetParent;
     const vor = sichtbar(), status = document.getElementById("gkvPosStatus").textContent;
@@ -31,6 +31,12 @@ module.exports = async ({ browser, basis, pr })=>{
     document.getElementById("gkvWaNeu").click(); const karte = !!box.querySelector("[data-gwakarte] input[data-gwak=name]");
     return { ids, labels, ohnePlatzhalter, karte }; });
   pr("Patient: Adresse und „+ Weitere Adresse“ in der Box, Beschriftung wie LS/PT über leeren Feldern", pa.ids.length === 5 && pa.labels.join("|") === "Nachname, Vorname|Geburtsdatum (TT.MM.JJJJ)|Straße + Hausnummer|PLZ + Stadt" && pa.ohnePlatzhalter && pa.karte, pa);
+  // Wunsch 02.12.2026: km-Stufe (Luftlinie) bei der Routenberechnung, die Wegepauschale 40226 bei den Rechnungspositionen
+  const wg = await p.evaluate(async ()=>{ const rb = document.getElementById("gkvAdrBlock");
+    const vorher = { stufen: rb.querySelectorAll(".gkv-stufen [data-stufe]").length, posInRoute: !!rb.querySelector('[data-k="weg"]'), posInListe: !!document.querySelector('#gkvListe [data-k="weg"]') };
+    const b = rb.querySelector('.gkv-stufen [data-stufe]:not(.an)'); if(b) b.click(); await new Promise(r=> setTimeout(r, 300));
+    return Object.assign(vorher, { gewaehlt: !!document.querySelector('#gkvListe [data-k="weg"].an'), stufeAn: !!document.querySelector('#gkvAdrBlock .gkv-stufen .an') }); });
+  pr("Routenberechnung zeigt nur die km-Stufen, die Wegepauschale steht bei den Rechnungspositionen", wg.stufen >= 4 && !wg.posInRoute && wg.posInListe && wg.gewaehlt && wg.stufeAn, wg);
   pr("„Wegegeld ermitteln“ entfällt, Karte heißt „Auf der Karte suchen“", a.kmWeg && /Auf der Karte suchen/.test(a.karte || ""), a);
   pr("Dokumentation ganz unten (nach den Leistungen, vor der Summe) mit Kamera und Notiz rechts daneben", a.dokuUnten && a.schnell.foto && a.schnell.text && a.eineZeile, a);
   // Notiz: oeffnet die Dokumentation mit dem Cursor im Notizfeld
