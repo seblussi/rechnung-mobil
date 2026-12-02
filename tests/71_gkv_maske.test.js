@@ -1,0 +1,40 @@
+// Wunsch 02.12.2026: GKV-Maske in Abschnitten wie LS/PT, „Wegegeld ermitteln“ entfällt, Dokumentation ganz unten mit
+// Schnellzugriff Foto/Notiz
+const { geraet, oeffnen, appLaeuft } = require("./hilfe");
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
+  await oeffnen(p, basis); await appLaeuft(p);
+  await p.evaluate(()=>{ const b = [...document.querySelectorAll(".beta-overlay.aktiv button")].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); ansichtGkv(); });
+  await p.waitForTimeout(1200);
+  const a = await p.evaluate(()=>{ const titel = [...document.querySelectorAll(".gkv-abschnitt > .trennlinie")].map(x=> x.textContent);
+    const km = document.getElementById("gkvKmBtn"), doku = document.getElementById("gkvDokuBox"), hin = document.getElementById("gkvHinweise"), summe = document.querySelector(".gkv-summe-leiste");
+    const nach = (x, y)=> !!(x && y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING));
+    return { titel, leist: !!document.getElementById("gkvLeistTitel"), kmWeg: !!km && km.hidden && km.offsetParent === null, karte: (document.getElementById("gkvKarteBtn") || {}).textContent,
+      dokuUnten: nach(hin, doku) && nach(doku, summe), schnell: { foto: !!document.querySelector("#gkvDokuBox input[data-dokuschnell=foto][capture]"), text: !!document.querySelector("#gkvDokuBox [data-dokuschnell=text]") },
+      eineZeile: (()=>{ const k = document.getElementById("btnDoku").getBoundingClientRect(), s = document.querySelector("#gkvDokuBox .doku-schnell").getBoundingClientRect(); return Math.abs(k.top - s.top) < 8 && s.left >= k.right; })() }; });
+  if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_oben.png" }); await p.evaluate(()=> document.getElementById("gkvDokuBox").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_doku.png" }); }
+  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient, Einsatzort · Wegegeld, Leistungen)", a.titel.join("|") === "Einsatz|Patient|Einsatzort · Wegegeld" && a.leist, a);
+  pr("„Wegegeld ermitteln“ entfällt, Karte heißt „Auf der Karte suchen“", a.kmWeg && /Auf der Karte suchen/.test(a.karte || ""), a);
+  pr("Dokumentation ganz unten (nach den Leistungen, vor der Summe) mit Kamera und Notiz rechts daneben", a.dokuUnten && a.schnell.foto && a.schnell.text && a.eineZeile, a);
+  // Notiz: oeffnet die Dokumentation mit dem Cursor im Notizfeld
+  await p.evaluate(()=> document.querySelector("#gkvDokuBox [data-dokuschnell=text]").click()); await p.waitForTimeout(900);
+  const n = await p.evaluate(()=>{ const ov = document.querySelector(".doku-overlay"), a = document.activeElement; return { offen: !!ov, fokus: !!(a && a.tagName === "TEXTAREA" && ov && ov.contains(a)), feld: a && a.dataset ? a.dataset.t : "", vital: !!(ov && /Vitalwerte/.test(ov.textContent)) }; });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + "/doku_notiz.png" });
+  pr("Notiz-Knopf: Dokumentation öffnet sich mit dem Cursor im Notizfeld", n.offen && n.fokus && (n.feld === "notizen" || n.feld === "sonstiges"), n);
+  if(false) pr("Launch: Dokumentation nur Fotos und Notizen (keine Vitalwerte/EKG)", n.offen && !n.vital && n.feld === "notizen", n);
+  await p.evaluate(()=>{ const z = document.querySelector(".doku-overlay .nfp-zu"); if(z) z.click(); }); await p.waitForTimeout(500);
+  // Foto: Kamera-Knopf nimmt das Bild auf und oeffnet die Dokumentation mit dem Foto
+  const bild = await p.evaluate(()=> new Promise(r=>{ const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#1565c0"; g.fillRect(0, 0, 400, 300); r(c.toDataURL("image/jpeg").split(",")[1]); }));
+  await p.setInputFiles("#gkvDokuBox input[data-dokuschnell=foto]", { name: "kamera.jpg", mimeType: "image/jpeg", buffer: Buffer.from(bild, "base64") });
+  await p.waitForFunction(()=> document.querySelectorAll(".doku-overlay .doku-foto").length > 0, null, { timeout: 8000 }).catch(()=>{});
+  const f = await p.evaluate(()=> ({ offen: !!document.querySelector(".doku-overlay"), fotos: document.querySelectorAll(".doku-overlay .doku-foto").length }));
+  pr("Kamera-Knopf: Foto landet direkt in der Dokumentation", f.offen && f.fotos === 1, f);
+  await p.evaluate(()=>{ const z = document.querySelector(".doku-overlay .nfp-zu"); if(z) z.click(); }); await p.waitForTimeout(500);
+  // Querformat: Dokumentation links unten
+  await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(800);
+  const q = await p.evaluate(()=> ({ links: !!document.querySelector(".quer-gkv-links #gkvDokuBox"), titel: !!document.querySelector(".quer-gkv-rechts #gkvLeistTitel") }));
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_quer.png" });
+  pr("Querformat: Dokumentation links unten, „Leistungen“ rechts über der Liste", q.links && q.titel, q);
+  pr("keine Skriptfehler", !p.fehler.length, p.fehler);
+  await p.context().close();
+};

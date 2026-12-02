@@ -38,6 +38,12 @@ if ! az account show >/dev/null 2>&1; then
   exit 1
 fi
 echo "Abonnement: $(az account show --query name -o tsv)"
+# Wunsch 02.12.2026: die einzige Frage gleich am Anfang -- danach laeuft alles ohne Rueckfrage durch
+AENDERN=0
+if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
+  read -r -p "Willst du LetterXpress-Zugang, Zahlarten, Preise oder Firmenangaben aendern? [j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1; echo "Die Fragen dazu kommen in Schritt 6.";; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
+fi
 
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
 for ns in Microsoft.Web Microsoft.Storage Microsoft.Insights; do
@@ -984,12 +990,8 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   echo "   Guthabenkonto einrichten ..."
   einst() { az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='$1'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true; }
   setzen() { az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none; }
-  # Schon eingerichtet? Dann einmal fragen statt jeden Wert einzeln mit Enter zu bestaetigen (Wunsch 02.12.2026)
-  AENDERN=1
-  if [ -n "$(einst LXP_BENUTZER)" ] || [ -n "$(einst STRIPE_GEHEIM)" ] || [ -n "$(einst PAYPAL_CLIENT_ID)" ]; then
-    read -r -p "   Zugangsdaten, Preise oder Firmenangaben aendern? [j/N]: " ein < /dev/tty || ein=""
-    case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) AENDERN=0; echo "   Alles bleibt wie es ist.";; esac
-  fi
+  # gefragt wird am Anfang; noch gar nichts eingerichtet -> die Werte jetzt abfragen
+  if [ "$AENDERN" = "0" ] && [ -z "$(einst LXP_BENUTZER)" ]; then AENDERN=1; echo "   Noch nicht eingerichtet - bitte die Werte jetzt eintragen."; fi
   frage() { # frage NAME "Text" verdeckt(0/1) Standard
     local alt; alt="$(einst "$1")"; local ein=""
     if [ "$AENDERN" = "0" ]; then [ -z "$alt" ] && [ -n "${4:-}" ] && setzen "$1" "$4"; return 0; fi
@@ -1015,7 +1017,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage LXP_BENUTZER "LetterXpress-Benutzername" 0
   frage LXP_APIKEY "LetterXpress-API-Key" 1
   frage LXP_MODUS "LetterXpress-Modus fuer echte Briefe (live oder test)" 0 live
-  echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt -- nicht gewuenschtes einfach mit Enter ueberspringen."
+  [ "$AENDERN" = "1" ] && echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt -- nicht gewuenschtes einfach mit Enter ueberspringen."
   frage STRIPE_GEHEIM "Stripe Secret Key (sk_test_... zum Ausprobieren, sk_live_... echt)" 1
   frage PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   frage PAYPAL_GEHEIM "PayPal Secret" 1
@@ -1112,7 +1114,7 @@ fi
 echo "6/6 Selbsttest ..."
 OK=""
 for i in $(seq 1 20); do
-  ANTWORT="$(curl -s -m 30 -X POST -H "Origin: $HERKUNFT" -H 'Content-Type: application/json' -d '{}' "$URL/v3/_version" || true)"
+  ANTWORT="$(curl -s -m 30 -X POST -H "Origin: ${HERKUNFT%%,*}" -H 'Content-Type: application/json' -d '{}' "$URL/v3/_version" || true)"
   if echo "$ANTWORT" | grep -q '"weiterleitung":7'; then OK=1; break; fi
   sleep 10
 done
@@ -1123,8 +1125,8 @@ if [ -n "$OK" ]; then
   echo " FERTIG - die Weiterleitung laeuft."
 else
   echo " Eingerichtet, aber der Selbsttest hat noch nicht geantwortet."
-  echo " (Manchmal braucht Azure ein paar Minuten - in der App einfach"
-  echo "  spaeter nochmal auf 'Pruefen' klicken.)"
+  echo " (Manchmal braucht Azure ein paar Minuten - in der App spaeter unter"
+  echo "  Einstellungen > Briefversand (LetterXpress) auf 'Verbindung testen' klicken.)"
 fi
 echo
 # eine Zeile fuer die App: Adresse mit Zugangscode (die App trennt beides selbst)
@@ -1133,9 +1135,11 @@ echo " Diese EINE Zeile in der App eintragen (Adresse mit Zugangscode):"
 echo
 echo "   $URL#$CODE_ZEILE"
 echo
-if [ -n "$STAT_NEU" ]; then
+# Wunsch: den Statistik-Schluessel jedes Mal mit ausgeben (fuer die Betreiber-Statistik in der App)
+STAT_ZEIGEN="${STAT_NEU:-$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' | cut -d, -f1 || true)}"
+if [ -n "$STAT_ZEIGEN" ]; then
   echo " Schluessel fuer die anonyme Statistik (nur fuer dich, gut aufheben):"
-  echo "   $STAT_NEU"
+  echo "   $STAT_ZEIGEN"
   echo
 fi
 echo " Weitere Codes (z. B. je Geraet): Azure-Portal > Funktions-App '$APP'"
