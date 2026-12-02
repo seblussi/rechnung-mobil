@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-h0a2ss5yyEt7sWyAg9PX1csNKCbMdrwONTu3gfIAuG8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-UeIGX+ThRvjHFvuZu4j0MRUvItFcAkNDojXsgHEQPgU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -756,6 +756,15 @@ try{
   .gkv-kopf.gkv-segmente{background:none !important; border:0 !important; padding:0 !important; box-shadow:none !important;}
   .gkv-abschnitt{margin-bottom:14px;} .gkv-abschnitt > .trennlinie, .gkv-leist-titel{background:#7d4e9e;}
   .gkv-leist-titel{margin:4px 0 8px; border-radius:11px;}
+  /* Rechnungspositionen als eigene Ansicht (hochkant); im Querformat Liste rechts wie bisher */
+  body:not(.quer) .gkv-pos-panel:not(.offen){display:none;}
+  body:not(.quer) .gkv-pos-panel .gkv-leist-titel{display:none;}
+  body:not(.quer) .gkv-pos-panel.offen{position:fixed; inset:0; z-index:1000; padding-top:env(safe-area-inset-top); overflow-y:auto; background:var(--bg); padding:0 14px 90px; -webkit-overflow-scrolling:touch;}
+  .gkv-pos-kopf{position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; background:var(--bg); padding:12px 0 8px; font-size:17px;}
+  .gkv-pos-fuss{position:fixed; left:0; right:0; bottom:0; z-index:3; display:flex; gap:10px; align-items:center; background:var(--bg); border-top:1px solid var(--rand); padding:10px 14px calc(10px + env(safe-area-inset-bottom));}
+  .gkv-pos-fuss #gkvPosSumme{flex:1; font-size:16px;} .gkv-pos-fuss .btn-primaer{width:auto; margin:0; padding:11px 16px;}
+  body.quer .gkv-pos-kopf, body.quer .gkv-pos-fuss, body.quer #gkvPosAbschnitt{display:none;}
+  body.gkv-pos-offen{overflow:hidden;} body.gkv-pos-offen #dsGlobalNav{display:none;}
   .gkv-adr-knoepfe #gkvKarteBtn{flex:1;}
   .gkv-feld{display:block; font-size:12.5px; color:var(--text-schwach); margin-bottom:8px; flex:1; min-width:0;}
   .gkv-feld input{display:block; width:100%; box-sizing:border-box; margin-top:3px; font:inherit; font-size:16px; padding:9px 10px; border:1px solid var(--rand); border-radius:8px; background:var(--karte); color:var(--text);}
@@ -18887,11 +18896,17 @@ function ansichtGkv(bearbeitenId, opt){
       <div id="gkvWegBlock"></div>
       <div class="routen-karte" id="gkvRouteKarte"></div></div>
     </div>
+    <div class="abschnitt gkv-abschnitt" id="gkvPosAbschnitt"><div class="trennlinie">Rechnungspositionen</div>
+      <button type="button" class="btn-primaer blass" id="gkvPosKnopf">Rechnungspositionen auswählen<span class="unter" id="gkvPosStatus"></span></button></div>
+    <div class="gkv-pos-panel" id="gkvPosPanel">
+    <div class="gkv-pos-kopf"><b>Rechnungspositionen</b><button type="button" class="nfp-zu" id="gkvPosZu" aria-label="schließen">×</button></div>
     <div class="trennlinie gkv-leist-titel" id="gkvLeistTitel">Leistungen</div>
     <div class="profil-leiste gkv-profile" id="gkvProfile"></div>
     <div id="gkvListe"></div>
     <div class="gkv-stand"><span id="gkvStandText"></span><br>
       <a href="#" id="gkvPruefen">Werte online prüfen</a> · <a href="#" id="gkvVonHand">von Hand ändern</a></div>
+    <div class="gkv-pos-fuss"><span id="gkvPosSumme"></span><button type="button" class="btn-primaer" id="gkvPosFertig">Übernehmen</button></div>
+    </div>
     <div id="gkvWerteHinweis"></div>
     <div id="gkvHinweise"></div>
     <div id="gkvDokuBox"${sammel ? ' style="display:none"' : ''}>${dokuKnopfHtml(st.dokuId)}</div>
@@ -18991,6 +19006,9 @@ function ansichtGkv(bearbeitenId, opt){
     const pos = gkvPositionen(st.auswahl, dt);
     const summe = pos.reduce((s, p)=> s + p.euro, 0);
     el('gkvSumme').innerHTML = '<b>' + betaEuro(summe) + '</b> <small>' + pos.length + ' Position' + (pos.length === 1 ? '' : 'en') + '</small>';
+    { const ps = document.getElementById('gkvPosStatus'), pz = document.getElementById('gkvPosSumme');
+      if(ps) ps.textContent = pos.length ? pos.length + ' Position' + (pos.length === 1 ? '' : 'en') + ' ausgewählt · ' + betaEuro(summe) : 'noch keine ausgewählt';
+      if(pz) pz.innerHTML = el('gkvSumme').innerHTML; }
     el('gkvHinweise').innerHTML = gkvHinweise(pos).map(h=> '<div class="gkv-warn">' + htmlEsc(h) + '</div>').join('');
     profileZeichnen();
     document.querySelectorAll('#gkvListe [data-tipp], #gkvWegBlock [data-tipp]').forEach(b=> b.onclick = async ()=>{
@@ -19107,6 +19125,11 @@ function ansichtGkv(bearbeitenId, opt){
     if(erg.geo) st.kmGeo = erg.geo;
     kmUebernehmen(erg.stufe, (erg.woher ? htmlEsc(erg.woher) + ' · ' : '') + 'Karte NFP: <b>' + htmlEsc(erg.text) + '</b> → Wegepauschale <b>' + htmlEsc(nfpStufeLabel(erg.stufe)) + '</b> · ' + htmlEsc(erg.kmText || ''));
   };
+  // Wunsch 02.12.2026: Ziffern hinter dem Knopf „Rechnungspositionen“ wie bei LS/PT (hochkant); Zurueck schliesst die Auswahl
+  { const panel = el('gkvPosPanel'); let vorher = null;
+    const zu = ()=>{ if(!panel.classList.contains('offen')) return; panel.classList.remove('offen'); document.body.classList.remove('gkv-pos-offen'); aktuellerZurueckHandler = vorher; const k = el('gkvPosKnopf'); if(k) k.scrollIntoView({ block: 'center' }); };
+    el('gkvPosKnopf').onclick = ()=>{ vorher = aktuellerZurueckHandler; panel.classList.add('offen'); document.body.classList.add('gkv-pos-offen'); panel.scrollTop = 0; aktuellerZurueckHandler = zu; };
+    el('gkvPosZu').onclick = zu; el('gkvPosFertig').onclick = zu; window.__gkvPosZu = zu; }
   el('gkvName').oninput = ()=>{ st.name = el('gkvName').value; el('gkvName').classList.remove('pflichtfeld-fehlt'); };
   // Geburtsdatum (optional, Wunsch 21.11.2026): Kurzeingabe wie bei LS/PT ("1.2.50" -> 01.02.1950); Unsinn wird markiert, nicht gespeichert
   const gebLesen = ()=>{ const g = el('gkvGeb'), roh = g.value.trim(); if(!roh){ g.classList.remove('pflichtfeld-fehlt'); return ''; }
@@ -22646,8 +22669,11 @@ function vektorKarteOverlay(d, text, opt){
       (W ? '<button type="button" class="vk-navi vk-navi-ok">Übernehmen</button>' : '') + '</div>';
     // Übernehmen: genau das, was in den Adressfeldern der Karte steht (Straße mit Hausnummer, PLZ Ort) -- nicht der
     // Text des Kartendienstes, der manchmal ohne Hausnummer bzw. mit Ortsteil in der Straße kommt (Fix 02.12.2026)
-    if(W) info.addEventListener('click', (ev)=>{ if(ev.target.closest && ev.target.closest('.vk-navi-ok') && wahl){ ev.preventDefault();
-      const fs = ov.querySelector('#vkStrasse'), fp = ov.querySelector('#vkPlzOrt'), a = fs && fp ? gkvAdrZusammen(fs.value, fp.value) : '';
+    // vorher die PLZ-/Ort-Ergaenzung laufen lassen, falls „Übernehmen“ schneller war als die Automatik (Wunsch 02.12.2026)
+    if(W) info.addEventListener('click', async (ev)=>{ if(ev.target.closest && ev.target.closest('.vk-navi-ok') && wahl){ ev.preventDefault();
+      const fs = ov.querySelector('#vkStrasse'), fp = ov.querySelector('#vkPlzOrt');
+      if(fs && fp){ try{ await gkvPlzOrtErgaenzen(fs, fp, null); }catch(_){} }
+      const a = fs && fp ? gkvAdrZusammen(fs.value, fp.value) : '';
       zu(a ? Object.assign({}, wahl, { adresseText: a }) : wahl); } });
     // "Route anzeigen": Weg vom eigenen Standort zum Ziel in der Karte zeigen (Navigation ueber Google Maps)
     info.addEventListener('click', async (ev)=>{

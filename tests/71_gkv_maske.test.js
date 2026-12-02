@@ -13,7 +13,17 @@ module.exports = async ({ browser, basis, pr })=>{
       dokuUnten: nach(hin, doku) && nach(doku, summe), schnell: { foto: !!document.querySelector("#gkvDokuBox input[data-dokuschnell=foto][capture]"), text: !!document.querySelector("#gkvDokuBox [data-dokuschnell=text]") },
       eineZeile: (()=>{ const k = document.getElementById("btnDoku").getBoundingClientRect(), s = document.querySelector("#gkvDokuBox .doku-schnell").getBoundingClientRect(); return Math.abs(k.top - s.top) < 8 && s.left >= k.right; })() }; });
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_oben.png" }); await p.evaluate(()=> document.getElementById("gkvDokuBox").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_doku.png" }); }
-  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient, Einsatzort · Wegegeld, Leistungen)", a.titel.join("|") === "Einsatz|Patient|Einsatzort · Wegegeld" && a.leist, a);
+  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient, Einsatzort · Wegegeld, Rechnungspositionen)", a.titel.join("|") === "Einsatz|Patient|Einsatzort · Wegegeld|Rechnungspositionen" && a.leist, a);
+  // Wunsch 02.12.2026: Ziffern hinter dem Knopf „Rechnungspositionen“ (wie LS/PT)
+  const r = await p.evaluate(async ()=>{ const liste = document.getElementById("gkvListe"), sichtbar = ()=> !!liste.offsetParent;
+    const vor = sichtbar(), status = document.getElementById("gkvPosStatus").textContent;
+    document.getElementById("gkvPosKnopf").click(); await new Promise(r=> setTimeout(r, 300)); const offen = sichtbar();
+    return { vor, offen, status }; });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + "/gkv_positionen.png" });
+  const r2 = await p.evaluate(async ()=>{ const k = [...document.querySelectorAll("#gkvListe input[type=checkbox]")].find(x=> !x.checked); if(k) k.click(); await new Promise(r=> setTimeout(r, 300));
+    const summe = document.getElementById("gkvPosSumme").textContent; document.getElementById("gkvPosFertig").click(); await new Promise(r=> setTimeout(r, 300));
+    return { summe, zu: !document.getElementById("gkvListe").offsetParent, status: document.getElementById("gkvPosStatus").textContent }; });
+  pr("Ziffern erst nach Klick auf „Rechnungspositionen“; Übernehmen schließt, Knopf zeigt Anzahl und Betrag", !r.vor && r.offen && /ausgewählt/.test(r.status) && r2.zu && /Position.* ausgewählt · .*€/.test(r2.status), { r, r2 });
   pr("„Wegegeld ermitteln“ entfällt, Karte heißt „Auf der Karte suchen“", a.kmWeg && /Auf der Karte suchen/.test(a.karte || ""), a);
   pr("Dokumentation ganz unten (nach den Leistungen, vor der Summe) mit Kamera und Notiz rechts daneben", a.dokuUnten && a.schnell.foto && a.schnell.text && a.eineZeile, a);
   // Notiz: oeffnet die Dokumentation mit dem Cursor im Notizfeld

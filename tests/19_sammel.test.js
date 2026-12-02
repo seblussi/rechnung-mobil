@@ -7,6 +7,7 @@ module.exports = async ({ browser, basis, pr })=>{
     // die Demo bringt einen laufenden Dienst samt Sammelerfassung mit -- hier ohne, damit der Test seine eigene anlegt
     gkvFaelleSpeichern(gkvFaelleLaden().filter((x)=> !x.sammel));
     LS.set('live_dienst', { datum: liveIso(vor), von: z(vor), bis: z(bis), art: 'Sitzdienst', schicht: '' }); ansichtGkv(); });
+  await p.waitForSelector('#gkvPosKnopf'); await p.click('#gkvPosKnopf');   // Ziffern stehen seit 02.12.2026 hinter „Rechnungspositionen“
   await p.waitForSelector('#gkvSammel');
   const einzel = await p.evaluate(()=> ({ name: getComputedStyle(document.getElementById('gkvName').closest('label')).display !== 'none', sammelKnopf: !!document.getElementById('gkvSammel') }));
   pr('Einzelerfassung mit Namen bleibt Standard, Sammelerfassung als eigener Knopf', einzel.name && einzel.sammelKnopf, einzel);
