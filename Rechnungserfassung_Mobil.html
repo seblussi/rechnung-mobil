@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-UeIGX+ThRvjHFvuZu4j0MRUvItFcAkNDojXsgHEQPgU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-Ca5+Z6LuKenCGeS3R2fQh1epjwhDorQI9CEwLI0bu7g=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2770,7 +2770,9 @@ try{
   .qd-karte{background:var(--karte); border:1px solid var(--rand); border-radius:12px; padding:16px;} .qd-karte h3{margin:0 0 6px; font-size:17px;}
   .qd-zeile{display:flex; justify-content:space-between; gap:10px; padding:5px 0; border-bottom:1px solid var(--rand); font-size:14px;} .qd-zeile span{color:var(--text-schwach);}
   .qd-fotos{display:grid; grid-template-columns:repeat(auto-fill, minmax(64px, 1fr)); gap:6px; margin-top:12px;} .qd-fotos:empty{display:none;}
-  .qd-fotos .doku-mini{width:auto; height:auto; aspect-ratio:1;}
+  /* Vorschau im Format des Fotos (hochkant/quer), nicht quadratisch beschnitten (Wunsch 02.12.2026) */
+  .qd-fotos{display:flex !important; flex-wrap:wrap;} .qd-fotos .doku-mini{width:auto; height:96px; min-width:64px;} .qd-fotos .doku-mini:has(img){min-width:0;}
+  .qd-fotos .doku-mini img{width:auto; height:100%; object-fit:contain;}
   .qd-knoepfe{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px;} .qd-knoepfe button{width:auto; flex:1 1 140px; margin:0;}
   body.quer .fall-zeile.qd-an{outline:2px solid var(--akzent, #1a55c9); outline-offset:-2px;}
   /* Handy quer: Leiste unten flacher, damit mehr Platz bleibt */
@@ -8183,6 +8185,12 @@ document.addEventListener('click', (e)=>{ const t = e.target.closest && e.target
 function dokuKnopfHtmlEnde(){}
 // Wunsch 02.12.2026: Vorschaubilder der Fotos rechts im Dokumentations-Knopf; Antippen oeffnet genau dieses Foto
 // Querformat, Details rechts: Vorschaubilder der Fotodoku unter den Knoepfen (Wunsch 02.12.2026)
+// Querformat-Details: „Dokumentation“ oeffnet die Doku (die Fotos stehen als Vorschau darunter; Wunsch 02.12.2026)
+async function qdDokuOeffnen(id, f){
+  const dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(f.datumDe || '').trim());
+  await dokuOeffnen({ id, name: f.name || '', datum: dm ? dm[3] + '-' + zz2(+dm[2]) + '-' + zz2(+dm[1]) : '', zeit: f.zeit || '', artText: f.art === 'ls' ? 'Leichenschau' : 'Privatrechnung', ls: f.art === 'ls' });
+  qdFotosFuellen(id, f.name || '');
+}
 async function qdFotosFuellen(id, titel){
   const box = document.getElementById('qdFotos'); if(!box) return;
   const d = dokuLaden(id), fotos = (d && d.fotos) || [], max = 12;
@@ -8685,7 +8693,7 @@ const SEITENTOUR = {
     { el: '#gkvAdresse, #gkvPlzOrt, #gkvKarteBtn', gruppe: true, titel: 'Einsatzort', text: 'Optional. Mit der Adresse ermittelt die App die Wegepauschale von selbst; ohne Adresse den Ort <b>auf der Karte suchen</b>.' },
     { el: '#gkvProfile', titel: 'Profile', text: 'Wählen die passenden Ziffern vor: Hausbesuch, Telefon, Sitzdienst. <b>Sammelerfassung</b> zählt viele kleine Fälle ohne Namen – eine Zeile je Dienst.' },
     { el: tourErstes('#gkvListe .gkv-pos', '#gkvListe'), titel: 'Ziffern', text: 'Anklicken wählt an oder ab. Lange drücken und ziehen ändert die Reihenfolge.' },
-    { el: '#gkvSumme, #gkvSpeichern', gruppe: true, titel: 'Speichern', text: 'Links die Summe. <b>Speichern</b> trägt den Fall in den Dienst im Fahrtenbuch ein.' }
+    { el: '#gkvSumme, #gkvSpeichern', gruppe: true, titel: 'Speichern', text: 'Links die Summe. <b>Speichern</b> trägt den Fall in den Dienst im Fahrtenbuch ein (bei einem schon gespeicherten Fall heißt der Knopf <b>Aktualisieren</b>).' }
   ],
   positionen: [
     { el: '.profil-leiste', titel: 'Profile', text: 'Ein Klick wählt einen ganzen Satz Ziffern vor.' },
@@ -14933,7 +14941,7 @@ function betaGesamtZeichnen(suchtext, ziel){
       const oeffnen = ()=>{ betaMaskeHerkunft = 'gesamt'; ansichtMaske(art, i); };
       const f = ladeFaelle(art)[i] || {}, w = f.werte || {};
       if(querAn() && querDetailZeigen(zeileEl, w.txtName || 'ohne Namen', [['Art', art === 'ls' ? 'Leichenschau' : 'Privatrechnung'], ['Datum', w.txtDatum || ''], ['Adresse', [w.txtPAdresse1, w.txtPAdresse2].filter(Boolean).join(', ')], ['Betrag', w.txtBetrag ? w.txtBetrag + ' €' : ''], ['Status', 'noch nicht hochgeladen']],
-        [['Bearbeiten', oeffnen]].concat(w.txtDokuId && dokuHatFotos(w.txtDokuId) ? [['Fotos', ()=> dokuFotosAnzeigen(w.txtDokuId, w.txtName || '')]] : []),
+        [['Bearbeiten', oeffnen]].concat(w.txtDokuId ? [['Dokumentation', ()=> qdDokuOeffnen(w.txtDokuId, { name: w.txtName || '', datumDe: w.txtDatumExcel || '', zeit: w.txtZeitLS || '', art })]] : []),
         { dokuId: w.txtDokuId && dokuHatFotos(w.txtDokuId) ? w.txtDokuId : '' })) return;
       oeffnen();
     };
@@ -14987,7 +14995,7 @@ function betaGesamtZeichnen(suchtext, ziel){
           ['Datei', e.datei], ['Versand', e.geplant ? 'geplant am ' + isoDe(e.geplant.datum) : (e.versendet ? 'verschickt' : '')],
           ['Zahlung', !e.unter ? betaZahlungInfo(e) : '', true]],
         [[e.typ === 'ORIG' ? 'Bearbeiten' : 'Öffnen', bearbeiten]].concat(e.pdf ? [['PDF ansehen', ()=> betaPdfAnzeigen({ titel: e.datei, itemId: e.pdf.id, webUrl: e.pdf.webUrl })]] : [])
-          .concat((()=>{ const id = e.typ === 'ORIG' ? dokuIdFuerRenu(e.renu, e) : ''; return id && dokuHatFotos(id) ? [['Fotos', ()=> dokuFotosAnzeigen(id, e.name)]] : []; })()),
+          .concat((()=>{ const id = e.typ === 'ORIG' ? dokuIdFuerRenu(e.renu, e) : ''; return id ? [['Dokumentation', ()=> qdDokuOeffnen(id, { name: e.name, datumDe: e.datum, zeit: e.zeit, art: e.art })]] : []; })()),
         { dokuId: (()=>{ const id = e.typ === 'ORIG' ? dokuIdFuerRenu(e.renu, e) : ''; return id && dokuHatFotos(id) ? id : ''; })() })) return;
       bearbeiten();
     };
@@ -18911,7 +18919,7 @@ function ansichtGkv(bearbeitenId, opt){
     <div id="gkvHinweise"></div>
     <div id="gkvDokuBox"${sammel ? ' style="display:none"' : ''}>${dokuKnopfHtml(st.dokuId)}</div>
     <div class="gkv-summe-leiste"><span id="gkvSumme"></span>
-      <button type="button" class="btn-primaer" id="gkvSpeichern">Speichern</button></div>
+      <button type="button" class="btn-primaer" id="gkvSpeichern">${st.id ? 'Aktualisieren' : 'Speichern'}</button></div>
     <div id="gkvMeldung"></div>
     <div id="gkvVerlauf" hidden></div>
     <div class="gkv-platz"></div>`;
@@ -27965,7 +27973,10 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
 
   html += `<input type="hidden" id="txtDokuId" value="${htmlEsc(werte.txtDokuId || '')}">` + dokuKnopfHtml(werte.txtDokuId || '');
   html += `<div id="allgemeinerHinweis"></div>`;
-  html += `<div class="gkv-summe-leiste maske-summe-leiste"><span id="maskeSumme"></span><button class="btn-primaer" id="btnSpeichern">Speichern</button></div>`;
+  // Wunsch 02.12.2026: bestehende Rechnung (Rechnungsnummer/hochgeladen) -> „Aktualisieren“, neu -> „Speichern“
+  const maskeBestehend = (()=>{ if(korrekturIdx === undefined || korrekturIdx === null) return false; const f = ladeFaelle(art)[korrekturIdx];
+    return !!(f && ((f.bezug && f.bezug.renu) || f.hochgeladen || f.rechnungsnummer)); })();
+  html += `<div class="gkv-summe-leiste maske-summe-leiste"><span id="maskeSumme"></span><button class="btn-primaer" id="btnSpeichern">${maskeBestehend ? 'Aktualisieren' : 'Speichern'}</button></div>`;
   html += `</div>`;
 
   app.innerHTML = html;

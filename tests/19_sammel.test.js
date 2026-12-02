@@ -38,7 +38,7 @@ module.exports = async ({ browser, basis, pr })=>{
   // erneut „Sammelerfassung“: dieselbe wird geöffnet (keine zweite Zeile, die die erste überschreibt)
   await p.evaluate(()=> ansichtGkv(null, { sammel: true })); await p.waitForTimeout(300);
   const zweit = await p.evaluate(()=> ({ anz: (document.querySelector('#gkvListe .gkv-pos.an .gkv-anz b') || {}).textContent, knopf: document.getElementById('gkvSpeichern').textContent, faelle: gkvFaelleLaden().filter((x)=> x.sammel).length }));
-  pr('erneut geöffnet: dieselbe Sammelerfassung zum Ergänzen (14×, Knopf „Speichern“)', zweit.anz === '14×' && /Speichern/.test(zweit.knopf) && zweit.faelle === 1, zweit);
+  pr('erneut geöffnet: dieselbe Sammelerfassung zum Ergänzen (14×, Knopf „Aktualisieren“)', zweit.anz === '14×' && /Aktualisieren/.test(zweit.knopf) && zweit.faelle === 1, zweit);
   pr('keine Skriptfehler', p.fehler.length === 0, p.fehler.slice(0, 3));
   await p.context().close();
 };

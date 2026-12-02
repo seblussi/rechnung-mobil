@@ -64,15 +64,20 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(600);
   await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1200);
   const q = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); s.closest('.fall-zeile').querySelector('.inhalt').click(); return [...document.querySelectorAll('.quer-detail button')].map(b=> b.textContent.trim()); });
-  pr('Querformat: in den Details Knöpfe Bearbeiten, PDF ansehen und Fotos', q.includes('Bearbeiten') && q.includes('PDF ansehen') && q.includes('Fotos'), q);
+  pr('Querformat: in den Details Knöpfe Bearbeiten, PDF ansehen und Dokumentation', q.includes('Bearbeiten') && q.includes('PDF ansehen') && q.includes('Dokumentation') && !q.includes('Fotos'), q);
   // Wunsch 02.12.2026: im Querformat Vorschaubilder rechts unter den Knoepfen; Antippen oeffnet genau dieses Foto
   await p.waitForFunction(()=> [...document.querySelectorAll('#qdFotos img')].filter(i=> i.naturalWidth > 0).length === 3, null, { timeout: 6000 }).catch(()=>{});
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_quer_details.png' });
-  const qf = await p.evaluate(()=>{ const box = document.getElementById('qdFotos'), kn = document.querySelector('.quer-detail .qd-knoepfe'); return { n: box ? box.querySelectorAll('.doku-mini img').length : 0, unter: !!(box && kn && box.getBoundingClientRect().top >= kn.getBoundingClientRect().bottom - 1) }; });
+  const qf = await p.evaluate(()=>{ const box = document.getElementById('qdFotos'), kn = document.querySelector('.quer-detail .qd-knoepfe'); const i0 = box && box.querySelector('.doku-mini img'), r0 = i0 && i0.getBoundingClientRect();
+    return { format: r0 ? Math.round(r0.width / r0.height * 10) / 10 : 0, n: box ? box.querySelectorAll('.doku-mini img').length : 0, unter: !!(box && kn && box.getBoundingClientRect().top >= kn.getBoundingClientRect().bottom - 1) }; });
   await p.evaluate(()=> document.querySelectorAll('#qdFotos .doku-mini')[2].click()); await p.waitForTimeout(500);
   const qt = await p.evaluate(()=> (document.querySelector('#dokuFotoAnsicht.aktiv .beta-pdf-unter') || {}).textContent || '');
   await p.evaluate(()=>{ const z = document.querySelector('#dokuFotoAnsicht [data-a="zu"]'); if(z) z.click(); });
-  pr('Querformat: Vorschaubilder unter den Knöpfen; Antippen öffnet genau dieses Foto', qf.n === 3 && qf.unter && qt === 'Foto 3 von 3', { qf, qt });
+  pr('Querformat: Vorschaubilder unter den Knöpfen im Format des Fotos (3:2, nicht quadratisch); Antippen öffnet genau dieses Foto', qf.n === 3 && qf.unter && qf.format === 1.5 && qt === 'Foto 3 von 3', { qf, qt });
+  // „Dokumentation“ oeffnet die Doku
+  const qd = await p.evaluate(async ()=>{ const b = [...document.querySelectorAll('.quer-detail .qd-knoepfe button')].find(x=> x.textContent === 'Dokumentation'); if(b) b.click(); await new Promise(r=> setTimeout(r, 800));
+    const ov = document.querySelector('.doku-overlay'); const erg = { offen: !!ov, fotos: ov ? ov.querySelectorAll('.doku-foto').length : 0 }; const z = ov && ov.querySelector('.nfp-zu'); if(z) z.click(); await new Promise(r=> setTimeout(r, 400)); return erg; });
+  pr('Querformat: „Dokumentation“ öffnet die Dokumentation des Falls', qd.offen && qd.fotos === 3, qd);
   // breiter Dokumentations-Knopf: mehr als drei Vorschaubilder
   const br = await p.evaluate(async ()=>{ dokuSpeichernLokal({ id: 'DTEST-2', fotos: Array.from({ length: 12 }, (_, i)=> ({ name: 'x' + i + '.jpg' })) });
     const t = document.createElement('div'); t.style.cssText = 'position:fixed; left:12px; width:760px; top:120px; z-index:9999'; t.innerHTML = dokuKnopfHtml('DTEST-2'); document.body.appendChild(t);
