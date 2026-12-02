@@ -5,7 +5,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await oeffnen(p, basis); await appLaeuft(p);
   await p.evaluate(()=>{ const b = [...document.querySelectorAll(".beta-overlay.aktiv button")].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); });
   await p.evaluate(()=> ansichtEinstellungen()); await p.waitForTimeout(800);
-  const k = await p.evaluate(()=>{ const b = document.getElementById("btnFeedback"); if(!b) return null; b.scrollIntoView({ block: "center" }); const t = b.closest(".abschnitt").textContent; return { text: b.textContent, keinePatienten: /keine Patientendaten/.test(t) }; });
+  const k = await p.evaluate(()=>{ const b = document.getElementById("btnFeedback"); if(!b) return null; const ab = b.closest(".abschnitt.zu"); if(ab) ab.querySelector(".trennlinie").click(); b.scrollIntoView({ block: "center" }); const t = b.closest(".abschnitt").textContent; return { text: b.textContent, keinePatienten: /keine Patientendaten/.test(t) }; });
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + "/feedback_einstellungen.png" });
   pr("Einstellungen: Abschnitt Feedback mit Knopf „Feedback senden“ und Hinweis ohne Patientendaten", k && k.text === "Feedback senden" && k.keinePatienten, k);
   const url = await p.evaluate(()=>{ let u = ""; feedbackSenden.oeffnen = (x)=>{ u = x; }; document.getElementById("btnFeedback").click(); return u; });
