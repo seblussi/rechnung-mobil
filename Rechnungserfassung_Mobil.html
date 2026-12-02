@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-l1VPgLpqhSnHEi4Px9nSIehoWfH19Oq9i83OVZ8zNHk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-3WTCs123ym70QRolbtv7ocrF4mGf/jOH12HKU+rqgEk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -1826,6 +1826,14 @@ try{
   .ds-pfeil{display:none; position:absolute; top:50%; transform:translateY(-50%); z-index:3; width:40px; height:64px; border:0; border-radius:14px; background:var(--karte); color:var(--text); box-shadow:0 1px 6px rgba(0,0,0,.18); font:inherit; font-size:34px; font-weight:700; line-height:1; cursor:pointer; padding:0 0 4px;}
   .ds-pfeil.links{left:2px;} .ds-pfeil.rechts{right:2px;}
   .ds-pfeil:disabled{opacity:.3; cursor:default;}
+  /* Reiter „Zuletzt“: mehrere Uhren nebeneinander (Wunsch 02.12.2026) */
+  .fbl-uhren{display:flex; justify-content:center; align-items:flex-start; gap:10px; padding:0 46px;}
+  .fbl-uhr{flex:1 1 0; min-width:0; max-width:300px; opacity:.55; transition:opacity .15s, transform .15s; transform:scale(.92); cursor:pointer;}
+  .fbl-uhr.an{opacity:1; transform:none; cursor:default;}
+  .fbl-uhr:not(.an):hover{opacity:.8;}
+  .fbl-uhren .ds-ring{width:280px; max-width:300px; margin:6px auto -10px !important;}
+  .fbl-uhren .fbl-uhr-wahl{-webkit-tap-highlight-color:transparent;}
+  @media (max-width: 560px){ .fbl-uhren{gap:2px; padding:0 40px;} .fbl-uhr{transform:none;} }
   /* Wunsch 29.11.2026: kein blaues Aufblitzen beim Antippen der Uhr; Datumsleiste im Reiter „Zuletzt“ */
   .ds-ring-knopf{-webkit-tap-highlight-color:transparent;} .ds-ring-knopf:focus:not(:focus-visible){outline:none;}
   .fbl-leiste{display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; margin:0 0 2px; scrollbar-width:none; -webkit-overflow-scrolling:touch;}
@@ -24740,10 +24748,38 @@ function ansichtLetzteDienste(){
   const info = designDienstInfo();
   app.innerHTML = fbTabsHtml('letzte') + (info.modus === 'leer' ? '' : fbLetzteLeisteHtml()) + (info.modus === 'leer'
     ? '<div class="leer-hinweis" id="fbLetzteLeer">' + (liveFbLaeuft ? 'Letzte Dienste werden aus dem Fahrtenbuch gelesen …' : 'Noch kein Dienst – sobald einer läuft oder im Fahrtenbuch steht, erscheint er hier.') + '</div>'
-    : '<div class="ds-live fb-letzte quer-breit">' + designRingBlockHtml(info) + designDienstHtml(info) + '<div class="sk-karte" id="skKarte"></div></div>');
+    : '<div class="ds-live fb-letzte quer-breit">' + (fbLetzteUhrenHtml(info) || designRingBlockHtml(info)) + designDienstHtml(info) + '<div class="sk-karte" id="skKarte"></div></div>');
   fbTabsWiring();
   if(info.modus !== 'leer'){ try{ standortKarteZeichnen(info); }catch(_){} designDienstWiring(app); fbLetzteWiring(); }
   if(!liveFbLaeuft){ const vorher = liveFbLaeuft; liveAutoAuffrischen(); if(liveFbLaeuft && !vorher && info.modus === 'leer'){ const e = document.getElementById('fbLetzteLeer'); if(e) e.textContent = 'Letzte Dienste werden aus dem Fahrtenbuch gelesen …'; } }
+}
+// Wunsch 02.12.2026: mehrere Uhren nebeneinander (PC quer 3, sonst 2; Handy experimentell 2) -- der gewaehlte Dienst
+// und die vorherigen; eine andere Uhr antippen waehlt diesen Dienst. Details darunter gelten fuer den gewaehlten.
+function fbLetzteUhrenAnzahl(){ const w = window.innerWidth, h = window.innerHeight; return w >= 1100 && h >= 600 ? 3 : 2; }
+function fbLetzteUhrenHtml(info){
+  try{
+    const liste = dsDienstListe(), n = Math.min(fbLetzteUhrenAnzahl(), liste.length); if(n < 2) return '';
+    const akt = dsDienstWahl || dsDienstSchluessel(liveDienstAnzeige());
+    const i = liste.findIndex(x=> dsDienstSchluessel(x) === akt); if(i < 0) return '';
+    let ende = Math.min(liste.length - 1, Math.max(i, n - 1)), start = Math.max(0, ende - n + 1);
+    const merk = dsDienstWahl, teile = [];
+    try{
+      for(let k = start; k <= ende; k++){
+        const d = liste[k], key = dsDienstSchluessel(d);
+        if(k === i){ teile.push('<div class="fbl-uhr an" data-fbluhr="' + htmlEsc(key) + '"><button type="button" class="ds-ring-knopf" data-live="1" aria-label="Dienst ändern">' + designRingHtml(info) + '</button></div>'); continue; }
+        dsDienstWahl = d.aktuell ? null : key;
+        const ik = designDienstInfo();
+        const html = designRingHtml(ik).replace(/ id="dsRing"/, '').replace(/dsRingTp(Von|Bis)/g, 'dsRingTp$1_' + k);
+        teile.push('<div class="fbl-uhr" data-fbluhr="' + htmlEsc(key) + '"><button type="button" class="ds-ring-knopf fbl-uhr-wahl" aria-label="Diesen Dienst zeigen">' + html + '</button></div>');
+      }
+    } finally { dsDienstWahl = merk; }
+    return '<div class="ds-ring-block fbl-uhren n' + teile.length + '">' + teile.join('') + '</div>';
+  }catch(_){ return ''; }
+}
+// schmale Uhren (Handy): die Uhr in normaler Groesse zeichnen und als Ganzes verkleinern, damit die Schrift passt
+function fbLetzteUhrenZoom(){
+  document.querySelectorAll('.fbl-uhren .fbl-uhr').forEach(u=>{ const r = u.querySelector('.ds-ring'); if(!r) return;
+    const k = Math.min(1, (u.clientWidth || 280) / 290); r.style.width = '280px'; r.style.maxWidth = 'none'; r.style.zoom = k < 0.99 ? String(Math.round(k * 100) / 100) : ''; });
 }
 // Wunsch 29.11.2026: schmale Leiste mit den Diensten (nur Datum), aelteste links -- wie die Pfeile (rechts = spaeter)
 function fbLetzteLeisteHtml(){
@@ -24763,6 +24799,9 @@ function fbLetzteWiring(){
   }
   // Klick auf die Uhr: Dienst ansehen und aendern wie auf der Startseite (Nummer, Zeit, vertretener Arzt ...)
   document.querySelectorAll('.ds-live.fb-letzte [data-live]').forEach(b=> b.onclick = ()=> fbLetzteBearbeiten());
+  fbLetzteUhrenZoom(); try{ dsUhrEinpassen(app); }catch(_){}
+  // andere Uhr antippen: diesen Dienst waehlen
+  document.querySelectorAll('.fbl-uhr:not(.an)').forEach(u=> u.onclick = ()=>{ const z = dsDienstListe().find(x=> dsDienstSchluessel(x) === u.dataset.fbluhr); if(!z) return; dsDienstWahl = z.aktuell ? null : dsDienstSchluessel(z); ansichtLetzteDienste(); });
 }
 async function fbLetzteBearbeiten(){
   const d = dsDienstGewaehlt() || liveDienstAnzeige(); if(!d) return;

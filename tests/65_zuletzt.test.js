@@ -14,7 +14,7 @@ module.exports = async ({ browser, basis, pr })=>{
     dsDienstWahl = null; ansichtLetzteDienste(); });
   await p.waitForTimeout(1500);
   const stand = ()=> p.evaluate(()=>{ const l = [...document.querySelectorAll('.fbl-tag')]; const pl = document.querySelector('.ds-pfeil.links'), pr = document.querySelector('.ds-pfeil.rechts');
-    const z = document.querySelector('.ds-ring-zeit'), ring = z && z.closest('.ds-ring');
+    const z = (document.querySelector('.fbl-uhr.an .ds-ring-zeit') || document.querySelector('.ds-ring-zeit')), ring = z && z.closest('.ds-ring');
     return { chips: l.length, an: l.findIndex(x=> x.classList.contains('an')), links: pl ? !pl.disabled : null, rechts: pr ? !pr.disabled : null, sichtbar: !!pl && getComputedStyle(pl).display !== 'none' && !!pr && getComputedStyle(pr).display !== 'none',
       text: z && z.textContent, breite: z && z.scrollWidth, ring: ring && ring.clientWidth, hoehe: (document.querySelector('.fbl-tag') || { offsetHeight: 0 }).offsetHeight,
       tap: getComputedStyle(document.querySelector('.ds-ring-knopf')).webkitTapHighlightColor }; });
@@ -40,11 +40,24 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ document.getElementById('liveArzt').value = 'Dr. Uwe Umsicht'; document.getElementById('liveBis').value = '19:00';
     [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Übernehmen').click(); });
   // Speichern dauert auf langsamen Rechnern (CI) laenger: auf das Ergebnis warten statt fester Pause
-  await p.waitForFunction(()=>{ const c = (LS.get('fb_dienste_cache', null) || {}).dienste || []; const x = c.find(d=> /Sitzdienst/.test(d.art)); const z = document.querySelector('.ds-ring-zeit');
+  await p.waitForFunction(()=>{ const c = (LS.get('fb_dienste_cache', null) || {}).dienste || []; const x = c.find(d=> /Sitzdienst/.test(d.art)); const z = (document.querySelector('.fbl-uhr.an .ds-ring-zeit') || document.querySelector('.ds-ring-zeit'));
     return x && x.arzt === 'Dr. Uwe Umsicht' && z && /19:00/.test(z.textContent); }, null, { timeout: 15000 }).catch(()=>{});
   await p.waitForTimeout(300);
-  const nach = await p.evaluate(()=>{ const c = LS.get('fb_dienste_cache', null).dienste; const x = c.find(d=> /Sitzdienst/.test(d.art)); return { arzt: x.arzt, std: (x.bis - x.von) / 3600000, wahl: dsDienstWahl, text: (document.querySelector('.ds-ring-zeit') || {}).textContent, an: [...document.querySelectorAll('.fbl-tag')].findIndex(t=> t.classList.contains('an')) }; });
+  const nach = await p.evaluate(()=>{ const c = LS.get('fb_dienste_cache', null).dienste; const x = c.find(d=> /Sitzdienst/.test(d.art)); return { arzt: x.arzt, std: (x.bis - x.von) / 3600000, wahl: dsDienstWahl, text: ((document.querySelector('.fbl-uhr.an .ds-ring-zeit') || document.querySelector('.ds-ring-zeit')) || {}).textContent, an: [...document.querySelectorAll('.fbl-tag')].findIndex(t=> t.classList.contains('an')) }; });
   pr('Übernehmen: Dienst geändert (Arzt, Ende), weiter derselbe Dienst gewählt', nach.arzt === 'Dr. Uwe Umsicht' && nach.std === 11 && /08:00\s*–\s*19:00/.test(nach.text) && nach.an === 1, nach);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
+  // Wunsch 02.12.2026: mehrere Uhren nebeneinander -- Handy 2, PC quer 3; andere Uhr antippen waehlt den Dienst
+  const uh = ()=> p.evaluate(()=> ({ n: document.querySelectorAll('.fbl-uhr').length, an: [...document.querySelectorAll('.fbl-uhr')].findIndex(u=> u.classList.contains('an')), ids: document.querySelectorAll('#dsRing').length,
+    zoom: [...document.querySelectorAll('.fbl-uhr .ds-ring')].map(r=> r.style.zoom) }));
+  await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
+  const h = await uh();
+  pr('Zuletzt am Handy: zwei Uhren nebeneinander, die rechte ist der gewählte Dienst, verkleinert', h.n === 2 && h.an === 1 && h.ids === 1 && h.zoom.every(z=> z && +z < 1), h);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500); await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
+  const g = await uh();
+  await p.evaluate(()=> document.querySelector('.fbl-uhr:not(.an)').click()); await p.waitForTimeout(700);
+  const g2 = await uh();
+  pr('Zuletzt am PC quer: drei Uhren; eine andere antippen wählt diesen Dienst', g.n === 3 && g.an === 2 && g2.n === 3 && g2.an === 1, { g, g2 });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_pc_3uhren.png' });
+  await p.setViewportSize({ width: 412, height: 915 });
   await p.context().close();
 };
