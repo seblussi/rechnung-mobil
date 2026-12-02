@@ -97,12 +97,16 @@ module.exports = async ({ browser, basis, pr })=>{
     const alt = f.dokuId; f.dokuId = 'DGKV-1'; gkvFaelleSpeichern(arr); LS.set('doku_DGKV-1', { id: 'DGKV-1', fotos: [{ name: 'a.jpg' }] });
     ansichtGkvVerwaltung(); await new Promise(r=> setTimeout(r, 1500));
     const el = document.querySelector('[data-gvfotos="DGKV-1"]'); let geoeffnet = '';
+    const zeile = el && el.closest('.gv-fall'), betrag = zeile && zeile.querySelector('.gv-rechts'), einZeilig = !!(betrag && Math.abs(betrag.getBoundingClientRect().top - el.getBoundingClientRect().top) < 20 && betrag.getBoundingClientRect().left > el.getBoundingClientRect().right - 1);
+    if(zeile) zeile.scrollIntoView({ block: 'center' }); await new Promise(r=> setTimeout(r, 200));
+    window.__gvBild = !!zeile;
     const altA = dokuFotosAnzeigen; dokuFotosAnzeigen = (id)=>{ geoeffnet = id; }; if(el) el.click(); dokuFotosAnzeigen = altA;
     const ansicht = !!document.querySelector('#gesamtListe, #gvListe') && !document.querySelector('#gkvListe');
     f.dokuId = alt; gkvFaelleSpeichern(arr); LS.set('doku_DGKV-1', undefined);
-    return { da: !!el, geoeffnet, ansicht };
+    return { da: !!el, geoeffnet, ansicht, einZeilig };
   });
   pr('GKV-Verwaltung: Foto-Symbol am Patienten, Antippen öffnet die Fotos (nicht den Patienten)', g.da && g.geoeffnet === 'DGKV-1' && g.ansicht, g);
+  pr('GKV-Verwaltung: Betrag bleibt neben dem Foto-Symbol in derselben Zeile', g.einZeilig, g);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };
