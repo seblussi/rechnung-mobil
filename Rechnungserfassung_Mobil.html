@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-dbGoTmurCO6r4FS/YJwyY8qB7+cciHJQqxxHMG3YALI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-pCCwxCTZM1P2DV3N4n3VSOsTzM2CJ0rI2Eu2skUP8BA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2771,6 +2771,7 @@ try{
   .qd-brief{margin-top:12px; cursor:zoom-in; border-radius:10px; overflow:hidden;} .qd-brief canvas{display:block; width:100%; height:auto; background:#fff; border:1px solid var(--rand); border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,.08);}
   .qd-brief-laedt{padding:18px; text-align:center; color:var(--text-schwach); font-size:13px; background:var(--karte); border:1px dashed var(--rand); border-radius:10px;}
   body.quer .quer-detail{max-height:calc(100vh - 96px); overflow:auto;}
+  body.quer .quer-detail, body.quer .quer-vorschau{overscroll-behavior:contain;}   /* eigenes Scrollen, ohne die Liste mitzuziehen (Fix 02.12.2026) */
   /* linke Liste oben buendig mit der rechten Box (Wunsch 02.12.2026) */
   body.quer .quer-verw #gesamtListe > :first-child{margin-top:0;}
   /* Maske quer: Positionen rechts statt Knopf */
@@ -29498,6 +29499,20 @@ document.addEventListener('click', (e)=>{
   if(k && fokusHaltenAktiv()) document.activeElement.blur();
 }, true);
 
+// Querformat: rechte Spalten (Details, Vorschau) kleben oben und passen in den sichtbaren Bereich -- auch am Handy,
+// wo die Kopfzeile beim Scrollen wegrutscht (vorher blieb oben eine Luecke und unten war die Box abgeschnitten; Fix 02.12.2026)
+function querSpaltenAnpassen(){
+  if(!document.body.classList.contains('quer')) return;
+  const els = document.querySelectorAll('.quer-detail, .quer-vorschau'); if(!els.length) return;
+  const h = document.querySelector('header'), dl = document.getElementById('demoLeiste');
+  const oben = Math.max(0, h ? h.getBoundingClientRect().bottom : 0, dl ? dl.getBoundingClientRect().bottom : 0) + 8;
+  const nav = document.getElementById('dsGlobalNav'), nr = nav && nav.offsetParent ? nav.getBoundingClientRect() : null;
+  const unten = nr && nr.width > nr.height ? Math.max(12, innerHeight - nr.top + 8) : 12;   // Leiste unten: darueber enden
+  els.forEach(e=>{ if(!e.offsetParent) return; e.style.top = Math.round(oben) + 'px'; e.style.maxHeight = Math.max(160, Math.round(innerHeight - oben - unten)) + 'px'; });
+}
+{ let geplant = false; const planen = ()=>{ if(geplant) return; geplant = true; requestAnimationFrame(()=>{ geplant = false; querSpaltenAnpassen(); }); };
+  document.addEventListener('scroll', planen, { passive: true, capture: true }); addEventListener('resize', planen);
+  new MutationObserver(planen).observe(document.getElementById('app') || document.body, { childList: true, subtree: true }); }
 let appToastTimer = null;
 function appToastAnzeigen(text, dauerMs){
   const toast = document.getElementById('appToast');
