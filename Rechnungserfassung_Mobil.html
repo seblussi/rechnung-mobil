@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-p7N3WZBvPxvxGEuSHtfx4xrTW+gCQsRP9SYBxbHlecQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-4nBPJvu+dkK6ux3zFSMF3DRPVyPH2AZGEVndPYrRS5k=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -814,6 +814,8 @@ try{
   .nfp-knoepfe .nfp-ok{margin-left:auto;}
   body.nfp-offen{overflow:hidden;}
   .gkv-zeile{display:flex; gap:10px;}
+  .pt-dz-zeile{display:flex; gap:10px;} .pt-dz-zeile .feld{flex:1 1 0; min-width:0;} .pt-dz-zeile input{width:100%; box-sizing:border-box;}
+  .feld.pt-dz-quelle{margin-bottom:0;} .feld.pt-dz-quelle .warnhinweis:empty{display:none;}
   .gv-fall .gv-fotos{flex:0 0 auto; align-self:center; cursor:pointer;}
   .gv-fall.mit-fotos{grid-template-columns:44px minmax(0, 1fr) auto auto;}   /* Foto-Symbol als eigene Spalte, Betrag bleibt in der Zeile (Fix 02.12.2026) */
   #gkvWegBlock:empty{display:none;} #gkvWegBlock{margin-top:10px;} #gkvWegBlock .gkv-weg-titel{margin-top:0;}
@@ -28199,6 +28201,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     const k = document.getElementById('dokuKurz'); if(k) k.textContent = dokuKurz(idEl.value); dokuMinisFuellen(idEl.value);
   };
   maskeSummeZeigen();
+  if(art === 'pt') ptDatumZeitWahl();
 
   // Pflichtfelder je Maskentyp (siehe btnSpeichern.onclick unten) -- ALLE
   // Felder, die tatsächlich ausgefüllt werden sollen, nicht nur die
@@ -29515,6 +29518,34 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
 // bleibt der Fokus im Feld (kein Verrutschen); erst beim Klick selbst wird
 // das Feld verlassen -- seine Pruefungen laufen, bevor gespeichert wird.
 const FOKUS_HALTEN_SEL = '.btn-primaer, #btnSpeichern, #gkvSpeichern, .btn-uebernehmen';
+// PT „Hausbesuch“ wie GKV (Wunsch 02.12.2026): Datum und Uhrzeit nebeneinander, Antippen oeffnet Kalender bzw. Uhr.
+// Die bisherigen Textfelder (TT.MM.JJJJ / HH:MM) bleiben unsichtbar die Datenquelle -- alle Pruefungen laufen wie bisher.
+function ptDatumZeitWahl(){
+  const d = document.getElementById('txtDatumExcel'), z = document.getElementById('txtZeitLS'); if(!d || !z || document.getElementById('ptDatumWahl')) return;
+  const fd = d.closest('.feld'), fz = z.closest('.feld'); if(!fd || !fz) return;
+  const zeile = document.createElement('div'); zeile.className = 'pt-dz-zeile';
+  zeile.innerHTML = '<div class="feld"><label for="ptDatumWahl">Datum</label><input type="date" id="ptDatumWahl"></div><div class="feld"><label for="ptZeitWahl">Uhrzeit</label><input type="time" id="ptZeitWahl"></div>';
+  fd.before(zeile);
+  [d, z].forEach(i=>{ i.hidden = true; i.style.display = 'none'; const l = i.closest('.feld').querySelector('label'); if(l) l.style.display = 'none'; i.closest('.feld').classList.add('pt-dz-quelle'); });
+  const wd = document.getElementById('ptDatumWahl'), wz = document.getElementById('ptZeitWahl');
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const spiegeln = ()=>{
+    const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(desc.get.call(d) || '').trim());
+    desc.set.call(wd, m ? m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0') : '');
+    const t = /^(\d{1,2}):(\d{2})/.exec(String(desc.get.call(z) || '').trim());
+    desc.set.call(wz, t ? String(t[1]).padStart(2, '0') + ':' + t[2] : '');
+    wd.classList.toggle('pflichtfeld-fehlt', d.classList.contains('pflichtfeld-fehlt')); wz.classList.toggle('pflichtfeld-fehlt', z.classList.contains('pflichtfeld-fehlt'));
+  };
+  // auch Aenderungen durch die App (Zwischenablage, Entwurf, Korrektur) sofort im Kalender/der Uhr zeigen
+  [d, z].forEach(i=> Object.defineProperty(i, 'value', { configurable: true, get(){ return desc.get.call(this); }, set(v){ desc.set.call(this, v); spiegeln(); } }));
+  new MutationObserver(spiegeln).observe(d, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(spiegeln).observe(z, { attributes: true, attributeFilter: ['class'] });
+  const weiter = (i, v)=>{ i.value = v; ['input', 'change', 'blur'].forEach(t=> i.dispatchEvent(new Event(t, { bubbles: t !== 'blur' }))); };
+  wd.addEventListener('change', ()=>{ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(wd.value); weiter(d, m ? m[3] + '.' + m[2] + '.' + m[1] : ''); });
+  wz.addEventListener('change', ()=> weiter(z, wz.value || ''));
+  // ein Tipp irgendwo ins Feld oeffnet gleich Kalender bzw. Uhr
+  [wd, wz].forEach(i=> i.addEventListener('click', ()=>{ try{ i.showPicker && i.showPicker(); }catch(_){} }));
+  spiegeln();
+}
 // Betrag unten neben „Speichern“ (LS/PT-Maske, wie bei GKV)
 function maskeSummeZeigen(){
   const z = document.getElementById('maskeSumme'), b = document.getElementById('txtBetrag'); if(!z) return;
