@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-9E/UDfFt/frHyU5AI7GZfL8RtC8ufA8y8u+oJXsbzKg=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-hIhnjZKWXmJxeYYsqppTplixpbMWl2InzZKCBNB1MD0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2575,6 +2575,9 @@ try{
 
   /* ---------- Querformat-Ansicht (Einstellung, zum Testen): Tablet/PC und Handy quer ---------- */
   body.quer main:has(.quer-breit){max-width:min(1500px, calc(100% - 24px)) !important; margin-left:auto; margin-right:auto;}
+  /* Betreiber-Statistik im Querformat breiter, Karten in Spalten (Wunsch 02.12.2026) */
+  body.quer .bs-raster{display:grid; grid-template-columns:repeat(auto-fill, minmax(460px, 1fr)); gap:0 14px; align-items:start;}
+  body.quer .bs-raster > .kt-k{min-width:0;}
   body.quer header{padding-left:max(var(--kopf-l), calc(50% - 750px)); padding-right:max(var(--kopf-r), calc(50% - 750px));}
   /* Handy quer (Wunsch 25.11.2026): Kopfzeile deutlich schmaler und scrollt mit weg */
   @media (max-height:520px){
@@ -25097,14 +25100,42 @@ function ansichtKontoPro(){
 // erzeugt einen zufaelligen Kontoschluessel (verschluesselt im Tresor, mit in der Sicherungsdatei); der Server
 // kennt nur dessen Hash. Aufladen ueber Stripe (Karte, SEPA, PayPal, Apple/Google Pay). Wer eigene
 // LetterXpress-Zugangsdaten eingetragen hat, verschickt weiter darueber.
+// Wunsch 02.12.2026: ein Konto fuer alle Geraete -- der Schluessel liegt (wie die LetterXpress-Zugangsdaten) in der einstellungen.ini
+const KONTO_SCHLUESSEL_RE = /^[A-Za-z0-9_-]{32,128}$/;
+function kontoSchluesselIni(){ const v = String((((typeof iniCacheLaden === 'function' && iniCacheLaden()) || {}).werte || {}).KONTO_SCHLUESSEL || '').trim(); return KONTO_SCHLUESSEL_RE.test(v) ? v : ''; }
+async function kontoSchluesselInIni(t){
+  try{ if(!KONTO_SCHLUESSEL_RE.test(t) || kontoSchluesselIni() === t || window.DEMO_MODUS) return false;
+    const r = await iniAenderungenSchreiben({ KONTO_SCHLUESSEL: t }, (iniCacheLaden() || {}).werte || {}, { ohneRueckfrage: true }); return !(r && r.abgebrochen); }catch(_){ return false; }
+}
+function kontoSchluesselAltMerken(t){ if(!t) return; const a = LS.get('konto_schluessel_alt', []) || []; if(!a.includes(t)){ a.push(t); LS.set('konto_schluessel_alt', a.slice(-10)); } }
 function kontoSchluessel(neu){
   let t = String(LS.get('konto_schluessel', '') || '');
+  if(!t){ const ini = kontoSchluesselIni(); if(ini){ t = ini; LS.set('konto_schluessel', t); } }
   if(!t && neu){
     const b = crypto.getRandomValues(new Uint8Array(32));
     t = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     LS.set('konto_schluessel', t);
+    kontoSchluesselInIni(t);
   }
   return t;
+}
+// beim Oeffnen der Konto-Seite: Schluessel dieses Geraets mit dem in OneDrive abgleichen. true = Schluessel gewechselt
+async function kontoGeraeteAbgleich(s){
+  try{
+    const ini = kontoSchluesselIni(), lok = String(LS.get('konto_schluessel', '') || '');
+    if(!ini){ if(lok) await kontoSchluesselInIni(lok); return false; }
+    if(ini === lok) return false;
+    const leer = !lok || (!(s && s.guthaben > 0) && !((s && s.buchungen) || []).length);
+    if(leer){ kontoSchluesselAltMerken(lok); LS.set('konto_schluessel', ini); appToastAnzeigen('Konto deiner anderen Geräte übernommen.', 2500); return true; }
+    const akt = await betaOverlay.ergebnis('Zwei Konten gefunden',
+      'In OneDrive ist das Konto deiner anderen Geräte hinterlegt. Dieses Gerät hat ein eigenes Konto mit <b>' + kontoCent(s.guthaben) + '</b> Guthaben.<br><br>' +
+      'Welches Konto soll ab jetzt auf allen Geräten gelten? Das andere bleibt bestehen; sein Schlüssel wird auf diesem Gerät aufgehoben.',
+      [{ label: 'Später', akt: 'nein' }, { label: 'Konto der anderen Geräte', akt: 'ini' }, { label: 'Dieses Konto', akt: 'lok', primaer: true }]);
+    betaOverlay.schliessen();
+    if(akt === 'ini'){ kontoSchluesselAltMerken(lok); LS.set('konto_schluessel', ini); return true; }
+    if(akt === 'lok'){ kontoSchluesselAltMerken(ini); await kontoSchluesselInIni(lok); appToastAnzeigen('Dieses Konto gilt jetzt auf allen Geräten.', 2500); }
+    return false;
+  }catch(_){ return false; }
 }
 function kontoEigenerLxp(){ if(kontoFest() || kontoAn()) return false;   // Launch immer, Alpha mit Konto-Vorschau: Briefe ueber das Guthaben (eigene Daten bleiben gespeichert)
   const w = ((typeof iniCacheLaden === 'function' && iniCacheLaden()) || {}).werte || {}; return !!(w.BRIEF_BENUTZER && w.BRIEF_APIKEY); }
@@ -25182,6 +25213,7 @@ async function ansichtKontoEcht(opt){
     return;
   }
   if(app.dataset.konto !== merk) return;   // inzwischen woanders hin
+  if(!opt.abgeglichen){ const gewechselt = await kontoGeraeteAbgleich(s); if(app.dataset.konto !== merk) return; if(gewechselt) return ansichtKontoEcht(Object.assign({}, opt, { abgeglichen: true })); }
   LS.set('konto_guthaben', s.guthaben); if(s.preise) LS.set('konto_preise', s.preise);
   // nach der Rueckkehr von Stripe: warten, bis die Zahlung bestaetigt ist (Webhook), hoechstens ~40 s
   const offen = LS.get('konto_zahlung_offen', null);
@@ -25287,7 +25319,8 @@ async function kontoSchluesselEingeben(s){
   betaOverlay.schliessen();
   if(akt !== 'ja') return;
   if(!/^[A-Za-z0-9_-]{32,128}$/.test(ein)){ appToastAnzeigen('Das ist kein gültiger Kontoschlüssel.', 3000); return; }
-  LS.set('konto_schluessel', ein);
+  kontoSchluesselAltMerken(String(LS.get('konto_schluessel', '') || ''));
+  LS.set('konto_schluessel', ein); kontoSchluesselInIni(ein);
   appToastAnzeigen('Schlüssel übernommen.', 2000);
   ansichtKontoEcht();
 }
@@ -25408,7 +25441,12 @@ async function ansichtBetreiberStatistik(opt){
   const tab = (kopf, zeilen)=> '<div class="bs-tab"><table><thead><tr>' + kopf.map(k=> '<th>' + k + '</th>').join('') + '</tr></thead><tbody>' + zeilen.map(z=> '<tr>' + z.map(c=> '<td>' + htmlEsc(String(c)) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>';
   const lxpG = j.lxpGuthaben && (j.lxpGuthaben.balance != null ? j.lxpGuthaben.balance : j.lxpGuthaben.guthaben);
   const z = j.zugriffe;
-  app.innerHTML =
+  // Wunsch 01.12.2026: Server-Stand (Node/OpenSSL, Verbindung zu LetterXpress)
+  const sv = j.server || {}, lx = sv.letterxpress || {};
+  const svZeile = sv.node ? '<div class="kt-k"><div class="kt-t">Server und Verschlüsselung</div><p class="kt-h" style="margin-top:0;">Node ' + htmlEsc(sv.node) + ' · OpenSSL ' + htmlEsc(sv.openssl || '?') + '</p>' +
+    '<p class="kt-h">Verbindung zu LetterXpress: ' + (lx.ok ? htmlEsc(lx.protokoll) + ', Schlüsselaustausch <b>' + htmlEsc(lx.schluessel) + '</b>' +
+      (lx.schluessel === 'X25519MLKEM768' ? ' – Postquanten-Hybrid ✓' : lx.hybridMoeglich ? ' – klassisch; LetterXpress könnte Hybrid, der Server bietet es nicht an' : ' – klassisch') : 'nicht prüfbar (' + htmlEsc(lx.fehler || '?') + ')') + '</p></div>' : '';
+  app.innerHTML = '<div class="quer-breit bs-raster">' +
     '<div class="kt-k"><div class="kt-t">Überblick</div><div class="kt-zahlen">' +
       '<div><b>' + j.konten + '</b><span>Konten</span></div><div><b>' + kontoCent(j.guthabenSumme) + '</b><span>offenes Guthaben aller Nutzer</span></div>' +
       '<div><b>' + (lxpG != null ? betaEuro(+lxpG) : '–') + '</b><span>Guthaben bei LetterXpress</span></div></div>' +
@@ -25449,7 +25487,7 @@ async function ansichtBetreiberStatistik(opt){
     '<div class="kt-k"><div class="kt-t">Zugriffe der letzten 24 Stunden</div>' +
       (z ? '<p class="kt-h" style="margin-top:0;">' + z.anfragen + ' Anfragen von ' + z.ipAdressen + ' IP-Adressen, davon ' + z.abgelehnt + ' abgelehnt. Protokoll wird nach 7 Tagen gelöscht.</p>' +
         (z.top.length ? tab(['IP-Adresse', 'Anfragen', 'Abgelehnt', 'Bereiche', 'Zuletzt'], z.top.map(a=> [a.ip, a.anfragen, a.abgelehnt, a.bereiche, dz(a.letzte)])) : '')
-        : '<p class="kt-h">Kein Zugriffsprotokoll eingerichtet.</p>') + '</div>' +
+        : '<p class="kt-h">Kein Zugriffsprotokoll eingerichtet.</p>') + '</div>' + svZeile + '</div>' +
     '<div class="bs-knr"><button type="button" class="btn-sekundaer" id="bsNeuLaden">Neu laden</button><button type="button" class="btn-sekundaer" id="bsVergessen">Schlüssel vergessen</button></div>';
   document.getElementById('bsNeuLaden').onclick = ()=> ansichtBetreiberStatistik();
   document.getElementById('bsVergessen').onclick = ()=>{ LS.set('betreiber_statistik_schluessel', ''); appToastAnzeigen('Schlüssel auf diesem Gerät gelöscht.', 2000); ansichtStart(); };

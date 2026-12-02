@@ -486,6 +486,29 @@ function erstelleKern(deps) {
       }
     } catch (_) {}
   }
+  // Wunsch 01.12.2026: Server-Stand fuer die Betreiber-Statistik -- Node/OpenSSL und ob die Verbindung zu LetterXpress
+  // mit Postquanten-Hybrid (X25519MLKEM768) laeuft. Node meldet bei Hybrid keine Kurve (leer), bei klassischem X25519 deren Namen.
+  function tlsVersuch(host, opt) {
+    return new Promise((res) => {
+      let s;
+      try {
+        s = require('tls').connect(Object.assign({ host, port: 443, servername: host, timeout: 8000 }, opt), () => {
+          const i = s.getEphemeralKeyInfo() || {}; const r = { ok: true, protokoll: s.getProtocol() || '', kurve: i.name || '' }; s.end(); res(r);
+        });
+      } catch (e) { res({ ok: false, fehler: e.message }); return; }
+      s.on('error', (e) => res({ ok: false, fehler: e.code || e.message }));
+      s.on('timeout', () => { s.destroy(); res({ ok: false, fehler: 'Zeitüberschreitung' }); });
+    });
+  }
+  async function serverInfo() {
+    const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '' };
+    try {
+      const std = await tlsVersuch('api.letterxpress.de', {});
+      const hyb = await tlsVersuch('api.letterxpress.de', { ecdhCurve: 'X25519MLKEM768', minVersion: 'TLSv1.3' });
+      info.letterxpress = { ok: std.ok, protokoll: std.protokoll || '', schluessel: std.ok ? (std.kurve || (hyb.ok ? 'X25519MLKEM768' : 'unbekannt')) : '', hybridMoeglich: !!hyb.ok, fehler: std.ok ? '' : std.fehler };
+    } catch (e) { info.letterxpress = { ok: false, fehler: e.message }; }
+    return info;
+  }
   const NUTZUNG_GERAETE = ['android', 'ios', 'desktop', 'andere'];
   function nutzungPruefen(d) {
     const monat = (x) => (/^\d{4}-\d{2}$/.test(String(x || '')) ? String(x) : '');
@@ -555,7 +578,7 @@ function erstelleKern(deps) {
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     try {
-      if (statistik) return json(200, cors, await statistikBerechnen(log));
+      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });

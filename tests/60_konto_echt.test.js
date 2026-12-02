@@ -168,6 +168,12 @@ module.exports = async ({ browser, basis, pr })=>{
     pr('Betreiber-Statistik: erster Kontakt / zuletzt aktiv je Konto, durchgereichte Briefe, freiwillige Nutzung', /Erster Kontakt/.test(k.t) && /Zuletzt aktiv/.test(k.t) && /Durchgereichte Briefe/.test(k.t) && /Nutzung \(freiwillig, ohne Kennung\)/.test(k.t), k.t.slice(0, 200));
     pr('Betreiber-Statistik: Installationen je Freischaltcode und Briefe je Art/Dienst/Wochentag', /Installationen \(je Freischaltcode\)/.test(k.t) && /Briefe \(12 Monate/.test(k.t), k.t.slice(0, 200));
     if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik.png', fullPage: true });
+    pr('Betreiber-Statistik: Server-Stand mit Node/OpenSSL und Verbindung zu LetterXpress', /Server und Verschlüsselung/.test(k.t) && /OpenSSL/.test(k.t) && /Verbindung zu LetterXpress/.test(k.t), k.t.slice(-300));
+    await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(500); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(300);
+    const sp = await p.evaluate(()=>{ const r = document.querySelector('.bs-raster'); return r ? getComputedStyle(r).gridTemplateColumns.split(' ').length : 0; });
+    pr('Betreiber-Statistik im Querformat breiter, Karten in zwei Spalten', sp >= 2, sp);
+    if(process.env.ZIEL){ await p.waitForTimeout(4000); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(150); await p.screenshot({ path: process.env.ZIEL + '/statistik_quer.png' }); }
+    await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(2000);   // Umbruch hoch/quer zeichnet die Ansicht neu
     pr('Betreiber-Statistik: Überblick, Monate, Konten pseudonym, Zugriffe je IP', /Konten/.test(k.t) && /Je Monat/.test(k.t) && /Je Konto \(pseudonym\)/.test(k.t) && /Zugriffe der letzten 24 Stunden/.test(k.t) && /127\.0\.0\.1|unbekannt/.test(k.t) && k.zeilen >= 3 && k.gemerkt, { z: k.zeilen, t: k.t.slice(0, 300) });
     if(B) await p.screenshot({ path: B + '/kecht_9.png', fullPage: true });
   }
@@ -193,6 +199,26 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=> document.getElementById('einrBriefEigen').click()); await p.waitForTimeout(300);
     pr('„Eigenes LetterXpress-Konto nutzen“ zeigt die Zugangsfelder', await p.evaluate(()=> !!document.getElementById('einrLxpNutzer')));
   }
+  // Wunsch 02.12.2026: ein Konto fuer alle Geraete (Schluessel in der einstellungen.ini)
+  const kg = await p.evaluate(async ()=>{
+    const ini = iniCacheLaden() || { werte: {} }, altIni = JSON.stringify(ini), altLok = LS.get('konto_schluessel', '');
+    const geschrieben = []; const altSchreiben = iniAenderungenSchreiben;
+    iniAenderungenSchreiben = async (a)=>{ geschrieben.push(a); const c = iniCacheLaden() || { werte: {} }; Object.assign(c.werte, a); LS.set(INI_CACHE_SCHLUESSEL, c); return { geschrieben: 1 }; };
+    try{
+      const A = 'A'.repeat(43), B = 'B'.repeat(43);
+      // 1) Geraet ohne Schluessel, OneDrive hat einen -> uebernehmen
+      LS.set('konto_schluessel', ''); ini.werte.KONTO_SCHLUESSEL = A; LS.set(INI_CACHE_SCHLUESSEL, ini);
+      const r1 = kontoSchluessel(false);
+      // 2) zwei Schluessel, dieses Geraet leer -> OneDrive-Schluessel gilt, alter wird aufgehoben
+      LS.set('konto_schluessel', B); const w2 = await kontoGeraeteAbgleich({ guthaben: 0, buchungen: [] });
+      const r2 = LS.get('konto_schluessel', ''), alt = (LS.get('konto_schluessel_alt', []) || []).includes(B);
+      // 3) OneDrive ohne Schluessel -> eigener wird eingetragen
+      delete ini.werte.KONTO_SCHLUESSEL; LS.set(INI_CACHE_SCHLUESSEL, ini); geschrieben.length = 0;
+      const demo = window.DEMO_MODUS; window.DEMO_MODUS = false; try{ await kontoGeraeteAbgleich({ guthaben: 500, buchungen: [1] }); } finally { window.DEMO_MODUS = demo; }
+      return { r1: r1 === A, w2, r2: r2 === A, alt, eingetragen: geschrieben.length === 1 && geschrieben[0].KONTO_SCHLUESSEL === A };
+    } finally { iniAenderungenSchreiben = altSchreiben; LS.set(INI_CACHE_SCHLUESSEL, JSON.parse(altIni)); LS.set('konto_schluessel', altLok); LS.set('konto_schluessel_alt', []); }
+  });
+  pr('Konto für alle Geräte: Schlüssel aus OneDrive übernommen, eigener in OneDrive eingetragen, abgelöster aufgehoben', kg.r1 && kg.w2 === true && kg.r2 && kg.alt && kg.eingetragen, kg);
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };
