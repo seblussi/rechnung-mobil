@@ -1,0 +1,52 @@
+// Wunsch 02.12.2026: Miniatur-Notfallschein hinter dem PDF-Symbol oeffnet die Fotos der Dokumentation (erstes sofort,
+// unten Leiste, links/rechts Pfeile); Dokumentation auf anderen Geraeten laedt nach, statt „nichts dokumentiert“ zu zeigen
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
+  await oeffnen(p, basis); await appLaeuft(p);
+  await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); });
+  await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForFunction(()=> document.querySelectorAll('.wisch-huelle [data-akt="pdf"]').length > 0, null, { timeout: 15000 }).catch(()=>{});
+  const renu = await p.evaluate(async ()=>{
+    const z = [...document.querySelectorAll('.wisch-huelle')].find(h=> /\\|ORIG$/.test(h.dataset.key) && h.querySelector('[data-akt="pdf"]'));
+    const e = betaEintraegeBauen(betaGesamtCache).find(x=> x.key === z.dataset.key);
+    // drei Fotos als Dokumentation an einen lokalen Fall dieser Rechnung haengen
+    const leinwand = (farbe)=> new Promise(r=>{ const c = document.createElement('canvas'); c.width = 300; c.height = 200; const g = c.getContext('2d'); g.fillStyle = farbe; g.fillRect(0, 0, 300, 200); c.toBlob(r, 'image/jpeg'); });
+    const id = 'DTEST-1', fotos = [];
+    for(const [i, f] of ['#c2185b', '#1565c0', '#2e7d32'].entries()){ const n = 'foto_' + (i + 1) + '.jpg'; await dokuDb.setzen(id + '/' + n, await leinwand(f), false); fotos.push({ name: n, am: new Date().toISOString() }); }
+    dokuSpeichernLokal({ id, fotos });
+    const arr = ladeFaelle(e.art); arr.push({ zeitstempel: 'T1', werte: { txtName: e.name, txtDokuId: id }, bezug: { renu: e.renu }, hochgeladen: { renu: e.renu, am: new Date().toISOString() } }); speichereFaelle(e.art, arr);
+    return e.renu;
+  });
+  await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1500);
+  const a = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); const h = s && s.closest('.fall-icons'); return { da: !!s, hinterPdf: !!(h && h.querySelector('[data-akt="pdf"] + [data-akt="fotos"], [data-akt="pdf"] ~ [data-akt="fotos"]')) }; });
+  if(process.env.ZIEL){ const h = await p.evaluate(()=>{ const w = document.querySelector('[data-akt="fotos"]').closest('.wisch-huelle'); w.scrollIntoView({ block: 'center' }); const r = w.getBoundingClientRect(); return { y: r.top, h: r.height }; }); await p.screenshot({ path: process.env.ZIEL + '/doku_zeile.png', clip: { x: 0, y: Math.max(0, h.y - 10), width: 412, height: h.h + 20 } }); }
+  pr('Miniatur-Notfallschein hinter dem PDF-Symbol, wenn Fotos dokumentiert sind', a.da && a.hinterPdf, { a, renu });
+  await p.evaluate(()=> document.querySelector('[data-akt="fotos"]').click());
+  await p.waitForFunction(()=>{ const i = document.querySelector('#dokuFotoAnsicht.aktiv .df-bild img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(()=>{});
+  const b = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'); return { aktiv: el && el.classList.contains('aktiv'), bild: el.querySelector('.df-bild img').naturalWidth, leiste: el.querySelectorAll('.df-mini').length, pfeile: el.querySelectorAll('.df-pfeil').length, text: el.querySelector('.beta-pdf-unter').textContent,
+    zeiger: getComputedStyle(el.querySelector('[data-a="zu"]')).cursor }; });
+  pr('Antippen öffnet das erste Foto sofort (Layout wie PDF), unten Leiste mit allen Fotos, Pfeile links/rechts', b.aktiv && b.bild > 0 && b.leiste === 3 && b.pfeile === 2 && /Foto 1 von 3/.test(b.text) && b.zeiger === 'pointer', b);
+  await p.waitForFunction(()=> [...document.querySelectorAll('#dokuFotoAnsicht .df-mini img')].every(i=> i.naturalWidth > 0), null, { timeout: 5000 }).catch(()=>{});
+  pr('Leiste zeigt Vorschaubilder', await p.evaluate(()=> [...document.querySelectorAll('#dokuFotoAnsicht .df-mini img')].every(i=> i.naturalWidth > 0)));
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_fotos.png' });
+  await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .df-pfeil.rechts').click()); await p.waitForTimeout(400);
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(400);
+  const c = await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .beta-pdf-unter').textContent + ' | ' + document.querySelector('#dokuFotoAnsicht .df-mini.an').dataset.i);
+  await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .df-mini[data-i="0"]').click()); await p.waitForTimeout(300);
+  const c2 = await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .beta-pdf-unter').textContent);
+  pr('Pfeil, Pfeiltaste und Leiste blättern durch die Fotos', /Foto 3 von 3/.test(c) && /\\| 2$/.test(c) && /Foto 1 von 3/.test(c2), { c, c2 });
+  await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht [data-a="zu"]').click());
+  // Querformat: Knopf „Fotos“ neben „PDF ansehen“ und „Bearbeiten“
+  await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(600);
+  await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1200);
+  const q = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); s.closest('.fall-zeile').querySelector('.inhalt').click(); return [...document.querySelectorAll('.quer-detail button')].map(b=> b.textContent.trim()); });
+  pr('Querformat: in den Details Knöpfe Bearbeiten, PDF ansehen und Fotos', q.includes('Bearbeiten') && q.includes('PDF ansehen') && q.includes('Fotos'), q);
+  // anderes Geraet: Dokumentation nicht im Geraet -> nachladen statt „noch nichts dokumentiert“
+  const d = await p.evaluate(async ()=>{ const alt = dokuAusOneDrive; let gefragt = ''; dokuAusOneDrive = async (id)=>{ gefragt = id; const d = { id, fotos: [{ name: 'a.jpg' }, { name: 'b.jpg' }] }; LS.set('doku_' + id, d); return d; };   // wie das echte: legt die Doku im Geraet ab
+    try{ const h = dokuKnopfHtml('DANDERS-1'); const t = document.createElement('div'); t.innerHTML = h; document.body.appendChild(t); const vor = t.querySelector('#dokuKurz').textContent;
+      await new Promise(r=> setTimeout(r, 80));
+      const nach = t.querySelector('#dokuKurz').textContent; t.remove(); LS.set('doku_DANDERS-1', undefined); return { vor, nach, gefragt }; } finally { dokuAusOneDrive = alt; } });
+  pr('Dokumentation auf einem anderen Gerät: lädt gleich nach (Anzahl Fotos ohne Antippen)', d.gefragt === 'DANDERS-1' && /wird geladen/.test(d.vor) && /2 Fotos/.test(d.nach), d);
+  pr('keine Skriptfehler', !p.fehler.length, p.fehler);
+  await p.context().close();
+};
