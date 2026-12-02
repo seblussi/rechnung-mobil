@@ -1084,9 +1084,15 @@ if [ -n "$MAIL" ]; then
   az monitor action-group create -g "$RG" -n rechnung-alarm --short-name rechalarm --action email mail "$MAIL" -o none 2>/dev/null || true
   AG="$(az monitor action-group show -g "$RG" -n rechnung-alarm --query id -o tsv 2>/dev/null | tr -d '\r' || true)"
   warnung() { # warnung NAME BEREICH OPERATION BESCHREIBUNG
-    az monitor activity-log alert create -g "$RG" -n "$1" --scope "$2" --condition "category=Administrative and operationName=$3" \
-      --action-group "$AG" --description "$4" -o none 2>/dev/null || echo "   (Warnung $1 konnte nicht angelegt werden)"
+    # direkt ueber die Azure-REST-Schnittstelle (PUT = anlegen oder aktualisieren): die CLI-Parameter von
+    # "az monitor activity-log alert create" haben sich mehrfach geaendert, das hier bleibt stabil (Fix 02.12.2026)
+    local body fehler
+    body="$(N_SCOPE="$2" N_OP="$3" N_AG="$AG" N_TEXT="$4" python3 -c 'import os,json; print(json.dumps({"location":"Global","properties":{"enabled":True,"description":os.environ["N_TEXT"],"scopes":[os.environ["N_SCOPE"]],"condition":{"allOf":[{"field":"category","equals":"Administrative"},{"field":"operationName","equals":os.environ["N_OP"]}]},"actions":{"actionGroups":[{"actionGroupId":os.environ["N_AG"]}]}}}))')"
+    if fehler="$(az rest --method put --url "https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Insights/activityLogAlerts/$1?api-version=2020-10-01" \
+        --body "$body" -o none 2>&1)"; then WARN_OK=$((WARN_OK+1))
+    else echo "   (Warnung $1 konnte nicht angelegt werden: $(printf '%s' "$fehler" | grep -v '^WARNING' | head -n 2 | tr '\n' ' ' | cut -c1-200))"; fi
   }
+  WARN_OK=0
   if [ -n "$AG" ]; then
     RGID="/subscriptions/$SUB/resourceGroups/$RG"
     warnung warn-einstellungen-geaendert "$RGID" Microsoft.Web/sites/config/write "Einstellungen der Weiterleitung geaendert"
@@ -1097,6 +1103,7 @@ if [ -n "$MAIL" ]; then
     warnung warn-speicher-geaendert "$RGID" Microsoft.Storage/storageAccounts/write "Speicherkonto geaendert (z. B. Kopie in andere Region)"
     warnung warn-standort-regel "$RGID" Microsoft.Authorization/policyAssignments/delete "Standort-Richtlinie (nur Frankfurt) entfernt"
     warnung warn-zugriffsrechte "/subscriptions/$SUB" Microsoft.Authorization/roleAssignments/write "Neue Zugriffsrechte im Abonnement vergeben"
+    echo "   $WARN_OK von 8 Warnungen aktiv."
   else
     echo "   (Warnungen konnten nicht angelegt werden - Microsoft.Insights evtl. noch nicht freigeschaltet; Skript spaeter erneut ausfuehren)"
   fi
