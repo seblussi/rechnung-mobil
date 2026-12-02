@@ -35,6 +35,11 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .df-mini[data-i="0"]').click()); await p.waitForTimeout(300);
   const c2 = await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht .beta-pdf-unter').textContent);
   pr('Pfeil, Pfeiltaste und Leiste blättern durch die Fotos', /Foto 3 von 3/.test(c) && /\\| 2$/.test(c) && /Foto 1 von 3/.test(c2), { c, c2 });
+  // Pfeile als Overlay: nach kurzer Zeit weg, ein Klick aufs Bild holt sie zurueck, noch ein Klick blendet sie aus
+  await p.waitForTimeout(2900);
+  const pf = await p.evaluate(async ()=>{ const el = document.getElementById('dokuFotoAnsicht'), b = el.querySelector('.df-bild'); const weg1 = el.classList.contains('pfeile-weg');
+    b.click(); const da = !el.classList.contains('pfeile-weg'); b.click(); const weg2 = el.classList.contains('pfeile-weg'); return { weg1, da, weg2 }; });
+  pr('Pfeile als Overlay: blenden sich nach kurzer Zeit aus, ein Klick aufs Bild ein- bzw. ausblenden', pf.weg1 && pf.da && pf.weg2, pf);
   await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht [data-a="zu"]').click());
   // Querformat: Knopf „Fotos“ neben „PDF ansehen“ und „Bearbeiten“
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(600);
