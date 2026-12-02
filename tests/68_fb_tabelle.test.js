@@ -20,6 +20,12 @@ module.exports = async ({ browser, basis, pr })=>{
   const b = await stand();
   pr('Karte läuft beim Blättern mit (bleibt oben im Bild) und zeigt den Dienst oben', b.oben !== null && b.oben >= 60 && b.oben < 160 && b.an > a.an, { a: { oben: a.oben, an: a.an }, b: { oben: b.oben, an: b.an } });
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/fb_tabelle_pc.png' });
+  // Handy quer (Fix 02.12.2026): Kopfzeile scrollt weg -- Karte klebt trotzdem oben und wechselt mit dem Dienst
+  await p.setViewportSize({ width: 851, height: 393 }); await p.waitForTimeout(800);
+  await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(600); const h0 = await stand();
+  await p.evaluate(()=> window.scrollTo(0, 1600)); await p.waitForTimeout(1200); const h1 = await stand();
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/fb_tabelle_handy_quer.png' });
+  pr('Handy quer: Karte bleibt beim Blättern oben im Bild und zeigt den Dienst oben', h1.eine && h1.oben !== null && h1.oben >= 0 && h1.oben < 60 && h1.an > h0.an, { h0: { oben: h0.oben, an: h0.an }, h1: { oben: h1.oben, an: h1.an } });
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

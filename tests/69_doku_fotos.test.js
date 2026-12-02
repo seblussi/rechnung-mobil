@@ -77,6 +77,32 @@ module.exports = async ({ browser, basis, pr })=>{
       await new Promise(r=> setTimeout(r, 80));
       const nach = t.querySelector('#dokuKurz').textContent; t.remove(); LS.set('doku_DANDERS-1', undefined); return { vor, nach, gefragt }; } finally { dokuAusOneDrive = alt; } });
   pr('Dokumentation auf einem anderen Gerät: lädt gleich nach (Anzahl Fotos ohne Antippen)', d.gefragt === 'DANDERS-1' && /wird geladen/.test(d.vor) && /2 Fotos/.test(d.nach), d);
+  // Wunsch 02.12.2026: Foto-Symbol auch für Fälle von anderen Geräten (Vermerk DOKU: in Spalte U bzw. Verzeichnis der Dokumentationen)
+  const z = await p.evaluate(()=>{
+    const v = Array(21).fill(''); v[20] = 'POS:1 | KM:3 | DOKU:D20261201-abcde';
+    const ausU = dokuIdFuerRenu('NIRGENDS-1', { z: { v }, name: 'Unbekannt, Uwe', datum: '01.12.2026' });
+    const altIdx = LS.get('doku_index', null);
+    LS.set('doku_index', { ids: { 'D20261129-xyz12': { n: dokuNameNorm('Müller, Jürgen'), d: '2026-11-30', f: 2 }, 'D20261129-leer0': { n: dokuNameNorm('Leer, Lea'), d: '2026-11-30', f: 0 } } });
+    const ausIdx = dokuIdFuerRenu('NIRGENDS-2', { z: { v: Array(21).fill('') }, name: 'Muller, Jurgen', datum: '30.11.2026' });
+    const ohneFotos = dokuIdFuerRenu('NIRGENDS-3', { z: { v: Array(21).fill('') }, name: 'Leer, Lea', datum: '30.11.2026' });
+    LS.set('doku_index', altIdx);
+    let u = ''; try{ u = fallUebersichtsWerte({ art: 'ls', werte: { txtDokuId: 'D20261201-qwert', txtName: 'Test, Tim', txtDatumExcel: '01.12.2026' }, positionen: [] }, 'X1', 10, '01.12.2026', true).spalteU; }catch(e){ u = 'Fehler: ' + e.message; }
+    return { ausU, ausIdx, ohneFotos, u };
+  });
+  pr('Dokumentation zur Rechnung über Vermerk DOKU: in Spalte U, sonst über Name und Datum im Verzeichnis (nur mit Fotos)', z.ausU === 'D20261201-abcde' && z.ausIdx === 'D20261129-xyz12' && z.ohneFotos === '', z);
+  pr('Beim Hochladen wird DOKU:<id> in Spalte U vermerkt', /\| DOKU:D20261201-qwert/.test(z.u), z.u);
+  // GKV-Verwaltung: Foto-Symbol an Patienten mit Fotos
+  const g = await p.evaluate(async ()=>{
+    const arr = gkvFaelleLaden(), f = arr.filter(x=> x && x.name && x.name !== GKV_PSEUDO_NAME).sort((a, b)=> (designFallZeit(b) || 0) - (designFallZeit(a) || 0))[0]; if(!f) return { keinFall: true };
+    const alt = f.dokuId; f.dokuId = 'DGKV-1'; gkvFaelleSpeichern(arr); LS.set('doku_DGKV-1', { id: 'DGKV-1', fotos: [{ name: 'a.jpg' }] });
+    ansichtGkvVerwaltung(); await new Promise(r=> setTimeout(r, 1500));
+    const el = document.querySelector('[data-gvfotos="DGKV-1"]'); let geoeffnet = '';
+    const altA = dokuFotosAnzeigen; dokuFotosAnzeigen = (id)=>{ geoeffnet = id; }; if(el) el.click(); dokuFotosAnzeigen = altA;
+    const ansicht = !!document.querySelector('#gesamtListe, #gvListe') && !document.querySelector('#gkvListe');
+    f.dokuId = alt; gkvFaelleSpeichern(arr); LS.set('doku_DGKV-1', undefined);
+    return { da: !!el, geoeffnet, ansicht };
+  });
+  pr('GKV-Verwaltung: Foto-Symbol am Patienten, Antippen öffnet die Fotos (nicht den Patienten)', g.da && g.geoeffnet === 'DGKV-1' && g.ansicht, g);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

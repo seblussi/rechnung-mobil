@@ -57,10 +57,18 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
   const h = await sp();
   pr('Zuletzt hochkant: nur eine Uhr', h.n === 0 && h.uhren === 1, h);
-  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500); await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(800);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(800);
+  const gedreht = await p.evaluate(()=> ({ zuletzt: !!document.querySelector('#app .ds-live.fb-letzte'), spalten: document.querySelectorAll('.fbl-spalte').length, tab: (document.querySelector('[data-fbtab].an, [data-fbtab].aktiv') || {}).dataset }));
+  pr('Drehen ins Querformat bleibt im Reiter „Zuletzt“ (springt nicht zu „Dienste“)', gedreht.zuletzt && gedreht.spalten > 1, gedreht);
+  await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(800);
   const g = await sp();
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_pc_spalten.png' });
   pr('Zuletzt am PC quer: drei gleichwertige Spalten je mit Uhr und Übersicht, keine Pfeile je Uhr, Pfeile ganz links/rechts', g.n === 3 && g.gleich && g.jeUebersicht && g.ids === 1 && g.uhrPfeile === 0 && g.aussen === 2 && g.rechtsAus && !g.linksAus, g);
+  await p.waitForFunction(()=> [...document.querySelectorAll('.fbl-spalte .fbl-karte')].every(k=> k.querySelector('.sk-kopf')), null, { timeout: 8000 }).catch(()=>{});
+  const kt = await p.evaluate(()=> ({ karten: document.querySelectorAll('.fbl-spalte .fbl-karte').length, gezeichnet: [...document.querySelectorAll('.fbl-spalte .fbl-karte')].filter(k=> k.querySelector('.sk-kopf')).length, einzel: !!document.getElementById('skKarte'),
+    titel: [...document.querySelectorAll('.fbl-spalte .fbl-karte .sk-titel small')].map(x=> x.textContent) }));
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_pc_spalten.png' });
+  pr('Jede Spalte hat ihre eigene Karte mit den Fällen ihres Dienstes', kt.karten === 3 && kt.gezeichnet === 3 && !kt.einzel && new Set(kt.titel).size === 3, kt);
   pr('Leiste markiert alle sichtbaren Tage', g.leisteAn.length === 3 && g.keys.every(k=> g.leisteAn.includes(k)), g);
   await p.evaluate(()=> document.querySelector('.fbl-pfeil.links').click()); await p.waitForTimeout(800);
   const g2 = await sp();

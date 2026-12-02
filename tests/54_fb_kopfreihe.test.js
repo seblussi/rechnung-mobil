@@ -27,10 +27,9 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ const s = document.getElementById('fbxJahr'); s.value = '__alle'; s.dispatchEvent(new Event('change')); });
   await p.waitForFunction(()=> document.getElementById('fbxJahr') && document.getElementById('fbxJahr').value === '__alle' && document.querySelectorAll('#fbxInhalt [data-fbdienst]').length > 0, null, { timeout: 15000 }).catch(()=>{});
   const aj = await p.evaluate(()=>{ const s = document.getElementById('fbxSuche'), j = document.getElementById('fbxJahr').getBoundingClientRect();
-    return { wert: document.getElementById('fbxJahr').value, optionen: [...document.getElementById('fbxJahr').options].map(o=> o.textContent), inline: !!s && s.classList.contains('fd-such-inline') && Math.abs(s.getBoundingClientRect().top - j.top) < 6,
-      keineLupe: !document.getElementById('fbxSuchKnopf'), qWeg: [...document.querySelectorAll('[data-fbq]')].every(b=> b.hidden || b.offsetParent === null), dienste: document.querySelectorAll('#fbxInhalt [data-fbdienst]').length }; });
+    return { wert: document.getElementById('fbxJahr').value, optionen: [...document.getElementById('fbxJahr').options].map(o=> o.textContent), lupe: !!document.getElementById('fbxSuchKnopf') && document.getElementById('fbxSuchZeile').hidden, breite: Math.round(j.width), qWeg: [...document.querySelectorAll('[data-fbq]')].every(b=> b.hidden || b.offsetParent === null), dienste: document.querySelectorAll('#fbxInhalt [data-fbdienst]').length }; });
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/dienste_alle.png', clip: { x: 0, y: 0, width: 412, height: 420 } });
-  pr('Dienste „Alle Jahre“: Suche in der Reihe, keine Quartale, Dienste aller Jahre', aj.wert === '__alle' && aj.optionen.includes('Alle Jahre') && aj.inline && aj.keineLupe && aj.qWeg && aj.dienste >= alle, { aj, alle });
+  pr('Dienste „Alle Jahre“: Suche wie sonst als Lupe, keine Quartale, Dienste aller Jahre', aj.wert === '__alle' && aj.optionen.includes('Alle Jahre') && aj.lupe && aj.qWeg && aj.dienste >= alle, { aj, alle });
   await p.evaluate(()=>{ const s = document.getElementById('fbxJahr'); s.value = s.options[0].value; s.dispatchEvent(new Event('change')); }); await p.waitForTimeout(1500);
   const zurueck = await p.evaluate(()=> ({ wert: document.getElementById('fbxJahr').value, lupe: !!document.getElementById('fbxSuchKnopf'), zr: LS.get('fb_zeitraum', '') }));
   pr('Zurück auf ein Jahr: Lupe wieder da, ganzes Jahr', zurueck.wert !== '__alle' && zurueck.lupe && zurueck.zr === 'jahr', zurueck);
@@ -45,12 +44,26 @@ module.exports = async ({ browser, basis, pr })=>{
   const ab = await p.evaluate(async ()=>{
     const s = document.getElementById('fdJahrWahl'); s.value = 'alle'; s.dispatchEvent(new Event('change')); await new Promise(r=> setTimeout(r, 400));
     const su = document.getElementById('fdSuche'), j = document.getElementById('fdJahrWahl').getBoundingClientRect();
-    const alleJahre = { inline: !!su && su.classList.contains('fd-such-inline') && Math.abs(su.getBoundingClientRect().top - j.top) < 6, keineLupe: !document.getElementById('fdSuchKnopf') };
+    const alleJahre = { lupe: !!document.getElementById('fdSuchKnopf') && document.getElementById('fdSuchZeile').hidden, kein: !document.querySelector('.fd-such-inline') };
     const s2 = document.getElementById('fdJahrWahl'); s2.value = 'eigen'; s2.dispatchEvent(new Event('change')); await new Promise(r=> setTimeout(r, 400));
     const v = document.getElementById('fdVon'), j2 = document.getElementById('fdJahrWahl').getBoundingClientRect(), l = document.getElementById('fdSuchKnopf');
     const eigen = { inReihe: !!v && Math.abs(v.getBoundingClientRect().top - j2.top) < 6 && v.getBoundingClientRect().left >= j2.right - 1 && !!l && document.getElementById('fdBis').getBoundingClientRect().right <= l.getBoundingClientRect().left + 1 };
     return { alleJahre, eigen }; });
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/abrechnung_zeitraum.png', clip: { x: 0, y: 0, width: 412, height: 300 } });
-  pr('Abrechnung: „Alle Jahre“ Suche in der Reihe; „Zeitraum …“ von/bis zwischen Jahr und Lupe', ab.alleJahre.inline && ab.alleJahre.keineLupe && ab.eigen.inReihe, ab);
+  pr('Abrechnung: „Alle Jahre“ Suche als Lupe (kein Suchfeld in der Reihe); „Zeitraum …“ von/bis zwischen Jahr und Lupe', ab.alleJahre.lupe && ab.alleJahre.kein && ab.eigen.inReihe, ab);
+  // Wunsch 02.12.2026: Jahresliste so breit wie die Zahl; Leiste schon waehrend des Lesens
+  const br = await p.evaluate(async ()=>{ fahrdienstJahrWahl = null; fahrdienstZeitWahl = { art: 'jahr' }; await ansichtFahrdienstAuswertung(); await new Promise(r=> setTimeout(r, 600));
+    const s = document.getElementById('fdJahrWahl'), r = s.getBoundingClientRect(), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(s); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    return { breite: Math.round(r.width), text: Math.round(c.measureText(s.options[s.selectedIndex].text).width), wert: s.value }; });
+  pr('Jahresliste so breit wie die Jahreszahl (kein Leerraum dahinter)', br.breite - br.text <= 44 && br.breite - br.text >= 28, br);
+  const vorab = await p.evaluate(async ()=>{ fahrdienstAuswertungCache = null; const altZ = ZwSpeicher.holen; ZwSpeicher.holen = async ()=> null; const altS = fahrdienstStatistikSchreiben;
+    let los; const warten = new Promise(r=> los = r); fahrdienstStatistikSchreiben = async (m)=>{ m('Lese Fahrtenbuch …'); await warten; return altS(()=>{}); };
+    const lauf = ansichtFahrdienstAuswertung(); await new Promise(r=> setTimeout(r, 300));
+    const v = document.getElementById('fdKopfVorab'), sv = document.getElementById('fdJahrVorab');
+    const erg = { da: !!v && !!sv, q: v ? v.querySelectorAll('.fd-q .fb-chip').length : 0, lesen: /Lese/.test((document.getElementById('fahrdienstInhalt') || {}).textContent || ''), breite: sv ? Math.round(sv.getBoundingClientRect().width) : 0 };
+    los(); await lauf; fahrdienstStatistikSchreiben = altS; ZwSpeicher.holen = altZ; await new Promise(r=> setTimeout(r, 400));
+    erg.danach = !document.getElementById('fdKopfVorab') && !!document.getElementById('fdJahrWahl'); erg.breiteDanach = Math.round(document.getElementById('fdJahrWahl').getBoundingClientRect().width); return erg; });
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/abrechnung_jahr.png', clip: { x: 0, y: 0, width: 412, height: 300 } });
+  pr('Abrechnung: Leiste mit Jahr und Q1–Q4 schon während des Lesens, gleich breit wie danach', vorab.da && vorab.q === 4 && vorab.lesen && vorab.danach && Math.abs(vorab.breite - vorab.breiteDanach) <= 1, vorab);
   await p.context().close();
 };
