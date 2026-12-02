@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-pCCwxCTZM1P2DV3N4n3VSOsTzM2CJ0rI2Eu2skUP8BA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-A6wnjB/If9lkkRJG5UWkp9wgXhbPj94p4L4i7wgyHOI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -9183,7 +9183,7 @@ function vwTabsHtml(akt){
     '<button type="button" role="tab" aria-selected="' + (akt === 'lspt') + '" data-vwtab="lspt" class="lspt' + (akt === 'lspt' ? ' an' : '') + '">' +
       '<span class="vw-seg-t">LS / PT</span><span class="vw-seg-u">Rechnungen</span></button>' +
     '<button type="button" role="tab" aria-selected="' + (akt === 'gkv') + '" data-vwtab="gkv" class="gkv' + (akt === 'gkv' ? ' an' : '') + '">' +
-      '<span class="vw-seg-t">GKV</span><span class="vw-seg-u">' + (nGkv === 1 ? '1 Patient' : nGkv + ' Patienten') + '</span></button></div>';
+      '<span class="vw-seg-t">GKV</span><span class="vw-seg-u">Patienten</span></button></div>';   // ohne Anzahl (Wunsch 02.12.2026)
 }
 document.addEventListener('click', (ev)=>{
   const b = ev.target.closest && ev.target.closest('[data-vwtab]'); if(!b) return;
@@ -9315,7 +9315,7 @@ function ansichtGkvVerwaltung(){
       const betrag = (x)=> x.excel ? (x.f.pseudo ? Math.max(0, (Number(x.d.gkv) || 0) - (Number(x.d.gkvRoh) || 0)) : (Number(x.f.euro) || 0))
         : x.f.name === GKV_PSEUDO_NAME ? (gkvPseudoFoerderung(x.f) || 0) : (Number(x.f.euro) || 0);
       const summe = g.faelle.reduce((s, x)=> s + betrag(x), 0);
-      return '<div class="gv-tag"><span>' + fbTagText(g.tag) + '</span><span>' + g.faelle.length + (g.faelle.length === 1 ? ' Fall' : ' Fälle') + ' · ' + betaEuro(summe) + '</span></div>' +
+      return '<div class="gv-tag"><span>' + fbTagText(g.tag) + '</span></div>' +   // Anzahl/Summe je Tag stehen im Fahrtenbuch (Wunsch 02.12.2026)
         g.faelle.map(x=>{
           if(x.excel){
             const f = x.f, i = excel.indexOf(x);
@@ -14864,7 +14864,9 @@ function betaGesamtZeichnen(suchtext, ziel){
     if(!sichtbar.length) html += '<div class="leer-hinweis">Keine Treffer.</div>';
     let letzteGruppe = null;
     sichtbar.slice(0, MAX).forEach(e=>{
-      if(e.datum !== letzteGruppe){ letzteGruppe = e.datum; html += '<div class="gesamt-gruppe" data-gruppe="' + htmlEsc(e.datum) + '">' + htmlEsc(e.datum || 'ohne Datum') + '</div>'; }
+      // mit Wochentag wie bei GKV (Wunsch 02.12.2026)
+      if(e.datum !== letzteGruppe){ letzteGruppe = e.datum; const dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(e.datum || '');
+        html += '<div class="gesamt-gruppe" data-gruppe="' + htmlEsc(e.datum) + '">' + htmlEsc(dm ? fbTagText(new Date(+dm[3], +dm[2] - 1, +dm[1])) : (e.datum || 'ohne Datum')) + '</div>'; }
       const dokuId = e.typ === 'ORIG' ? dokuIdFuerRenu(e.renu, e) : '';
       const symbol = (e.pdf ? '<span class="badge-pdf" data-akt="pdf" title="PDF ansehen">' + SYM_PDF_SVG + '</span>'
                            : '<span class="badge-unvollstaendig" title="Keine PDF im Ordner">&#9888;</span>');
