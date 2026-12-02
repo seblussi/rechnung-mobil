@@ -20,7 +20,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> ansichtRechnungenGesamt()); await p.waitForTimeout(1500);
   const a = await p.evaluate(()=>{ const s = document.querySelector('[data-akt="fotos"]'); const h = s && s.closest('.fall-icons'); return { da: !!s, hinterPdf: !!(h && h.querySelector('[data-akt="pdf"] + [data-akt="fotos"], [data-akt="pdf"] ~ [data-akt="fotos"]')) }; });
   if(process.env.ZIEL){ const h = await p.evaluate(()=>{ const w = document.querySelector('[data-akt="fotos"]').closest('.wisch-huelle'); w.scrollIntoView({ block: 'center' }); const r = w.getBoundingClientRect(); return { y: r.top, h: r.height }; }); await p.screenshot({ path: process.env.ZIEL + '/doku_zeile.png', clip: { x: 0, y: Math.max(0, h.y - 10), width: 412, height: h.h + 20 } }); }
-  pr('Miniatur-Notfallschein hinter dem PDF-Symbol, wenn Fotos dokumentiert sind', a.da && a.hinterPdf, { a, renu });
+  pr('Foto-Symbol hinter dem PDF-Symbol, wenn Fotos dokumentiert sind', a.da && a.hinterPdf, { a, renu });
   await p.evaluate(()=> document.querySelector('[data-akt="fotos"]').click());
   await p.waitForFunction(()=>{ const i = document.querySelector('#dokuFotoAnsicht.aktiv .df-bild img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(()=>{});
   const b = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'); return { aktiv: el && el.classList.contains('aktiv'), bild: el.querySelector('.df-bild img').naturalWidth, leiste: el.querySelectorAll('.df-mini').length, pfeile: el.querySelectorAll('.df-pfeil').length, text: el.querySelector('.beta-pdf-unter').textContent,

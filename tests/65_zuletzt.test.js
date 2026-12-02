@@ -46,18 +46,23 @@ module.exports = async ({ browser, basis, pr })=>{
   const nach = await p.evaluate(()=>{ const c = LS.get('fb_dienste_cache', null).dienste; const x = c.find(d=> /Sitzdienst/.test(d.art)); return { arzt: x.arzt, std: (x.bis - x.von) / 3600000, wahl: dsDienstWahl, text: ((document.querySelector('.fbl-uhr.an .ds-ring-zeit') || document.querySelector('.ds-ring-zeit')) || {}).textContent, an: [...document.querySelectorAll('.fbl-tag')].findIndex(t=> t.classList.contains('an')) }; });
   pr('Übernehmen: Dienst geändert (Arzt, Ende), weiter derselbe Dienst gewählt', nach.arzt === 'Dr. Uwe Umsicht' && nach.std === 11 && /08:00\s*–\s*19:00/.test(nach.text) && nach.an === 1, nach);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
-  // Wunsch 02.12.2026: mehrere Uhren nebeneinander -- Handy 2, PC quer 3; andere Uhr antippen waehlt den Dienst
-  const uh = ()=> p.evaluate(()=> ({ n: document.querySelectorAll('.fbl-uhr').length, an: [...document.querySelectorAll('.fbl-uhr')].findIndex(u=> u.classList.contains('an')), ids: document.querySelectorAll('#dsRing').length,
-    zoom: [...document.querySelectorAll('.fbl-uhr .ds-ring')].map(r=> r.style.zoom) }));
+  // Wunsch 02.12.2026: im Querformat mehrere Dienste nebeneinander, je Spalte Uhr + Dienstuebersicht; hochkant nur eine
+  const sp = ()=> p.evaluate(()=> ({ n: document.querySelectorAll('.fbl-spalte').length, an: [...document.querySelectorAll('.fbl-spalte')].findIndex(u=> u.classList.contains('an')),
+    jeUebersicht: [...document.querySelectorAll('.fbl-spalte')].every(s=> s.querySelector('.ds-ring') && s.querySelector('.ds-dz, .ds-karte, .ds-dienst, [class^="ds-"]')), ids: document.querySelectorAll('#dsRing').length,
+    uhren: document.querySelectorAll('.ds-ring').length }));
   await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
-  const h = await uh();
-  pr('Zuletzt am Handy: zwei Uhren nebeneinander, die rechte ist der gewählte Dienst, verkleinert', h.n === 2 && h.an === 1 && h.ids === 1 && h.zoom.every(z=> z && +z < 1), h);
-  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500); await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
-  const g = await uh();
-  await p.evaluate(()=> document.querySelector('.fbl-uhr:not(.an)').click()); await p.waitForTimeout(700);
-  const g2 = await uh();
-  pr('Zuletzt am PC quer: drei Uhren; eine andere antippen wählt diesen Dienst', g.n === 3 && g.an === 2 && g2.n === 3 && g2.an === 1, { g, g2 });
-  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_pc_3uhren.png' });
+  const h = await sp();
+  pr('Zuletzt hochkant: nur eine Uhr', h.n === 0 && h.uhren === 1, h);
+  await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(500); await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(800);
+  const g = await sp();
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_pc_spalten.png' });
+  await p.evaluate(()=> document.querySelector('.fbl-spalte:not(.an)').click()); await p.waitForTimeout(700);
+  const g2 = await sp();
+  pr('Zuletzt am PC quer: drei Spalten je mit Uhr und Dienstübersicht; andere Spalte antippen wählt diesen Dienst', g.n === 3 && g.an === 2 && g.jeUebersicht && g.ids === 1 && g2.n === 3 && g2.an === 1, { g, g2 });
+  await p.setViewportSize({ width: 915, height: 412 }); await p.waitForTimeout(500); await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(700);
+  const q = await sp();
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zuletzt_handy_quer.png' });
+  pr('Zuletzt am Handy quer: zwei Spalten (so viele wie Platz ist)', q.n === 2, q);
   await p.setViewportSize({ width: 412, height: 915 });
   await p.context().close();
 };
