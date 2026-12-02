@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-A6wnjB/If9lkkRJG5UWkp9wgXhbPj94p4L4i7wgyHOI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-p7N3WZBvPxvxGEuSHtfx4xrTW+gCQsRP9SYBxbHlecQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -18913,7 +18913,7 @@ function ansichtGkv(bearbeitenId, opt){
 
   app.innerHTML = `
     <div class="gkv-kopf gkv-segmente">
-      <div class="abschnitt gkv-abschnitt"><div class="trennlinie">Einsatz</div>
+      <div class="abschnitt gkv-abschnitt"><div class="trennlinie">Hausbesuch</div>
       <div class="gkv-zeile">
         <label class="gkv-feld">Datum<input type="date" id="gkvDatum" value="${htmlEsc(st.datum)}"></label>
         <label class="gkv-feld">Uhrzeit<input type="time" id="gkvZeit" value="${htmlEsc(st.zeit)}"></label>
@@ -25740,9 +25740,18 @@ function kontoSchluessel(neu){
   }
   return t;
 }
+// Fix 02.12.2026: vor dem Abgleich die einstellungen.ini FRISCH aus OneDrive lesen -- mit dem alten Zwischenstand
+// sah jedes Geraet „kein Schluessel in der ini“ und schrieb seinen eigenen hinein (die Geraete ueberschrieben sich gegenseitig)
+async function kontoIniFrisch(){
+  try{ if(window.DEMO_MODUS || typeof msGraphStatus === 'undefined' || msGraphStatus !== 'angemeldet') return false;
+    const token = await msGraphTokenHolen(); if(!token) return false;
+    const f = await iniHerunterladen(token); if(f && f.werte){ iniCacheSpeichern(f.werte); return true; } }catch(_){}
+  return false;
+}
 // beim Oeffnen der Konto-Seite: Schluessel dieses Geraets mit dem in OneDrive abgleichen. true = Schluessel gewechselt
 async function kontoGeraeteAbgleich(s){
   try{
+    if(!await kontoIniFrisch() && !window.DEMO_MODUS && typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet') return false;   // OneDrive gerade nicht lesbar: nichts ueberschreiben
     const ini = kontoSchluesselIni(), lok = String(LS.get('konto_schluessel', '') || '');
     if(!ini){ if(lok) await kontoSchluesselInIni(lok); return false; }
     if(ini === lok) return false;
@@ -25758,6 +25767,27 @@ async function kontoGeraeteAbgleich(s){
     return false;
   }catch(_){ return false; }
 }
+// auch ohne die Konto-Seite: beim Start und beim Zurueckkehren in die App still abgleichen (hoechstens alle 5 min);
+// nur der eindeutige Fall (dieses Geraet hat ein leeres Konto) wird automatisch uebernommen, sonst fragt die Konto-Seite
+async function kontoAbgleichStill(){
+  try{
+    if(!(typeof kontoAn === 'function' && kontoAn()) || window.DEMO_MODUS) return;
+    if(Date.now() - (kontoAbgleichStill.am || 0) < 5 * 60000) return; kontoAbgleichStill.am = Date.now();
+    if(!await kontoIniFrisch()) return;
+    const ini = kontoSchluesselIni(), lok = String(LS.get('konto_schluessel', '') || '');
+    if(!ini){ if(lok) await kontoSchluesselInIni(lok); return; }
+    if(ini !== lok){
+      let s = null; if(lok){ try{ s = await kontoAnfrage('stand'); }catch(_){ return; } }
+      const leer = !lok || (!(s && s.guthaben > 0) && !((s && s.buchungen) || []).length);
+      if(!leer) return;
+      kontoSchluesselAltMerken(lok); LS.set('konto_schluessel', ini);
+    }
+    const s2 = await kontoAnfrage('stand').catch(()=> null);
+    if(s2 && s2.guthaben != null){ LS.set('konto_guthaben', s2.guthaben); const c = document.querySelector('#kontoChip b'); if(c) c.textContent = kontoCent(s2.guthaben); }
+  }catch(_){}
+}
+setTimeout(()=> kontoAbgleichStill(), 8000);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') kontoAbgleichStill(); });
 function kontoEigenerLxp(){ if(kontoFest() || kontoAn()) return false;   // Launch immer, Alpha mit Konto-Vorschau: Briefe ueber das Guthaben (eigene Daten bleiben gespeichert)
   const w = ((typeof iniCacheLaden === 'function' && iniCacheLaden()) || {}).werte || {}; return !!(w.BRIEF_BENUTZER && w.BRIEF_APIKEY); }
 function kontoServerAn(){ return !!LS.get('konto_server', false); }   // zuletzt von der Weiterleitung gemeldet

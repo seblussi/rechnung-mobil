@@ -202,7 +202,9 @@ module.exports = async ({ browser, basis, pr })=>{
   // Wunsch 02.12.2026: ein Konto fuer alle Geraete (Schluessel in der einstellungen.ini)
   const kg = await p.evaluate(async ()=>{
     const ini = iniCacheLaden() || { werte: {} }, altIni = JSON.stringify(ini), altLok = LS.get('konto_schluessel', '');
-    const geschrieben = []; const altSchreiben = iniAenderungenSchreiben;
+    const geschrieben = []; const altSchreiben = iniAenderungenSchreiben, altLaden = iniHerunterladen; let frisch = null;
+    window.__dbg = { status: typeof msGraphStatus !== 'undefined' ? msGraphStatus : 'undef' }; const altTok = msGraphTokenHolen; msGraphTokenHolen = async ()=> 'tok';
+    iniHerunterladen = async ()=> ({ werte: frisch ? Object.assign({}, frisch) : Object.assign({}, (iniCacheLaden() || { werte: {} }).werte) });
     iniAenderungenSchreiben = async (a)=>{ geschrieben.push(a); const c = iniCacheLaden() || { werte: {} }; Object.assign(c.werte, a); LS.set(INI_CACHE_SCHLUESSEL, c); return { geschrieben: 1 }; };
     try{
       const A = 'A'.repeat(43), B = 'B'.repeat(43);
@@ -215,10 +217,18 @@ module.exports = async ({ browser, basis, pr })=>{
       // 3) OneDrive ohne Schluessel -> eigener wird eingetragen
       delete ini.werte.KONTO_SCHLUESSEL; LS.set(INI_CACHE_SCHLUESSEL, ini); geschrieben.length = 0;
       const demo = window.DEMO_MODUS; window.DEMO_MODUS = false; try{ await kontoGeraeteAbgleich({ guthaben: 500, buchungen: [1] }); } finally { window.DEMO_MODUS = demo; }
-      return { r1: r1 === A, w2, r2: r2 === A, alt, eingetragen: geschrieben.length === 1 && geschrieben[0].KONTO_SCHLUESSEL === A };
-    } finally { iniAenderungenSchreiben = altSchreiben; LS.set(INI_CACHE_SCHLUESSEL, JSON.parse(altIni)); LS.set('konto_schluessel', altLok); LS.set('konto_schluessel_alt', []); }
+      const eingetragen = geschrieben.length === 1 && geschrieben[0].KONTO_SCHLUESSEL === A;
+      // 4) Fix 02.12.2026: alter Zwischenstand ohne Schluessel, in OneDrive steht inzwischen der des anderen Geraets ->
+      //    frisch lesen und uebernehmen statt den eigenen hineinzuschreiben
+      const C = 'C'.repeat(43); delete ini.werte.KONTO_SCHLUESSEL; LS.set(INI_CACHE_SCHLUESSEL, ini); geschrieben.length = 0; LS.set('konto_schluessel', B);
+      frisch = Object.assign({}, ini.werte, { KONTO_SCHLUESSEL: C });
+      const demo2 = window.DEMO_MODUS; window.DEMO_MODUS = false; let w4; try{ w4 = await kontoGeraeteAbgleich({ guthaben: 0, buchungen: [] }); } finally { window.DEMO_MODUS = demo2; frisch = null; }
+      const frischOk = w4 === true && LS.get('konto_schluessel', '') === C && !geschrieben.length;
+      return { r1: r1 === A, w2, r2: r2 === A, alt, eingetragen, frischOk };
+    } finally { iniAenderungenSchreiben = altSchreiben; iniHerunterladen = altLaden; msGraphTokenHolen = altTok; LS.set(INI_CACHE_SCHLUESSEL, JSON.parse(altIni)); LS.set('konto_schluessel', altLok); LS.set('konto_schluessel_alt', []); }
   });
   pr('Konto für alle Geräte: Schlüssel aus OneDrive übernommen, eigener in OneDrive eingetragen, abgelöster aufgehoben', kg.r1 && kg.w2 === true && kg.r2 && kg.alt && kg.eingetragen, kg);
+  pr('Konto für alle Geräte: liest die einstellungen.ini frisch aus OneDrive (kein Überschreiben durch alten Zwischenstand)', kg.frischOk, kg);
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };

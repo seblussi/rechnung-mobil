@@ -13,7 +13,7 @@ module.exports = async ({ browser, basis, pr })=>{
       dokuUnten: nach(hin, doku) && nach(doku, summe), schnell: { foto: !!document.querySelector("#gkvDokuBox input[data-dokuschnell=foto][capture]"), text: !!document.querySelector("#gkvDokuBox [data-dokuschnell=text]") },
       eineZeile: (()=>{ const k = document.getElementById("btnDoku").getBoundingClientRect(), s = document.querySelector("#gkvDokuBox .doku-schnell").getBoundingClientRect(); return Math.abs(k.top - s.top) < 8 && s.left >= k.right; })() }; });
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_oben.png" }); await p.evaluate(()=> document.getElementById("gkvDokuBox").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_doku.png" }); }
-  pr("GKV-Maske in Abschnitten wie LS/PT (Einsatz, Patient, Einsatzort · Wegegeld, Rechnungspositionen)", a.titel.join("|") === "Einsatz|Patient|Einsatzort · Wegegeld|Rechnungspositionen" && a.leist, a);
+  pr("GKV-Maske in Abschnitten wie LS/PT (Hausbesuch, Patient, Einsatzort · Wegegeld, Rechnungspositionen)", a.titel.join("|") === "Hausbesuch|Patient|Einsatzort · Wegegeld|Rechnungspositionen" && a.leist, a);
   // Wunsch 02.12.2026: Ziffern hinter dem Knopf „Rechnungspositionen“ (wie LS/PT)
   const r = await p.evaluate(async ()=>{ const liste = document.getElementById("gkvListe"), sichtbar = ()=> !!liste.offsetParent;
     const vor = sichtbar(), status = document.getElementById("gkvPosStatus").textContent;
