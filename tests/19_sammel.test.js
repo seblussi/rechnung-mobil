@@ -9,7 +9,7 @@ module.exports = async ({ browser, basis, pr })=>{
     LS.set('live_dienst', { datum: liveIso(vor), von: z(vor), bis: z(bis), art: 'Sitzdienst', schicht: '' }); ansichtGkv(); });
   await p.waitForSelector('#gkvPosKnopf'); await p.click('#gkvPosKnopf');   // Ziffern stehen seit 02.12.2026 hinter „Rechnungspositionen“
   await p.waitForSelector('#gkvSammel');
-  const einzel = await p.evaluate(()=> ({ name: getComputedStyle(document.getElementById('gkvName').closest('label')).display !== 'none', sammelKnopf: !!document.getElementById('gkvSammel') }));
+  const einzel = await p.evaluate(()=> ({ name: getComputedStyle(document.getElementById('gkvName').closest('.feld, label')).display !== 'none', sammelKnopf: !!document.getElementById('gkvSammel') }));
   pr('Einzelerfassung mit Namen bleibt Standard, Sammelerfassung als eigener Knopf', einzel.name && einzel.sammelKnopf, einzel);
   await p.click('#gkvSammel'); await p.waitForSelector('.gkv-sammel-info');
   const prof = await p.evaluate(()=> ({ aktiv: (document.querySelector('#gkvProfile .profil-chip.aktiv:not(.gkv-sonder)') || {}).textContent, sonder: [...document.querySelectorAll('#gkvProfile .gkv-sonder')].map((b)=> b.textContent) }));
@@ -20,7 +20,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const k = await p.evaluate(()=> (document.querySelector('#gkvListe .gkv-pos.an') || {}).dataset ? document.querySelector('#gkvListe .gkv-pos.an').dataset.k : null);
   for(let i = 0; i < 13; i++){ await p.evaluate((k)=> document.querySelector('#gkvListe [data-plus="' + k + '"]').click(), k); }
   await p.waitForTimeout(200);
-  const ui = await p.evaluate(()=> ({ nameSichtbar: getComputedStyle(document.getElementById('gkvName').closest('label')).display !== 'none', adresse: document.getElementById('gkvAdrBlock').style.display, anz: (document.querySelector('#gkvListe .gkv-pos.an .gkv-anz b') || {}).textContent, summe: document.getElementById('gkvSumme').textContent }));
+  const ui = await p.evaluate(()=> ({ nameSichtbar: getComputedStyle(document.getElementById('gkvName').closest('.feld, label')).display !== 'none', adresse: document.getElementById('gkvAdrBlock').style.display, anz: (document.querySelector('#gkvListe .gkv-pos.an .gkv-anz b') || {}).textContent, summe: document.getElementById('gkvSumme').textContent }));
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/19_sammel.png', fullPage: true });
   pr('Sammelerfassung: kein Name, keine Adresse, Zähler je Ziffer (14×)', !ui.nameSichtbar && ui.adresse === 'none' && ui.anz === '14×', ui);
   await p.click('#gkvSpeichern');

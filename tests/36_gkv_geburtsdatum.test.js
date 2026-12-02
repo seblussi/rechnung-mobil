@@ -7,8 +7,8 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ const h = new Date(), vor = new Date(h.getTime() - 3600000), bis = new Date(h.getTime() + 5 * 3600000); const z = (d)=> String(d.getHours()).padStart(2, '0') + ':00';
     LS.set('live_dienst', { datum: liveIso(vor), von: z(vor), bis: z(bis), art: 'Sitzdienst', schicht: '' }); LS.set('gkv_entwurf', null); gkvEntwurf = null; ansichtGkv(); });
   await p.waitForSelector('#gkvGeb');
-  const feld = await p.evaluate(()=>{ const g = document.getElementById('gkvGeb'), n = document.getElementById('gkvName'); return { sichtbar: g.offsetWidth > 0, unterName: g.getBoundingClientRect().top > n.getBoundingClientRect().top, text: g.closest('label').textContent, leer: g.value === '' }; });
-  pr('Feld „Geburtsdatum (optional)“ unter dem Namen, leer', feld.sichtbar && feld.unterName && /optional/.test(feld.text) && feld.leer, feld);
+  const feld = await p.evaluate(()=>{ const g = document.getElementById('gkvGeb'), n = document.getElementById('gkvName'); return { sichtbar: g.offsetWidth > 0, unterName: g.getBoundingClientRect().top > n.getBoundingClientRect().top, text: g.closest('.feld, label').textContent, leer: g.value === '' }; });
+  pr('Feld „Geburtsdatum (TT.MM.JJJJ)“ unter dem Namen, leer (wie LS/PT)', feld.sichtbar && feld.unterName && /Geburtsdatum \(TT.MM.JJJJ\)/.test(feld.text) && feld.leer, feld);
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/36_gkv_geb.png' });
   await p.fill('#gkvName', 'Muster, Erika');
   await p.fill('#gkvGeb', '1.2.50'); await p.locator('#gkvGeb').blur();
@@ -39,7 +39,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const z = await p.evaluate(()=> ({ geb: document.getElementById('gkvGeb').value, h: document.getElementById('gkvZwHinweis').textContent }));
   pr('Aus Zwischenablage: Geburtsdatum übernommen und genannt', z.geb === '03.04.1938' && /Geburtsdatum/.test(z.h), z);
   await p.evaluate(()=> ansichtGkv(null, { sammel: true })); await p.waitForTimeout(400);
-  pr('Sammelerfassung: kein Geburtsdatum', await p.evaluate(()=> getComputedStyle(document.getElementById('gkvGeb').closest('label')).display === 'none'));
+  pr('Sammelerfassung: kein Geburtsdatum', await p.evaluate(()=> getComputedStyle(document.getElementById('gkvGeb').closest('.feld, label')).display === 'none'));
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
 };

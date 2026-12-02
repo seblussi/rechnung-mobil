@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-4nBPJvu+dkK6ux3zFSMF3DRPVyPH2AZGEVndPYrRS5k=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-JzMFq8+0lof0cmA9NCnH1YFtJBhIL36eB62JFgeegJQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -756,6 +756,7 @@ try{
   .gkv-kopf.gkv-segmente{background:none !important; border:0 !important; padding:0 !important; box-shadow:none !important;}
   .gkv-abschnitt{margin-bottom:14px;} .gkv-abschnitt > .trennlinie, .gkv-leist-titel{background:#7d4e9e;}
   .gkv-leist-titel{margin:4px 0 8px; border-radius:11px;}
+  .gkv-abschnitt .wa-knopf{color:#7d4e9e;} .gkv-abschnitt .feld .gkv-plz-info:empty{display:none;}
   /* Rechnungspositionen als eigene Ansicht (hochkant); im Querformat Liste rechts wie bisher */
   body:not(.quer) .gkv-pos-panel:not(.offen){display:none;}
   body:not(.quer) .gkv-pos-panel .gkv-leist-titel{display:none;}
@@ -18901,7 +18902,7 @@ function ansichtGkv(bearbeitenId, opt){
     if(ex) return ansichtGkv(ex.id);
   }
   if(f && (!f.auswahl || !Object.keys(f.auswahl).length) && f.positionen && f.positionen.length) f = Object.assign({}, f, { auswahl: gkvAuswahlAusPositionen(f.positionen) });
-  const st = f ? { id: f.id, name: f.name, geb: f.geb || '', datum: f.datum, zeit: f.zeit, auswahl: JSON.parse(JSON.stringify(f.auswahl || {})), profil: f.profil || '', adresse: f.adresse || '', kmGeo: f.geo || null, dokuId: f.dokuId || null, dienst: f.dienst || '' }
+  const st = f ? { id: f.id, name: f.name, geb: f.geb || '', datum: f.datum, zeit: f.zeit, auswahl: JSON.parse(JSON.stringify(f.auswahl || {})), profil: f.profil || '', adresse: f.adresse || '', kmGeo: f.geo || null, dokuId: f.dokuId || null, dienst: f.dienst || '', weitereAdressen: (f.weitereAdressen || []).map(x=> ({ ...x })) }
     : ((sammel ? null : gkvEntwurf) || Object.assign({ id: '', name: sammel ? GKV_SAMMEL_NAME : '', datum: jetzt.getFullYear() + '-' + zz2(jetzt.getMonth() + 1) + '-' + zz2(jetzt.getDate()), zeit: zz2(jetzt.getHours()) + ':' + zz2(jetzt.getMinutes()), dienst: dienstWahlVorschlag() }, gkvStartAuswahl()));
   gkvEntwurf = (st.id || sammel) ? null : st;
   if(sammel){
@@ -18915,7 +18916,7 @@ function ansichtGkv(bearbeitenId, opt){
 
   app.innerHTML = `
     <div class="gkv-kopf gkv-segmente">
-      <div class="abschnitt gkv-abschnitt"><div class="trennlinie">Hausbesuch</div>
+      <div class="abschnitt gkv-abschnitt"><div class="trennlinie">Einsatz</div>
       <div class="gkv-zeile">
         <label class="gkv-feld">Datum<input type="date" id="gkvDatum" value="${htmlEsc(st.datum)}"></label>
         <label class="gkv-feld">Uhrzeit<input type="time" id="gkvZeit" value="${htmlEsc(st.zeit)}"></label>
@@ -18927,13 +18928,14 @@ function ansichtGkv(bearbeitenId, opt){
       <div class="abschnitt gkv-abschnitt"${sammel ? ' style="display:none"' : ''}><div class="trennlinie">Patient</div>
       <button type="button" class="btn-primaer blass gkv-zwischenablage" id="gkvZwischenablage"${sammel ? ' style="display:none"' : ''}>Aus Zwischenablage einlesen</button>
       <div class="gkv-zeitinfo" id="gkvZwHinweis"></div>
-      <label class="gkv-feld"${sammel ? ' style="display:none"' : ''}>Name<input type="text" id="gkvName" autocomplete="off" placeholder="Nachname, Vorname" value="${htmlEsc(st.name)}"></label>
-      <label class="gkv-feld"${sammel ? ' style="display:none"' : ''}>Geburtsdatum <span class="gkv-optional">(optional)</span><input type="text" id="gkvGeb" autocomplete="off" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" value="${htmlEsc(st.geb || '')}"></label>
-      </div>
-      <div id="gkvAdrBlock" class="abschnitt gkv-abschnitt"><div class="trennlinie">Einsatzort · Wegegeld</div><div class="gkv-feld">Adresse <span class="gkv-optional">(optional – für die Wegepauschale)</span>
-        <input type="text" id="gkvAdresse" autocomplete="off" placeholder="Straße Nr." value="${htmlEsc(gkvAdrTeile(st.adresse).strasse)}" aria-label="Straße und Hausnummer">
-        <input type="text" id="gkvPlzOrt" autocomplete="off" enterkeyhint="search" placeholder="PLZ Ort (PLZ oder Ort genügt)" value="${htmlEsc(gkvAdrTeile(st.adresse).plzOrt)}" aria-label="PLZ und Ort" style="margin-top:6px;">
+      <div class="feld"${sammel ? ' style="display:none"' : ''}><label for="gkvName">Nachname, Vorname</label><input type="text" id="gkvName" autocomplete="off" value="${htmlEsc(st.name)}"></div>
+      <div class="feld"${sammel ? ' style="display:none"' : ''}><label for="gkvGeb">Geburtsdatum (TT.MM.JJJJ)</label><input type="text" id="gkvGeb" autocomplete="off" inputmode="numeric" maxlength="10" value="${htmlEsc(st.geb || '')}"></div>
+      <div class="feld"><label for="gkvAdresse">Straße + Hausnummer</label><input type="text" id="gkvAdresse" autocomplete="off" value="${htmlEsc(gkvAdrTeile(st.adresse).strasse)}"></div>
+      <div class="feld"><label for="gkvPlzOrt">PLZ + Stadt</label><input type="text" id="gkvPlzOrt" autocomplete="off" enterkeyhint="search" value="${htmlEsc(gkvAdrTeile(st.adresse).plzOrt)}">
         <div class="gkv-plz-info" id="gkvPlzInfo"></div></div>
+      <div id="gkvWaListe"></div><button type="button" class="wa-knopf gkv-wa-knopf" id="gkvWaNeu"><b>+</b> Weitere Adresse (Angehörige, Betreuer …)</button>
+      </div>
+      <div id="gkvAdrBlock" class="abschnitt gkv-abschnitt"><div class="trennlinie">Wegegeld</div>
       <div class="gkv-adr-knoepfe"><button type="button" id="gkvKmBtn" hidden>Wegegeld ermitteln</button><button type="button" class="btn-sekundaer" id="gkvKarteBtn" title="Wegegeld-Karte NFP Offenburg">🗺 Auf der Karte suchen</button></div>
       <div class="gkv-zeitinfo" id="gkvKmInfo">${st.kmInfo || ''}</div>
       <div id="gkvWegBlock"></div>
@@ -19173,6 +19175,22 @@ function ansichtGkv(bearbeitenId, opt){
     const zu = ()=>{ if(!panel.classList.contains('offen')) return; panel.classList.remove('offen'); document.body.classList.remove('gkv-pos-offen'); aktuellerZurueckHandler = vorher; const k = el('gkvPosKnopf'); if(k) k.scrollIntoView({ block: 'center' }); };
     el('gkvPosKnopf').onclick = ()=>{ vorher = aktuellerZurueckHandler; panel.classList.add('offen'); document.body.classList.add('gkv-pos-offen'); panel.scrollTop = 0; aktuellerZurueckHandler = zu; };
     el('gkvPosZu').onclick = zu; el('gkvPosFertig').onclick = zu; window.__gkvPosZu = zu; }
+  // weitere Adressen wie bei LS/PT (Wunsch 02.12.2026) -- nur fuers Festhalten, eine GKV-Rechnung gibt es nicht
+  { if(!Array.isArray(st.weitereAdressen)) st.weitereAdressen = [];
+    const waZeichnen = ()=>{ const l = el('gkvWaListe'); if(!l) return; const wa = st.weitereAdressen;
+      const fh = (i, k, lab)=> '<div class="feld"><label>' + lab + '</label><input type="text" data-gwa="' + i + '" data-gwak="' + k + '" value="' + htmlEsc((wa[i] || {})[k] || '') + '" autocomplete="off"></div>';
+      l.innerHTML = wa.map((a, i)=> '<div class="wa-karte" data-gwakarte="' + i + '"><div class="wa-kopf"><span>Weitere Adresse</span><button type="button" data-gwaweg="' + i + '" aria-label="Adresse entfernen">✕</button></div>' +
+        '<div class="wa-chips">' + WA_ARTEN.map(([k, l2])=> '<button type="button" class="' + (a.art === k ? 'an' : '') + '" data-gwa="' + i + '" data-gwaart="' + k + '">' + l2 + '</button>').join('') + '</div>' +
+        fh(i, 'name', 'Name') + fh(i, 'str', 'Straße + Hausnummer') + fh(i, 'ort', 'PLZ + Stadt') + '</div>').join('');
+      l.querySelectorAll('input[data-gwak]').forEach(x=> x.oninput = ()=>{ wa[+x.dataset.gwa][x.dataset.gwak] = x.value; });
+      l.querySelectorAll('input[data-gwak="ort"]').forEach(x=> x.addEventListener('blur', async ()=>{ const i = +x.dataset.gwa, sEl = l.querySelector('input[data-gwa="' + i + '"][data-gwak="str"]');
+        try{ await gkvPlzOrtErgaenzen(sEl, x, null); }catch(_){} if(wa[i]) wa[i].ort = x.value; }));
+      l.querySelectorAll('[data-gwaart]').forEach(b=> b.onclick = ()=>{ wa[+b.dataset.gwa].art = b.dataset.gwaart; waZeichnen(); });
+      l.querySelectorAll('[data-gwaweg]').forEach(b=> b.onclick = ()=>{ wa.splice(+b.dataset.gwaweg, 1); waZeichnen(); }); };
+    el('gkvWaNeu').onclick = ()=>{ st.weitereAdressen.push({ art: 'angehoerige', name: '', str: '', ort: '', empf: false }); waZeichnen();
+      const k = document.querySelector('[data-gwakarte="' + (st.weitereAdressen.length - 1) + '"] input[data-gwak="name"]'); if(k){ k.focus({ preventScroll: true }); try{ k.scrollIntoView({ block: 'center' }); }catch(_){} } };
+    if(sammel) el('gkvWaNeu').style.display = 'none';
+    waZeichnen(); }
   el('gkvName').oninput = ()=>{ st.name = el('gkvName').value; el('gkvName').classList.remove('pflichtfeld-fehlt'); };
   // Geburtsdatum (optional, Wunsch 21.11.2026): Kurzeingabe wie bei LS/PT ("1.2.50" -> 01.02.1950); Unsinn wird markiert, nicht gespeichert
   const gebLesen = ()=>{ const g = el('gkvGeb'), roh = g.value.trim(); if(!roh){ g.classList.remove('pflichtfeld-fehlt'); return ''; }
@@ -19247,7 +19265,7 @@ function ansichtGkv(bearbeitenId, opt){
     const eintrag = { id: st.id || ('g' + Date.now().toString(36)), name: st.name, datum: st.datum, zeit: st.zeit,
       auswahl: JSON.parse(JSON.stringify(st.auswahl)), profil: st.profil || '', positionen: pos.map(p=> ({ gop: p.gop, anz: p.anz })),
       euro: betaRund2(pos.reduce((s, p)=> s + p.euro, 0)), status: 'offen', alterName: null,
-      adresse: sammel ? '' : (st.adresse || ''), geo: !sammel && st.kmGeo && st.kmGeo.lat ? { lat: +(+st.kmGeo.lat).toFixed(5), lon: +(+st.kmGeo.lon).toFixed(5) } : null, dokuId: sammel ? null : (st.dokuId || null), dienst: st.dienst || '' };
+      adresse: sammel ? '' : (st.adresse || ''), geo: !sammel && st.kmGeo && st.kmGeo.lat ? { lat: +(+st.kmGeo.lat).toFixed(5), lon: +(+st.kmGeo.lon).toFixed(5) } : null, dokuId: sammel ? null : (st.dokuId || null), dienst: st.dienst || '', weitereAdressen: sammel ? [] : waBereinigen(st.weitereAdressen) };
     if(sammel) eintrag.sammel = true;
     if(geb) eintrag.geb = geb;
     const i = arr.findIndex(x=> x.id === eintrag.id);
@@ -27988,11 +28006,11 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   const abschnitt = (titel, inhalt) => `<div class="abschnitt"><div class="trennlinie">${titel}</div>${inhalt}</div>`;
 
   if(art==='ls'){
-    html += abschnitt('Todesfeststellung',
+    html += abschnitt('Einsatz',   // erste Box ueberall „Einsatz“ (Wunsch 02.12.2026)
       feldHtml('Datum Todesbescheinigung', 'txtDatumExcel', {typ:'datum'}) +
       feldHtml('Zeitpunkt Leichenschau (HH:MM)', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
   } else {
-    html += abschnitt('Hausbesuch',
+    html += abschnitt('Einsatz',
       feldHtml('Datum Hausbesuch', 'txtDatumExcel', {typ:'datum'}) +
       feldHtml('Uhrzeit Hausbesuch (HH:MM)', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
   }
@@ -28044,7 +28062,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
         <div class="autocomplete-liste" id="diagVorschlaege"></div>
       </div>`);
 
-  html += abschnitt('Routenberechnung',
+  html += abschnitt('Wegegeld',
     `<div class="feld"><label id="txtKm_label" for="txtKm">Strecke (Hin- und Rückfahrt)</label>
       <div class="km-zeile"><input type="text" id="txtKm" value="${htmlEsc(werte.txtKm||'')}" placeholder="wird automatisch berechnet"><button type="button" id="btnGoogleMapsRoute" class="km-gmaps" title="Route in Google Maps öffnen (Test)">Maps</button></div>
       <input type="hidden" id="txtKmFahrstrecke" value="${htmlEsc(werte.txtKmFahrstrecke||werte.txtKm||'')}">
