@@ -10,6 +10,8 @@ module.exports = async ({ browser, basis, pr })=>{
     const pos = [...document.querySelectorAll('.abschnitt')].find(x=> /Rechnungspositionen/.test(x.querySelector('.trennlinie').textContent));
     const leiste = document.querySelector('.maske-summe-leiste');
     return { titel, datumInPos: !!(pos && pos.querySelector('#txtDatum')), betragVersteckt: (document.getElementById('txtBetrag') || {}).type, leiste: !!leiste, knopfInLeiste: !!(leiste && leiste.querySelector('#btnSpeichern')), summe: (document.getElementById('maskeSumme') || {}).textContent }; });
+  const geb = await p.evaluate(()=>{ const ids = [...document.querySelectorAll('#txtName, #txtGeda, #txtPAdresse1')].map(x=> x.id); return ids.join(','); });
+  pr('Geburtsdatum direkt nach dem Namen, vor der Adresse', geb === 'txtName,txtGeda,txtPAdresse1', geb);
   pr('PT: Routenberechnung vor der Diagnose', a.titel.indexOf('Routenberechnung') >= 0 && a.titel.indexOf('Routenberechnung') < a.titel.indexOf('Diagnose (ICD-Suche)'), a.titel);
   pr('Kein Abschnitt „Rechnungsstellung“; Rechnungsdatum steht bei den Rechnungspositionen', !a.titel.includes('Rechnungsstellung') && a.datumInPos && a.betragVersteckt === 'hidden', a);
   // Betrag folgt der Auswahl
