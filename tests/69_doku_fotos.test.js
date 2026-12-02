@@ -38,8 +38,26 @@ module.exports = async ({ browser, basis, pr })=>{
   // Pfeile als Overlay: nach kurzer Zeit weg, ein Klick aufs Bild holt sie zurueck, noch ein Klick blendet sie aus
   await p.waitForTimeout(2900);
   const pf = await p.evaluate(async ()=>{ const el = document.getElementById('dokuFotoAnsicht'), b = el.querySelector('.df-bild'); const weg1 = el.classList.contains('pfeile-weg');
-    b.click(); const da = !el.classList.contains('pfeile-weg'); b.click(); const weg2 = el.classList.contains('pfeile-weg'); return { weg1, da, weg2 }; });
+    const warte = ()=> new Promise(r=> setTimeout(r, 380));
+    b.click(); await warte(); const da = !el.classList.contains('pfeile-weg'); b.click(); await warte(); const weg2 = el.classList.contains('pfeile-weg'); return { weg1, da, weg2 }; });
   pr('Pfeile als Overlay: blenden sich nach kurzer Zeit aus, ein Klick aufs Bild ein- bzw. ausblenden', pf.weg1 && pf.da && pf.weg2, pf);
+  // Wunsch 02.12.2026: Querformat-Fotos hochkant -> groessere Vorschauleiste; Pfeile durchsichtiger; Doppelklick-Zoom
+  const lz = await p.evaluate(()=>{ const el = document.getElementById('dokuFotoAnsicht'), m = el.querySelector('.df-mini'), pf = el.querySelector('.df-pfeil');
+    const bg = getComputedStyle(pf).backgroundColor, a = /rgba\([^)]*,\s*([\d.]+)\)/.exec(bg); return { mini: Math.round(m.getBoundingClientRect().width), alpha: a ? +a[1] : 1 }; });
+  pr('Querformat-Foto am Handy hochkant: Vorschauleiste deutlich größer; Pfeile durchsichtig', lz.mini >= 90 && lz.alpha <= 0.4, lz);
+  const zm = await p.evaluate(async ()=>{ const el = document.getElementById('dokuFotoAnsicht'), b = el.querySelector('.df-bild'), img = b.querySelector('img'), r = img.getBoundingClientRect();
+    const klick = (x, y)=> b.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
+    const x = r.left + r.width * 0.25, y = r.top + r.height * 0.25;
+    klick(x, y); await new Promise(r=> setTimeout(r, 80)); klick(x, y); await new Promise(r=> setTimeout(r, 400));
+    const br = b.getBoundingClientRect(), r2 = img.getBoundingClientRect();
+    // die angeklickte Stelle (25 %/25 % des Fotos) liegt jetzt in der Mitte
+    const sx = r2.left + r2.width * 0.25, sy = r2.top + r2.height * 0.25, mitte = Math.abs(sx - (br.left + br.width / 2)) < 4 && Math.abs(sy - (br.top + br.height / 2)) < 4;
+    const s1 = window.__dfZoom.s, breit = Math.round(r2.width / r.width * 10) / 10, gz = el.classList.contains('gezoomt');
+    klick(br.left + 30, br.top + 30); await new Promise(r=> setTimeout(r, 80)); klick(br.left + 30, br.top + 30); await new Promise(r=> setTimeout(r, 400)); const s2 = window.__dfZoom.s;
+    klick(br.left + 50, br.top + 50); await new Promise(r=> setTimeout(r, 750)); const s3 = window.__dfZoom.s, r3 = img.getBoundingClientRect();
+    return { s1, breit, mitte, gz, s2, s3, zurueck: Math.abs(r3.width - r.width) < 2 && Math.abs(r3.left - r.left) < 2 }; });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/doku_fotos_hochkant.png' });
+  pr('Doppelklick vergrößert doppelt, angeklickte Stelle in der Mitte; nochmal Doppelklick = 4-fach; ein Klick zurück zur Übersicht', zm.s1 === 2 && zm.breit === 2 && zm.mitte && zm.gz && zm.s2 === 4 && zm.s3 === 1 && zm.zurueck, zm);
   await p.evaluate(()=> document.querySelector('#dokuFotoAnsicht [data-a="zu"]').click());
   pr('Schließen blendet den Foto-Betrachter wirklich aus', await p.evaluate(()=> getComputedStyle(document.getElementById('dokuFotoAnsicht')).display === 'none'));
   // Querformat: Knopf „Fotos“ neben „PDF ansehen“ und „Bearbeiten“
@@ -97,7 +115,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const alt = f.dokuId; f.dokuId = 'DGKV-1'; gkvFaelleSpeichern(arr); LS.set('doku_DGKV-1', { id: 'DGKV-1', fotos: [{ name: 'a.jpg' }] });
     ansichtGkvVerwaltung(); await new Promise(r=> setTimeout(r, 1500));
     const el = document.querySelector('[data-gvfotos="DGKV-1"]'); let geoeffnet = '';
-    const zeile = el && el.closest('.gv-fall'), betrag = zeile && zeile.querySelector('.gv-rechts'), einZeilig = !!(betrag && Math.abs(betrag.getBoundingClientRect().top - el.getBoundingClientRect().top) < 20 && betrag.getBoundingClientRect().left > el.getBoundingClientRect().right - 1);
+    const zeile = el && el.closest('.gv-fall'), betrag = zeile && zeile.querySelector('.gv-rechts'), einZeilig = !!(betrag && Math.abs(betrag.getBoundingClientRect().top - el.getBoundingClientRect().top) < 20 && betrag.getBoundingClientRect().right < el.getBoundingClientRect().left + 1);
     if(zeile) zeile.scrollIntoView({ block: 'center' }); await new Promise(r=> setTimeout(r, 200));
     window.__gvBild = !!zeile;
     const altA = dokuFotosAnzeigen; dokuFotosAnzeigen = (id)=>{ geoeffnet = id; }; if(el) el.click(); dokuFotosAnzeigen = altA;
@@ -106,7 +124,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return { da: !!el, geoeffnet, ansicht, einZeilig };
   });
   pr('GKV-Verwaltung: Foto-Symbol am Patienten, Antippen öffnet die Fotos (nicht den Patienten)', g.da && g.geoeffnet === 'DGKV-1' && g.ansicht, g);
-  pr('GKV-Verwaltung: Betrag bleibt neben dem Foto-Symbol in derselben Zeile', g.einZeilig, g);
+  pr('GKV-Verwaltung: Foto-Symbol wie bei LS/PT hinter dem Betrag, in derselben Zeile', g.einZeilig, g);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

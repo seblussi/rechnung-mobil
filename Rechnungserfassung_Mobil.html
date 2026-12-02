@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-hROBfaRbQJQl1/DkCjYuJvI8gcmIgkqMZoNVvktfBZY=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-+U/1HU8sVhrIPIZPglmpan8AAEMnwSMs+sx0JdWKjQE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -327,13 +327,18 @@ try{
   .badge-doku .s-blatt{fill:#fff; stroke:#7a8696; stroke-width:1.3; stroke-linejoin:round;} body.dunkel .badge-doku .s-blatt{fill:#e9edf2;}
   .badge-doku .s-himmel{fill:#4f8fd6;} .badge-doku .s-sonne{fill:#ffd24a;} .badge-doku .s-berg{fill:#2f9e5b;}
   .doku-fotoansicht .df-bild{flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden; min-height:0; padding:8px;}
-  .doku-fotoansicht .df-bild img{max-width:100%; max-height:100%; object-fit:contain; border-radius:4px; box-shadow:0 2px 12px rgba(0,0,0,.4); background:#fff;}
+  .doku-fotoansicht .df-bild img{max-width:100%; max-height:100%; object-fit:contain; border-radius:4px; box-shadow:0 2px 12px rgba(0,0,0,.4); background:#fff; transform-origin:50% 50%; transition:transform .25s ease; touch-action:none; user-select:none; -webkit-user-drag:none;}
+  .doku-fotoansicht .df-bild img.zieht{transition:none;} .doku-fotoansicht.gezoomt .df-bild{cursor:zoom-out;} .doku-fotoansicht .df-bild{cursor:zoom-in;}
+  .doku-fotoansicht.gezoomt .df-pfeil{opacity:0; pointer-events:none;}
   .doku-fotoansicht .df-laedt{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;} .doku-fotoansicht .df-laedt[hidden]{display:none;}
-  .doku-fotoansicht .df-pfeil{position:absolute; top:50%; transform:translateY(-50%); width:44px; height:64px; border:0; border-radius:14px; background:rgba(255,255,255,.88); color:#222; font-size:30px; line-height:1; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.3);}
+  .doku-fotoansicht .df-pfeil{position:absolute; top:50%; transform:translateY(-50%); width:44px; height:64px; border:0; border-radius:14px; background:rgba(255,255,255,.32); color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.7); font-size:30px; line-height:1; cursor:pointer; box-shadow:none; -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px);}   /* durchsichtiger, liegt ueber dem Foto (Wunsch 02.12.2026) */
   .doku-fotoansicht .df-pfeil.links{left:8px;} .doku-fotoansicht .df-pfeil.rechts{right:8px;}
   .doku-fotoansicht .df-pfeil{transition:opacity .25s;} .doku-fotoansicht.pfeile-weg .df-pfeil{opacity:0; pointer-events:none;}
   .doku-fotoansicht .df-leiste{display:flex; gap:6px; overflow-x:auto; padding:8px 10px calc(8px + env(safe-area-inset-bottom)); background:#2c3e50; justify-content:safe center;}
-  .doku-fotoansicht .df-mini{flex:none; width:58px; height:58px; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#445; cursor:pointer; opacity:.7;}
+  /* Foto und grosse Vorschaubilder als ein Block in der Mitte, einheitlicher Hintergrund (Wunsch 02.12.2026) */
+  .doku-fotoansicht.df-gross{background:#2c3e50;} .doku-fotoansicht.df-gross .df-bild{flex:0 1 auto; margin-top:auto; background:transparent;}
+  .doku-fotoansicht.df-gross .df-leiste{flex:0 1 auto; margin-bottom:auto; flex-wrap:wrap; align-content:flex-start; overflow-y:auto; justify-content:center; padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+  .doku-fotoansicht .df-mini{flex:none; width:var(--df-mini, 58px); height:var(--df-mini, 58px); transition:width .2s, height .2s; padding:0; border:2px solid transparent; border-radius:8px; overflow:hidden; background:#445; cursor:pointer; opacity:.7;}
   .doku-fotoansicht .df-mini.an{border-color:#fff; opacity:1;} .doku-fotoansicht .df-mini img{width:100%; height:100%; object-fit:cover; display:block;}
   .doku-fotoansicht .beta-pdf-kopf button{cursor:pointer;}
   .beta-pdf-inhalt{margin:auto; flex:none;}   /* kleiner als der Bildschirm: mittig; groesser: scrollbar ohne Abschneiden */
@@ -9277,8 +9282,9 @@ function ansichtGkvVerwaltung(){
             '<button type="button" class="gv-fall' + (pseudo ? ' pseudo' : '') + (f.dokuId && dokuHatFotos(f.dokuId) ? ' mit-fotos' : '') + '" data-gvoeffnen="' + htmlEsc(f.id) + '">' +
             '<span class="gv-zeit">' + htmlEsc(f.zeit || '–') + '</span>' +
             '<span class="gv-mitte"><b><span class="badge-neu gkv">G</span>' + htmlEsc(pseudo ? 'Pseudo-Fall 99999' : (f.name || 'ohne Namen')) + '</b><small>' + htmlEsc((f.positionen || []).map(p=> (p.anz > 1 ? p.anz + '×' : '') + p.gop).join(' ')) + '</small></span>' +
-            (f.dokuId && dokuHatFotos(f.dokuId) ? '<span class="badge-doku gv-fotos" role="button" data-gvfotos="' + htmlEsc(f.dokuId) + '" data-gvname="' + htmlEsc(f.name || '') + '" title="Fotos der Dokumentation ansehen">' + DOKU_MINI_SVG + '</span>' : '') +
             '<span class="gv-rechts"><b>' + (pseudo ? gkvPseudoFoerderungHtml(f) : betaEuro(f.euro).replace(' €', '')) + '</b>' + (f.status === 'eingetragen' ? '' : gvOhneDienst(f) ? '<small class="gv-offen" title="Keinem Dienst zugeordnet – steht deshalb nicht im Fahrtenbuch">ohne Dienst</small>' : '<small class="gv-offen" title="Dienst bekannt, aber noch nicht ins Fahrtenbuch eingetragen">nicht eingetragen</small>') + '</span>' +
+            // Foto-Symbol wie bei LS/PT hinter dem Betrag (Wunsch 02.12.2026)
+            (f.dokuId && dokuHatFotos(f.dokuId) ? '<span class="badge-doku gv-fotos" role="button" data-gvfotos="' + htmlEsc(f.dokuId) + '" data-gvname="' + htmlEsc(f.name || '') + '" title="Fotos der Dokumentation ansehen">' + DOKU_MINI_SVG + '</span>' : '') +
             '</button></div>';
         }).join('');
     }).join('') + weiterKnopf + '<div class="eigene-hinweis" style="margin-top:8px;">Anklicken = bearbeiten · nach links wischen = löschen (auch im Fahrtenbuch).</div>';
@@ -13534,10 +13540,40 @@ async function dokuFotosAnzeigen(id, titel, start){
     laedt.hidden = false;
     const b = await holen(i); if(mein !== lauf) return;
     laedt.hidden = true;
-    if(b){ img.src = urls.get(i); img.hidden = false; } else { img.hidden = true; appToastAnzeigen('Foto nicht erreichbar (OneDrive?).', 2500); }
+    zoomZurueck(true);
+    if(b){ img.src = urls.get(i); img.hidden = false; if(img.complete) leisteAnpassen(); else img.onload = leisteAnpassen; } else { img.hidden = true; appToastAnzeigen('Foto nicht erreichbar (OneDrive?).', 2500); }
   };
+  // Querformat-Fotos am hochkant gehaltenen Handy: der freie Platz unter dem Foto geht an die Vorschauleiste (Wunsch 02.12.2026)
+  const leisteAnpassen = ()=>{
+    // Querformat-Foto, Handy hochkant: das Foto bekommt genau seine Hoehe (kein Grau darueber/darunter), der Rest geht an
+    // die Vorschauleiste -- groessere Vorschaubilder, bei vielen Fotos in mehreren Reihen
+    const leiste = el.querySelector('.df-leiste'), bildEl = el.querySelector('.df-bild'); if(!leiste || !img.naturalWidth || !bildEl) return;
+    const kopfH = (el.querySelector('.beta-pdf-kopf') || {}).offsetHeight || 0, W = bildEl.clientWidth - 16;
+    const bw = Math.min(W, img.naturalWidth), imgH = Math.min(bw / (img.naturalWidth / img.naturalHeight), img.naturalHeight);
+    const frei = el.clientHeight - kopfH - imgH - 16;
+    // moeglichst grosse Vorschaubilder, die mit allen Reihen in den freien Platz passen (2, 3, 4 … nebeneinander)
+    const LW = leiste.clientWidth - 20, n = el.querySelectorAll('.df-mini').length; let wahl = null;
+    for(let k = 2; k <= 8 && !wahl; k++){ const mini = Math.floor((LW - 6 * (k - 1)) / k), h = Math.ceil(n / k) * (mini + 6) + 16; if(mini <= 130 && h <= frei) wahl = { mini, h }; }
+    if(!wahl){ const k = Math.max(3, Math.ceil(LW / 150)), mini = Math.floor((LW - 6 * (k - 1)) / k); if(frei >= mini + 40) wahl = { mini, h: frei }; }
+    if(wahl && el.clientHeight > el.clientWidth){
+      el.classList.add('df-gross'); el.style.setProperty('--df-mini', wahl.mini + 'px'); leiste.style.flexBasis = Math.round(wahl.h) + 'px';
+    } else { el.classList.remove('df-gross'); el.style.removeProperty('--df-mini'); leiste.style.flexBasis = ''; }
+  };
+
+  // Zoom (Wunsch 02.12.2026): Doppelklick/Doppeltipp vergroessert doppelt, die angeklickte Stelle in die Mitte;
+  // weiterer Doppelklick nochmal doppelt; ein einfacher Klick aus jeder Zoomstufe zurueck in die Uebersicht. Gezoomt: ziehen verschiebt.
+  const zoom = { s: 1, x: 0, y: 0 };
+  const zoomSetzen = ()=>{ img.style.transform = zoom.s === 1 ? '' : 'translate(' + zoom.x + 'px, ' + zoom.y + 'px) scale(' + zoom.s + ')'; el.classList.toggle('gezoomt', zoom.s > 1); };
+  const zoomZurueck = (sofort)=>{ zoom.s = 1; zoom.x = 0; zoom.y = 0; if(sofort) img.classList.add('zieht'); zoomSetzen(); if(sofort) requestAnimationFrame(()=> img.classList.remove('zieht')); };
+  const zoomAuf = (cx, cy)=>{
+    if(zoom.s >= 8) return;
+    const r = el.querySelector('.df-bild').getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2;
+    const ux = (cx - mx - zoom.x) / zoom.s, uy = (cy - my - zoom.y) / zoom.s;   // Stelle im ungezoomten Foto (bezogen auf die Mitte)
+    zoom.s *= 2; zoom.x = -ux * zoom.s; zoom.y = -uy * zoom.s; zoomSetzen();
+  };
+  window.__dfZoom = zoom;
   const vorherZurueck = aktuellerZurueckHandler;
-  const taste = (e)=>{ if(e.key === 'ArrowLeft') zeigen(i - 1); else if(e.key === 'ArrowRight') zeigen(i + 1); else if(e.key === 'Escape') zu(); };
+  const taste = (e)=>{ if(e.key === 'Escape' && zoom.s > 1){ zoomZurueck(); return; } if(e.key === 'ArrowLeft') zeigen(i - 1); else if(e.key === 'ArrowRight') zeigen(i + 1); else if(e.key === 'Escape') zu(); };
   const zu = ()=>{ clearTimeout(pfeilT); el.classList.remove('aktiv'); document.body.classList.remove('beta-pdf-offen'); aktuellerZurueckHandler = vorherZurueck; document.removeEventListener('keydown', taste);
     lauf++; urls.forEach(u=> URL.revokeObjectURL(u)); el.innerHTML = ''; };
   aktuellerZurueckHandler = zu;
@@ -13556,13 +13592,32 @@ async function dokuFotosAnzeigen(id, titel, start){
   // Pfeile als Overlay: blenden sich nach kurzer Zeit aus; einmal aufs Bild tippen/klicken blendet sie ein bzw. aus (Wunsch 02.12.2026)
   let pfeilT = null;
   const pfeileZeigen = (an)=>{ clearTimeout(pfeilT); el.classList.toggle('pfeile-weg', !an); if(an) pfeilT = setTimeout(()=> el.classList.add('pfeile-weg'), 2500); };
-  el.querySelector('.df-bild').addEventListener('click', (e)=>{ if(e.target.closest('.df-pfeil')){ pfeileZeigen(true); return; } pfeileZeigen(el.classList.contains('pfeile-weg')); });
+  // Einfach-/Doppelklick selbst unterscheiden (geht so auch mit dem Finger): zweiter Klick innerhalb 300 ms = Doppelklick
+  let klickT = null, letzterKlick = null, gezogen = false;
+  el.querySelector('.df-bild').addEventListener('click', (e)=>{
+    if(e.target.closest('.df-pfeil')){ pfeileZeigen(true); return; }
+    if(gezogen){ gezogen = false; return; }
+    const jetzt = Date.now();
+    if(letzterKlick && jetzt - letzterKlick.t < 300 && Math.abs(e.clientX - letzterKlick.x) < 40 && Math.abs(e.clientY - letzterKlick.y) < 40){
+      clearTimeout(klickT); letzterKlick = null; zoomAuf(e.clientX, e.clientY); return; }
+    letzterKlick = { t: jetzt, x: e.clientX, y: e.clientY };
+    clearTimeout(klickT); klickT = setTimeout(()=>{ letzterKlick = null; if(zoom.s > 1) zoomZurueck(); else pfeileZeigen(el.classList.contains('pfeile-weg')); }, 300);
+  });
+  el.querySelector('.df-bild').addEventListener('dblclick', (e)=> e.preventDefault());
+  // gezoomt: mit Maus oder Finger verschieben
+  { let z0 = null;
+    img.addEventListener('pointerdown', (e)=>{ if(zoom.s === 1) return; z0 = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y, bew: false }; try{ img.setPointerCapture(e.pointerId); }catch(_){} });
+    img.addEventListener('pointermove', (e)=>{ if(!z0) return; const dx = e.clientX - z0.x, dy = e.clientY - z0.y; if(!z0.bew && Math.hypot(dx, dy) < 6) return;
+      z0.bew = true; img.classList.add('zieht'); zoom.x = z0.zx + dx; zoom.y = z0.zy + dy; zoomSetzen(); });
+    const ende = ()=>{ if(z0 && z0.bew) gezogen = true; z0 = null; img.classList.remove('zieht'); };
+    img.addEventListener('pointerup', ende); img.addEventListener('pointercancel', ende); }
+  { let rT = null; const rs = ()=>{ if(!document.body.contains(el) || !el.classList.contains('aktiv')){ removeEventListener('resize', rs); return; } clearTimeout(rT); rT = setTimeout(leisteAnpassen, 150); }; addEventListener('resize', rs); }
   el.querySelector('.df-bild').addEventListener('mousemove', ()=>{ if(el.classList.contains('pfeile-weg')) pfeileZeigen(true); });
   pfeileZeigen(true);
   // Wischen links/rechts
   const bild = el.querySelector('.df-bild'); let x0 = null;
   bild.addEventListener('touchstart', (e)=>{ x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
-  bild.addEventListener('touchend', (e)=>{ if(x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) > 50) zeigen(i + (dx < 0 ? 1 : -1)); }, { passive: true });
+  bild.addEventListener('touchend', (e)=>{ if(x0 == null || zoom.s > 1) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if(Math.abs(dx) > 50) zeigen(i + (dx < 0 ? 1 : -1)); }, { passive: true });
   el.classList.add('aktiv'); document.body.classList.add('beta-pdf-offen');
   await zeigen(i);
   // Vorschaubilder im Hintergrund
