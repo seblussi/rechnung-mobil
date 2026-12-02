@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-hIhnjZKWXmJxeYYsqppTplixpbMWl2InzZKCBNB1MD0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-l1VPgLpqhSnHEi4Px9nSIehoWfH19Oq9i83OVZ8zNHk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -4756,6 +4756,24 @@ async function fbLsPtOeffnen(f, d, zurueck){
   betaZeileBearbeiten(z, lokal ? Object.assign({ art: f.art }, lokal) : null, ziel);
   return true;
 }
+// Wunsch 02.12.2026: LS/PT-Faelle, die mit einem Fahrtenbuch-Eintrag geloescht werden sollen: Rechnung (Zeile), alle Dateien, Dokumentation
+async function lsPtAusFahrtenbuchLoeschen(liste){
+  const nichtGefunden = [];
+  if(!liste.length) return nichtGefunden;
+  const ziel = betaZiel(), zk = betaZielKey(ziel);
+  let c = betaGesamtCache && betaGesamtCache.zielKey === zk && betaGesamtCache.ue && betaGesamtCache.ana ? betaGesamtCache : null;
+  if(!c){ try{ const alt = await ZwSpeicher.holen('rechnungsliste'); if(alt && alt.zielKey === zk && alt.ue){ alt.ana = uebersichtAuswerten(alt.ue); c = alt; } }catch(_){} }
+  if(!c){ const token = await msGraphTokenHolen(); if(!token) throw new Error('Keine Microsoft-Anmeldung aktiv.'); const ue = await uebersichtLaden(token, ziel.uebersicht); c = { ue, ana: uebersichtAuswerten(ue), dateien: new Map() }; }
+  const alle = betaEintraegeBauen(c), weg = [];
+  for(const { f, tag } of liste){
+    const nn = fbNameNorm(f.name);
+    const e = alle.find(e=>{ if(e.typ !== 'ORIG' || fbNameNorm(e.name) !== nn) return false; const dt = kartenZeitAus(e.datum, ''); return !tag || (dt && Math.abs(dt.getTime() - tag) <= 1.5 * 86400000); });
+    if(e) alle.filter(x=> x.renu === e.renu && !weg.includes(x)).forEach(x=> weg.push(x)); else nichtGefunden.push(f.name);
+  }
+  if(weg.length) await betaAktionLoeschen(weg, { ohneFrage: true, mitZeile: true });
+  betaGesamtCache = null;
+  return nichtGefunden;
+}
 async function fbLoeschen(d, f, bearbeiten, opt){
   opt = opt || {}; let ok = false;
   const ganz = !f;
@@ -4770,6 +4788,19 @@ async function fbLoeschen(d, f, bearbeiten, opt){
     if(!await betaFrage(text, 'Löschen', 'Abbrechen')) return;
   }
   else if(!await betaFrage(text, 'Löschen', 'Abbrechen')) return;
+  // Wunsch 02.12.2026: auch die Faelle loeschen? Ja: unwiderruflich (LS/PT mit Rechnung, Dateien, Dokumentation).
+  // Nein: Faelle bleiben, GKV-Faelle erscheinen als nicht zugeordnet (wie ohne Dienst).
+  const betroffen = (ganz ? d.faelle : [f]).filter(x=> x && !x.pseudo && !x.offen && ['ls', 'pt', 'gkv'].includes(x.art));
+  let mitFaellen = !!opt.mitFaellen;
+  if(betroffen.length && opt.mitFaellen == null){
+    const w = await betaOverlay.ergebnis(betroffen.length === 1 ? 'Fall auch löschen?' : 'Fälle auch löschen?',
+      htmlEsc((betroffen.length === 1 ? '„' + betroffen[0].name + '“' : 'Die ' + betroffen.length + ' Fälle') + ' auch in der App unwiderruflich löschen?') +
+      '<br><br><span class="beta-erg-klein"><b>Ja:</b> LS/PT mit Rechnung (Zeile in der Übersicht), allen Dateien dazu und der Dokumentation; GKV mit Dokumentation.<br><b>Nein:</b> Die Fälle bleiben erhalten und erscheinen als nicht zugeordnet.</span>',
+      [{ label: 'Abbrechen', akt: 'abbr' }, { label: 'Nein, behalten', akt: 'nein' }, { label: 'Ja, löschen', akt: 'ja', primaer: true }]);
+    betaOverlay.schliessen();
+    if(w !== 'ja' && w !== 'nein') return;
+    mitFaellen = w === 'ja';
+  }
   const blatt = opt.blatt || d._blatt || (fbBuchCache && fbBuchCache.blatt !== '__alle' ? fbBuchCache.blatt : undefined);
   betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
   try{
@@ -4799,18 +4830,25 @@ async function fbLoeschen(d, f, bearbeiten, opt){
       const tag = d.tag.getTime(), nahe = (x)=>{ const t = designFallZeit(x); return t && Math.abs(t - tag) < 1.5 * 86400000; };
       const gleichesBlatt = (x)=> !x.blatt || !L.blatt || x.blatt === L.blatt;
       let a = gkvFaelleLaden();
+      // betroffene GKV-Faelle: loeschen (mit Dokumentation) oder als nicht zugeordnet behalten
+      const treffer = new Set();
       if(ganz){
         const nn = new Set(d.faelle.filter(x=> x.art === 'gkv').map(x=> fbNameNorm(x.name)));
-        a = a.filter(x=> !((x.zeile >= b.zeileStart && x.zeile <= b.zeileEnde && gleichesBlatt(x)) || (nn.has(fbNameNorm(x.name)) && nahe(x) && !x.zeile)));
+        a.forEach(x=>{ if((x.zeile >= b.zeileStart && x.zeile <= b.zeileEnde && gleichesBlatt(x)) || (nn.has(fbNameNorm(x.name)) && nahe(x) && !x.zeile)) treffer.add(x); });
       } else if(f.art === 'gkv'){
         let i = a.findIndex(x=> x.zeile === f.zeile && gleichesBlatt(x) && fbNameNorm(x.name) === fbNameNorm(f.name));
         if(i < 0) i = a.findIndex(x=> fbNameNorm(x.name) === fbNameNorm(f.name) && nahe(x));
-        if(i >= 0) a.splice(i, 1);
+        if(i >= 0) treffer.add(a[i]);
       }
+      if(mitFaellen){ treffer.forEach(x=>{ if(x.dokuId) dokuGanzLoeschen(x.dokuId); }); a = a.filter(x=> !treffer.has(x)); }
+      else treffer.forEach(x=>{ x.status = 'offen'; delete x.zeile; delete x.blatt; if(ganz) x.dienst = ''; });
       gkvFaelleSpeichern(a);
       gkvZeilenNachruecken(L.blatt, ganz ? b.zeileEnde : f.zeile, geschoben);
     }
     betaOverlay.schliessen();
+    let nichtGef = [];
+    if(mitFaellen){ const lp = betroffen.filter(x=> x.art === 'ls' || x.art === 'pt'); if(lp.length) nichtGef = await lsPtAusFahrtenbuchLoeschen(lp.map(x=> ({ f: x, tag: d.tag ? d.tag.getTime() : null }))); }
+    if(nichtGef.length) await betaOverlay.meldung('Im Fahrtenbuch gelöscht. Zu ' + nichtGef.join(', ') + ' wurde keine Rechnung gefunden – bitte in der Rechnungsverwaltung löschen.', 'Fahrtenbuch');
     appToastAnzeigen(ganz ? 'Dienst gelöscht.' : 'Eintrag gelöscht.', 2500); ok = true;
   }catch(e){
     betaOverlay.schliessen();
@@ -9099,7 +9137,7 @@ function ansichtGkvVerwaltung(){
     document.querySelectorAll('.wisch-huelle[data-gvexwisch]').forEach(h=> betaWischen(h.querySelector('.gv-fall'), async ()=>{
       const x = excel[+h.dataset.gvexwisch]; if(!x) return false;
       if(typeof msGraphStatus === 'undefined' || msGraphStatus !== 'angemeldet'){ await betaOverlay.meldung('Zum Löschen im Fahrtenbuch braucht es die OneDrive-Anmeldung.', 'Fahrtenbuch'); return false; }
-      const ok = await fbLoeschen(x.d, x.f, null, { blatt: x.blatt, danach: true });
+      const ok = await fbLoeschen(x.d, x.f, null, { blatt: x.blatt, danach: true, mitFaellen: true });   // in der Verwaltung geloescht = Fall loeschen
       if(ok){ excel = []; blaetterGeladen = []; blaetterAlle = null; weitereLaden(); }
       return !!ok;
     }));
@@ -14108,12 +14146,29 @@ async function betaAktionFreigeben(eintraege){
 
 // Wie am PC: Dateien loeschen, bei Original-Rechnungen auf Wunsch auch die
 // Zeile der Uebersicht. In der Testablage werden nie echte Dateien geloescht.
-async function betaAktionLoeschen(eintraege){
+// Wunsch 02.12.2026: Loeschen heisst loeschen -- zu einer Rechnung gehoeren alle Dateien mit ihrem Namen
+// (Rechnung, 2. Adresse, Erinnerungen, verschickte Fassungen) und die Dokumentation des Falls
+function lsPtAlleDateien(renu){
+  if(!renu) return [];
+  const basis = renuDateiname(renu).toLowerCase(), c = betaGesamtCache, out = new Set([renuDateiname(renu)]);
+  if(c && c.dateien && c.dateien.size){ for(const [k, it] of c.dateien) if(k === basis + '.pdf' || k === basis + '.docx' || k.startsWith(basis + '_')) out.add(String((it && it.name) || k).replace(/\.(pdf|docx)$/i, '')); }
+  else { const b = renuDateiname(renu); out.add(b + '_2. Adresse'); for(let n = 1; n <= 5; n++){ out.add(b + '_Erinnerung ' + n); out.add(b + '_Mahnung ' + n); } }   // ohne Ordnerliste: uebliche Namen (fehlende ignoriert das Loeschen)
+  return [...out];
+}
+function lsPtLokaleZuRenu(renus){
+  const out = [];
+  ['ls', 'pt'].forEach(art=> ladeFaelle(art).forEach(f=>{ if(f && ((f.bezug && renus.has(f.bezug.renu)) || (f.hochgeladen && renus.has(f.hochgeladen.renu)) || renus.has(f.rechnungsnummer))) out.push(f); }));
+  return out;
+}
+function lsPtDokuLoeschen(faelle){ (faelle || []).forEach(f=>{ const id = f && f.werte && f.werte.txtDokuId; if(id) dokuGanzLoeschen(id); }); }
+async function betaAktionLoeschen(eintraege, opt){
+  opt = opt || {};
   const ziel = betaZiel();
   const orig = eintraege.filter(e=> e.typ === 'ORIG');
   const liste = eintraege.map(e=> '• ' + e.datei).join('\n');
-  let mitZeile = false;
-  if(orig.length){
+  let mitZeile = !!opt.mitZeile;
+  if(opt.ohneFrage){ /* schon gefragt (z. B. beim Loeschen im Fahrtenbuch) */ }
+  else if(orig.length){
     const akt = await betaOverlay.ergebnis('Endgültig löschen?', htmlEsc('Die erzeugten Dokumente (Word + PDF) wirklich löschen?\n\n' + liste).replace(/\n/g, '<br>') +
       (orig.length < eintraege.length ? '<br><br><span class="beta-erg-klein">Für Erinnerungen/Fassungen an die Patientenadresse gibt es keine eigene Zeile – dort werden nur die Dateien gelöscht.</span>' : ''),
       [{ label:'Abbrechen', akt:'nein' }, { label:'Nur Dateien', akt:'dateien' }, { label:'Dateien + Zeile', akt:'zeile', primaer:true }]);
@@ -14121,6 +14176,11 @@ async function betaAktionLoeschen(eintraege){
     mitZeile = akt === 'zeile';
   } else {
     if(!await betaFrage('Die erzeugten Dokumente (Word + PDF) wirklich löschen?\n\n' + liste, 'Löschen', 'Abbrechen')) return false;
+  }
+  // mit Zeile: alle Dateien dieser Rechnungen (auch Erinnerungen, 2. Adresse, Fassungen) und die Dokumentation
+  if(mitZeile && orig.length){
+    const schon = new Set(eintraege.map(e=> e.datei));
+    orig.forEach(o=> lsPtAlleDateien(o.renu).forEach(n=>{ if(!schon.has(n)){ schon.add(n); eintraege = eintraege.concat([{ datei: n, typ: 'X', renu: o.renu }]); } }));
   }
   betaOverlay.zeigen('Wird gelöscht'); betaOverlay.fortschritt(null);
   const fehler = [];
@@ -14146,6 +14206,7 @@ async function betaAktionLoeschen(eintraege){
       } finally { await xlSitzungEnde(token, ue.basis, sid); }
       // zugehoerige lokale Faelle (hochgeladen/bearbeitet) mitnehmen
       const renus = new Set(orig.map(e=> e.renu));
+      lsPtDokuLoeschen(lsPtLokaleZuRenu(renus));
       ['ls', 'pt'].forEach(art=>{
         const arr = ladeFaelle(art);
         const rest = arr.filter(f=> !(f && ((f.bezug && renus.has(f.bezug.renu)) || (f.hochgeladen && renus.has(f.hochgeladen.renu)))));
@@ -14499,7 +14560,7 @@ function betaGesamtZeichnen(suchtext, ziel){
       const i = betaFallIndex(art, zs); if(i < 0) return false;
       const f = ladeFaelle(art)[i];
       if(!await betaFrage('Alten Testfall „' + ((f.werte || {}).txtName || 'ohne Namen') + '“ auf dem Handy löschen?', 'Löschen', 'Abbrechen')) return false;
-      const arr = ladeFaelle(art); arr.splice(i, 1); speichereFaelle(art, arr);
+      const arr = ladeFaelle(art); arr.splice(i, 1); speichereFaelle(art, arr); lsPtDokuLoeschen([f]);
       appToastAnzeigen('Gelöscht.', 1800);
       betaGesamtZeichnen(document.getElementById('txtGesamtSuche').value, ziel);
       return true;
@@ -14528,8 +14589,8 @@ function betaGesamtZeichnen(suchtext, ziel){
     betaWischen(zeileEl, async ()=>{
       const i = betaFallIndex(art, zs); if(i < 0) return false;
       const f = ladeFaelle(art)[i];
-      if(!await betaFrage('„' + ((f.werte || {}).txtName || 'ohne Namen') + '“ auf dem Handy löschen?\n\nBetrifft nur den noch nicht hochgeladenen Fall.', 'Löschen', 'Abbrechen')) return false;
-      const arr = ladeFaelle(art); arr.splice(i, 1); speichereFaelle(art, arr);
+      if(!await betaFrage('„' + ((f.werte || {}).txtName || 'ohne Namen') + '“ auf dem Handy löschen?\n\nBetrifft nur den noch nicht hochgeladenen Fall' + ((f.werte || {}).txtDokuId ? ' – die Dokumentation dazu (mit Fotos) wird ebenfalls gelöscht' : '') + '.', 'Löschen', 'Abbrechen')) return false;
+      const arr = ladeFaelle(art); arr.splice(i, 1); speichereFaelle(art, arr); lsPtDokuLoeschen([f]);
       appToastAnzeigen('Gelöscht.', 1800);
       betaGesamtZeichnen(document.getElementById('txtGesamtSuche').value, ziel);
       return true;
