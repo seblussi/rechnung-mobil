@@ -34,5 +34,9 @@ module.exports = async ({ browser, basis, pr })=>{
     return { ok, frage, dokuWeg: !LS.get('doku_' + dokuId, null), fallWeg: !gkvFaelleLaden().some(x=> x.id === id) };
   });
   pr('GKV löschen: unwiderruflich, mit Dokumentation', d.ok && /unwiderruflich/.test(d.frage) && /Dokumentation/.test(d.frage) && d.dokuWeg && d.fallWeg, d);
+  // Wunsch 02.12.2026: Werkzeug ganz rechts, rechts neben Konto/Abo
+  const reihe = await p.evaluate(()=>{ try{ LS.set('konto_test', true); }catch(_){} designGlobalNav(); return [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav); });
+  if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + '/leiste_konto_werkzeug.png', clip: { x: 0, y: 790, width: 412, height: 125 } }); }
+  pr('Leiste unten: Werkzeug rechts neben Konto', reihe.indexOf('konto') < 0 || (reihe[reihe.length - 1] === 'werkzeuge' && reihe[reihe.length - 2] === 'konto'), reihe);
   await p.context().close();
 };

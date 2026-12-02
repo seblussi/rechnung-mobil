@@ -16,7 +16,7 @@ const CACHE_NAME = 'rechnungserfassung-v537';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'M4gVsjhZ3lCORGMRXV4r470oe3viPCvH6Swy4j8rPAU=',
+  './Rechnungserfassung_Mobil.html': 'lLy/AA0keXMoJbf5Oc8G78Oy7e7RPsVrVBeSjiWGYQM=',
   './manifest.json': 'oGmycJijIIy67JQt2/9DPvS7LFo04ldRKRTIcpUcfxY=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ERWwgEmLebC0tiHdPfR4sKmxA19dB21XQdGIjwaSO4Q=',
