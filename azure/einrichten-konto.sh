@@ -984,8 +984,15 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   echo "   Guthabenkonto einrichten ..."
   einst() { az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='$1'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true; }
   setzen() { az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none; }
+  # Schon eingerichtet? Dann einmal fragen statt jeden Wert einzeln mit Enter zu bestaetigen (Wunsch 02.12.2026)
+  AENDERN=1
+  if [ -n "$(einst LXP_BENUTZER)" ] || [ -n "$(einst STRIPE_GEHEIM)" ] || [ -n "$(einst PAYPAL_CLIENT_ID)" ]; then
+    read -r -p "   Zugangsdaten, Preise oder Firmenangaben aendern? [j/N]: " ein < /dev/tty || ein=""
+    case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) AENDERN=0; echo "   Alles bleibt wie es ist.";; esac
+  fi
   frage() { # frage NAME "Text" verdeckt(0/1) Standard
     local alt; alt="$(einst "$1")"; local ein=""
+    if [ "$AENDERN" = "0" ]; then [ -z "$alt" ] && [ -n "${4:-}" ] && setzen "$1" "$4"; return 0; fi
     local hinweis=""; [ -n "$alt" ] && hinweis=" [Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
     if [ "$3" = "1" ]; then read -r -s -p "   $2$hinweis: " ein < /dev/tty; echo; else read -r -p "   $2$hinweis: " ein < /dev/tty; fi
     ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
