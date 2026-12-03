@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-wELshVOA8CLSS27GzfMh3qzLCK47/CqdyKzh38Ulr5A=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-FMV0fJNkJuVYa9Bu16lRvurrZyieu8iJkcbPKACO990=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -794,6 +794,8 @@ try{
   .nfp-suche input{width:100%; min-width:0; box-sizing:border-box; height:44px; margin:0; font:inherit; font-size:16px; padding:8px 10px; border:1px solid var(--rand); border-radius:8px; background:var(--bg); color:var(--text); -webkit-appearance:none; appearance:none;}
   .nfp-suche button{width:auto; margin:0; padding:8px 12px;}
   .nfp-zu{width:auto; margin:0; padding:2px 12px; font-size:24px; background:none; border:none; color:var(--text);}
+  /* Wunsch 03.12.2026: ueberall der Zurueckpfeil links statt eines X rechts */
+  .nfp-kopf{justify-content:flex-start; gap:6px;} .nfp-kopf > .nfp-zu{order:-1; padding:2px 10px 2px 2px; cursor:pointer;}
   .nfp-hinweis{font-size:12.5px; padding:8px 14px; background:#fff4e0; color:#7a4b00;}
   .nfp-scroll{flex:1; overflow:auto; -webkit-overflow-scrolling:touch; background:#d6d9dd; touch-action:pan-x pan-y;}
   body.dunkel .nfp-scroll{background:#11151b;}
@@ -8285,7 +8287,7 @@ async function dokuOeffnen(fall){
   const feld = (k, label, einheit, attr)=> '<label class="doku-vw"><span>' + label + '</span><span class="doku-vw-in"><input type="text" inputmode="decimal" data-v="' + k + '" value="' + htmlEsc(d.vital[k] == null ? '' : d.vital[k]) + '"' + (attr || '') + '>' + (einheit ? '<i>' + einheit + '</i>' : '') + '</span></label>';
   const tf = (k, label)=> '<label class="doku-tf"><span>' + label + '</span><textarea data-t="' + k + '" rows="3">' + htmlEsc(d[k] || '') + '</textarea></label>';
   const zu = (k, label)=> '<label class="doku-zu"><input type="checkbox" data-z="' + k + '"' + (d.zustand[k] ? ' checked' : '') + '> ' + label + '</label>';
-  ov.innerHTML = '<div class="nfp-kopf"><b>Dokumentation <small>' + htmlEsc(d.name || '') + '</small></b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>Dokumentation <small>' + htmlEsc(d.name || '') + '</small></b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div>' +
     '<div class="doku-inhalt">' +
       '<section><h3>Fotos</h3><div class="doku-fotos" id="dokuFotos"></div>' +
         '<div class="doku-reihe"><label class="btn-sekundaer doku-foto-knopf">📷 Foto aufnehmen<input type="file" accept="image/*" capture="environment" id="dokuKamera" hidden></label>' +
@@ -12792,6 +12794,9 @@ function uebersichtZeileAlsFall(z, ziel){
     txtKm: teil('KM'), txtKmFahrstrecke: teil('KM').replace(',', '.'), txtBetrag: betrag,
     txtDatum: xlDatumText(v[17]) || heuteText()
   };
+  // Fix 03.12.2026: die Dokumentation (Fotos) beim Bearbeiten wieder zuordnen -- ueber DOKU: in Spalte U, den lokalen Fall
+  // oder das Verzeichnis in OneDrive (Name + Datum); vorher war sie im geoeffneten Fall leer
+  try{ const did = dokuIdFuerRenu(renu, { z, name: w.txtName, datum: w.txtDatumExcel }); if(did) w.txtDokuId = did; }catch(_){}
   if(art === 'ls'){
     const idem = s=> /^idem$/i.test(s) ? '' : s;
     w.txtSterbedatum = xlDatumText(v[3]); w.txtTodeszeit = xlZeitText(v[4]);
@@ -13587,7 +13592,7 @@ async function dokuFotosAnzeigen(id, titel, start){
   if(!fotos.length){ appToastAnzeigen('Keine Fotos in der Dokumentation.', 2500); return; }
   let el = document.getElementById('dokuFotoAnsicht');
   if(!el){ el = document.createElement('div'); el.id = 'dokuFotoAnsicht'; el.className = 'beta-pdf doku-fotoansicht'; document.body.appendChild(el); }
-  el.innerHTML = '<div class="beta-pdf-kopf"><button type="button" data-a="zu" title="Schließen" aria-label="Schließen">✕</button><div class="beta-pdf-titel"></div>' +
+  el.innerHTML = '<div class="beta-pdf-kopf"><button type="button" data-a="zu" title="Zurück" aria-label="Zurück">←</button><div class="beta-pdf-titel"></div>' +
     '<button type="button" data-a="laden" title="Herunterladen" aria-label="Herunterladen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 16.5v3h15v-3"/></svg></button>' +
     '<button type="button" data-a="teilen" title="Teilen" aria-label="Teilen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.8 10.7l6.4-3.9M8.8 13.3l6.4 3.9"/></svg></button></div>' +
     '<div class="df-bild"><img alt=""><span class="df-laedt"><span class="beta-spinner klein"></span></span>' +
@@ -13712,7 +13717,7 @@ async function betaPdfAnzeigen(opt){
     el = document.createElement('div');
     el.id = 'betaPdfAnsicht';
     el.className = 'beta-pdf';
-    el.innerHTML = '<div class="beta-pdf-kopf"><button type="button" data-a="zu" title="Schließen">✕</button><div class="beta-pdf-titel"></div>' +
+    el.innerHTML = '<div class="beta-pdf-kopf"><button type="button" data-a="zu" title="Zurück" aria-label="Zurück">←</button><div class="beta-pdf-titel"></div>' +
       // Wunsch 25.11.2026: bekannte Symbole fuer Herunterladen und Teilen; Zoom unten rechts in der Anzeige wie bei der Karte
       '<button type="button" data-a="laden" title="Herunterladen" aria-label="Herunterladen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 16.5v3h15v-3"/></svg></button>' +
       '<button type="button" data-a="teilen" title="Teilen" aria-label="Teilen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.8 10.7l6.4-3.9M8.8 13.3l6.4 3.9"/></svg></button><button type="button" data-a="senden" class="beta-pdf-senden" title="Als Brief senden" hidden>✉ Senden</button></div><div class="beta-pdf-seiten"></div>' +
@@ -18960,7 +18965,7 @@ function ansichtGkv(bearbeitenId, opt){
     <div class="abschnitt gkv-abschnitt" id="gkvPosAbschnitt"><div class="trennlinie">Rechnungspositionen</div>
       <button type="button" class="btn-primaer blass" id="gkvPosKnopf">Rechnungspositionen auswählen<span class="unter" id="gkvPosStatus"></span></button></div>
     <div class="gkv-pos-panel" id="gkvPosPanel">
-    <div class="gkv-pos-kopf"><b>Rechnungspositionen</b><button type="button" class="nfp-zu" id="gkvPosZu" aria-label="schließen">×</button></div>
+    <div class="gkv-pos-kopf"><b>Rechnungspositionen</b><button type="button" class="nfp-zu" id="gkvPosZu" aria-label="zurück" title="Zurück">←</button></div>
     <div class="trennlinie gkv-leist-titel" id="gkvLeistTitel">Leistungen</div>
     <div class="profil-leiste gkv-profile" id="gkvProfile"></div>
     <div id="gkvListe"></div>
@@ -20611,7 +20616,7 @@ function osmKarteOverlay(d, text, opt){
   const ov = document.createElement('div');
   ov.className = 'nfp-overlay ok-karte';
   const at = gkvAdrTeile((W && W.adresseText) || '');
-  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(opt.titel || (W ? 'Einsatzstelle wählen' : 'Karte')) + '</b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(opt.titel || (W ? 'Einsatzstelle wählen' : 'Karte')) + '</b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div>' +
     '<div class="nfp-suche"><input type="text" id="nfpStrasse" autocomplete="off" placeholder="Straße Nr." value="' + htmlEsc(at.strasse) + '">' +
       '<input type="text" id="nfpPlzOrt" enterkeyhint="search" autocomplete="off" placeholder="PLZ Ort" value="' + htmlEsc(at.plzOrt) + '">' +
       '<button type="button" class="btn-sekundaer nfp-such-knopf">Suchen</button></div>' +
@@ -22437,7 +22442,7 @@ function vektorKarteOverlay(d, text, opt){
   let fertigRes = null; const ergebnis = new Promise(r=> fertigRes = r);
   const ov = document.createElement('div');
   ov.className = 'nfp-overlay ok-karte vk-overlay';
-  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(opt.titel || 'Karte') + '</b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(opt.titel || 'Karte') + '</b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div>' +
     '<div class="nfp-suche"><input type="text" id="vkStrasse" autocomplete="off" placeholder="Straße Nr.">' +
       '<input type="text" id="vkPlzOrt" enterkeyhint="search" autocomplete="off" placeholder="PLZ Ort">' +
       '<button type="button" class="btn-sekundaer nfp-such-knopf">Suchen</button></div>' +
@@ -23113,7 +23118,7 @@ async function zonenEditorOeffnen(){
   let stand = JSON.parse(JSON.stringify(nfpZonenRinge())), verlauf = [], zone = '3', modus = 'zeichnen', geaendert = false, linienAus = false, voll = false, ringe = !!LS.get('ze_ringe', false);
   const ov = document.createElement('div');
   ov.className = 'nfp-overlay ze-overlay';
-  ov.innerHTML = '<div class="nfp-kopf"><b>Zonen bearbeiten</b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>Zonen bearbeiten</b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div>' +
     '<div class="ze-leiste"><div class="ze-zonen">' + ['1', '2', '3', '4', '5'].map(k=> '<button type="button" data-zone="' + k + '" style="--zf:' + NFP_ZONEN[k].farbe + '">' + NFP_ZONEN[k].label.replace('-Zone', '') + '</button>').join('') + '</div>' +
       '<div class="ze-werkzeug"><button type="button" class="ze-modus"></button><button type="button" class="ze-undo">↶ Zurück</button><button type="button" class="ze-original">Original</button></div></div>' +
     '<div class="ze-schwebe"><button type="button" class="ze-s-modus" aria-label="Zeichnen/Verschieben"></button><button type="button" class="ze-s-undo" aria-label="Rückgängig">↶</button>' +
@@ -24687,6 +24692,8 @@ function querDetailZeigen(zeileEl, titel, zeilen, knoepfe, opt){
     (opt && opt.dokuId ? '<div class="qd-fotos" id="qdFotos"></div>' : '') + '</div>' +
     (opt && (opt.pdf || opt.briefHtml) ? '<div class="qd-brief" id="qdBrief" role="button" title="PDF ansehen">' + (opt.briefHtml || '<div class="qd-brief-laedt"><span class="beta-spinner klein"></span> Brief wird geladen …</div>') + '</div>' : '');
   box.querySelectorAll('[data-qd]').forEach(b=> b.onclick = ()=> knoepfe[+b.dataset.qd][1]());
+  // Wunsch 03.12.2026: Doppelklick auf den Fall (PC) oeffnet gleich die Bearbeitung
+  { const bk = knoepfe.find(k=> /Bearbeiten/.test(k[0])); if(zeileEl && bk) zeileEl.ondblclick = (ev)=>{ ev.preventDefault(); try{ getSelection().removeAllRanges(); }catch(_){} bk[1](); }; }
   if(opt && opt.dokuId) qdFotosFuellen(opt.dokuId, titel);
   if(opt && opt.pdf){ const bb = document.getElementById('qdBrief'); bb.onclick = ()=> betaPdfAnzeigen(opt.pdf); qdBriefZeichnen(opt.pdf, bb); }
   return true;
@@ -30051,7 +30058,7 @@ async function wegZonenZeichnen(p){
   if(!(c.mitte && isFinite(c.mitte.lat))) z = 6;
   const ov = document.createElement('div');
   ov.className = 'nfp-overlay wf-overlay';
-  ov.innerHTML = '<div class="nfp-kopf"><b>Zonen zeichnen</b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>Zonen zeichnen</b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div>' +
     '<div class="wf-leiste"><div class="wf-stufen"></div>' +
       '<div class="wf-werkzeug"><label class="wf-farbe" title="Farbe der gewählten Stufe"><input type="color"></label><button type="button" class="wf-modus-knopf"></button>' +
       '<button type="button" class="wf-undo" aria-label="Rückgängig">↶</button><span class="wf-luecke"></span><button type="button" class="wf-weg">🗑 Zone</button>' + (c.vorlage ? '<button type="button" class="wf-vorlage">Vorlage</button>' : '') + '</div></div>' +
@@ -30418,7 +30425,7 @@ function odsProbeText(){
 async function odsVorschau(datei){
   const token = await msGraphTokenHolen();
   const ov = document.createElement('div'); ov.className = 'nfp-overlay ods-vorschau';
-  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(datei.name) + '</b><button type="button" class="nfp-zu" aria-label="schließen">×</button></div><div class="ods-inhalt"><div class="design-hinweis" style="padding:16px;">Vorschau wird geladen …</div></div>' +
+  ov.innerHTML = '<div class="nfp-kopf"><b>' + htmlEsc(datei.name) + '</b><button type="button" class="nfp-zu" aria-label="zurück" title="Zurück">←</button></div><div class="ods-inhalt"><div class="design-hinweis" style="padding:16px;">Vorschau wird geladen …</div></div>' +
     '<div class="nfp-fuss"><div class="nfp-knoepfe">' + (datei.webUrl ? '<a class="btn-sekundaer" href="' + htmlEsc(datei.webUrl) + '" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">In OneDrive öffnen</a>' : '') + '</div></div>';
   document.body.appendChild(ov); document.body.classList.add('nfp-offen');
   const zu = ()=>{ ov.remove(); if(!document.querySelector('.nfp-overlay')) document.body.classList.remove('nfp-offen'); };
