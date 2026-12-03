@@ -62,6 +62,8 @@ const statischGeladen = quellen.map((q)=> q.replace(/^\.\//, '').split('?')[0]).
 const dynamisch = Array.from(new Set((html.match(/['"`](?:\.\/)?(?:lib|lokal)\/[A-Za-z0-9_.\/-]+\.(?:m?js|css|wasm)['"`]/g) || []).map((x)=> x.slice(1, -1).replace(/^\.\//, ''))));
 const nichtDrin = Array.from(new Set(statischGeladen.concat(dynamisch))).filter((q)=> !inListe.has(q));
 pr('alle von der Seite geladenen Skripte und Stile stehen in der Dateiliste des Service Workers (offline vollständig)', nichtDrin.length === 0, nichtDrin);
+{ const ab = Number((sw.match(/const PFLICHT_AB = (\d+);/) || [])[1]), nr = Number((cache.match(/\d+$/) || [])[0]), grund = (sw.match(/const PFLICHT_GRUND = '([^']*)';/) || [])[1];
+  pr('Pflicht-Update: PFLICHT_AB gesetzt, nicht größer als die eigene Nummer, bei Pflicht mit Grund', Number.isInteger(ab) && ab <= nr && (ab === 0 || !!grund), { ab, nr, grund }); }
 pr('Service Worker duldet keine fehlenden Dateien und schaltet nicht ungefragt um', !/\.catch\(\(\) => null\)/.test(sw) && /if\(!self\.registration\.active\) await self\.skipWaiting\(\)/.test(sw));
 
 // Sicherheitsbericht Architektur 6: Patienten-/Nutzerdaten nie ungeschützt ins HTML. (1) Die Hilfsvorlage html`…`

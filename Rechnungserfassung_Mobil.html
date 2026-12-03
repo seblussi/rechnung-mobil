@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-8n9UMu5un+Iyf3rTtbXvxojG5H0OV7ZM4x9/+bloDvQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-6BrFheK5oxQZ+GSjHjHU0vcsEaeEAzA1iObfOmKgGtY=' 'sha256-8n9UMu5un+Iyf3rTtbXvxojG5H0OV7ZM4x9/+bloDvQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2974,7 +2974,7 @@ try{
   var start = Date.now(), bedient = false, angefordert = false, hatte = !!navigator.serviceWorker.controller;
   ['pointerdown', 'keydown'].forEach(function(n){ addEventListener(n, function(){ bedient = true; }, { capture: true, passive: true }); });
   function hinweis(text, knopf, klick){
-    var alt = document.getElementById('updateHinweis'); if(alt) alt.remove();
+    var alt = document.getElementById('updateHinweis'); if(alt){ if(alt.getAttribute('data-pflicht')) return; alt.remove(); }
     var d = document.createElement('div'); d.id = 'updateHinweis'; d.setAttribute('role', 'status');
     d.style.cssText = 'position:fixed; left:12px; right:12px; top:calc(12px + env(safe-area-inset-top, 0px)); z-index:2147483600; background:#1f2a44; color:#fff; border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px; font:15px/1.35 system-ui,sans-serif; box-shadow:0 6px 24px rgba(0,0,0,.35);';
     var t = document.createElement('div'); t.style.flex = '1'; t.textContent = text; d.appendChild(t);
@@ -2990,17 +2990,59 @@ try{
   // Wunsch 22.11.2026: Updates nur oben einblenden, geladen wird mit „Neu laden“ (danach neu entsperren).
   // Wunsch 29.11.2026: nie automatisch (auch nicht beim Sperren) -- immer Hinweis und Bestaetigung. Weggeklickt?
   // Dann kommt der Hinweis wieder, sobald die App erneut in den Vordergrund kommt oder neu startet.
+  // Wunsch 03.12.2026: Pflicht-Update. Jeder Service Worker nennt seine Nummer und die Nummer der letzten Veröffentlichung,
+  // die übernommen werden MUSS (PFLICHT_AB in sw.js). Ist die Version dieser Seite älter, gibt es statt des Hinweises eine
+  // Sperre mit nur „Jetzt aktualisieren“ -- sonst würden Beträge mit veralteten Werten (Orientierungswert, Kataloge) berechnet.
+  function frage(sw){
+    return new Promise(function(ok){
+      if(!sw || typeof MessageChannel === 'undefined') return ok(null);
+      var k = new MessageChannel(), fertig = false;
+      var ende = function(x){ if(!fertig){ fertig = true; ok(x); } };
+      k.port1.onmessage = function(e){ ende(e.data || null); };
+      setTimeout(function(){ ende(null); }, 1500);   // älterer Service Worker kennt die Frage nicht
+      try{ sw.postMessage('version?', [k.port2]); }catch(_){ ende(null); }
+    });
+  }
+  var meineNr = frage(navigator.serviceWorker.controller).then(function(a){ return (a && a.nr) || 0; });   // Version dieser Seite
+  function pflichtGrund(sw){
+    return Promise.all([meineNr, frage(sw)]).then(function(x){ var a = x[1]; return a && a.pflichtAb > x[0] ? (a.grund || 'Wichtige Änderungen') : null; });
+  }
+  function sperre(grund, klick){
+    var alt = document.getElementById('updateHinweis'); if(alt) alt.remove();
+    var d = document.createElement('div'); d.id = 'updateHinweis'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('data-pflicht', '1');
+    d.style.cssText = 'position:fixed; inset:0; z-index:2147483600; background:rgba(15,21,36,.94); display:flex; align-items:center; justify-content:center; padding:24px; font:16px/1.45 system-ui,sans-serif;';
+    var k = document.createElement('div');
+    k.style.cssText = 'background:#fff; color:#1f2a44; border-radius:16px; padding:22px 20px; max-width:420px; width:100%; box-shadow:0 10px 40px rgba(0,0,0,.4);';
+    var t = document.createElement('div'); t.style.cssText = 'font-size:19px; font-weight:700; margin-bottom:8px;'; t.textContent = 'Wichtiges Update'; k.appendChild(t);
+    var g = document.createElement('div'); g.style.cssText = 'margin-bottom:8px;'; g.textContent = grund; k.appendChild(g);
+    var e = document.createElement('div'); e.style.cssText = 'margin-bottom:16px; color:#4a5572; font-size:15px;';
+    e.textContent = 'Ohne dieses Update würden Beträge mit veralteten Werten berechnet. Bitte jetzt aktualisieren (danach neu entsperren).'; k.appendChild(e);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'updateJetzt'; b.textContent = 'Jetzt aktualisieren';
+    b.style.cssText = 'border:0; border-radius:12px; padding:12px 16px; font:inherit; font-weight:600; background:#1f2a44; color:#fff; cursor:pointer; width:100%;';
+    b.addEventListener('click', klick); k.appendChild(b);
+    d.appendChild(k);
+    (document.body || document.documentElement).appendChild(d);
+    try{ b.focus(); }catch(_){}
+  }
   var regJetzt = null;
   function wartet(reg){
     if(!reg.waiting || !navigator.serviceWorker.controller) return;
     regJetzt = reg;
-    hinweis('Update verfügbar.', 'Neu laden', function(){ uebernehmen(reg); });
+    var w = reg.waiting;
+    pflichtGrund(w).then(function(grund){
+      if(reg.waiting !== w) return;   // inzwischen kam eine noch neuere Version (die meldet sich selbst)
+      if(grund) sperre(grund, function(){ uebernehmen(reg); });
+      else hinweis('Update verfügbar.', 'Neu laden', function(){ uebernehmen(reg); });
+    });
   }
 
   navigator.serviceWorker.addEventListener('controllerchange', function(){
     if(!hatte){ hatte = true; return; }   // allererste Installation: nichts neu laden
-    if(angefordert) location.reload();
-    else hinweis('Die App wurde in einem anderen Fenster aktualisiert.', 'Neu laden', function(){ location.reload(); });
+    if(angefordert){ location.reload(); return; }
+    pflichtGrund(navigator.serviceWorker.controller).then(function(grund){
+      if(grund) sperre(grund, function(){ location.reload(); });
+      else hinweis('Die App wurde in einem anderen Fenster aktualisiert.', 'Neu laden', function(){ location.reload(); });
+    });
   });
   navigator.serviceWorker.register('./sw.js').then(function(reg){
     wartet(reg);
