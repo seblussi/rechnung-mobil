@@ -369,7 +369,8 @@ function erstelleKern(deps) {
     return alle.map((e) => Object.assign({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
-    }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {}))
+    }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
+      e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
@@ -778,10 +779,15 @@ function erstelleKern(deps) {
       const iban = fpIban ? zahlRef('iban|' + fpIban) : '';
       const summe = await sepaSummen(kid, iban, ref);
       const frei = Math.max(0, sepaLimit() - Math.max(summe.konto, summe.iban));
-      const sofort = Math.min(betrag, frei), rest = betrag - sofort;
+      // Wunsch 03.12.2026: ueber dem Limit (IBAN schon ueber ein anderes Konto ausgeschoepft) nicht vormerken, sondern
+      // sofort erstatten -- wer Guthaben braucht, nimmt dann Karte oder PayPal (vorher laesst sich die IBAN nicht erkennen)
+      if (betrag > frei) {
+        if (pi) await stripeErstatten(pi, log);
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'z-' + ref, art: 'zahlung-erstattet', grund: 'sepa-limit', betrag: 0, gesperrt: betrag, zeit, seiten: 0, ref: '', status: 'ok', test });
+        return { status: 200, body: 'erstattet' };
+      }
       await speicher().anlegen({ partitionKey: 'sepa', rowKey: ref, art: 'sepa', betrag, zeit, seiten: 0, ref: '', status: 'ok', test, konto: kid, iban, pi: pi ? zahlRef(pi) : '' });
-      if (rest > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'v-' + ref, art: 'sepa-vorgemerkt', betrag: 0, gesperrt: rest, freiAb: new Date(jetzt() + SEPA_FENSTER_MS).toISOString(), pi: pi ? zahlRef(pi) : '', zeit, seiten: 0, ref: '', status: 'ok', test });
-      if (sofort > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag: sofort, zeit, seiten: 0, ref: '', status: 'ok', test, sepa: true });
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag, zeit, seiten: 0, ref: '', status: 'ok', test, sepa: true });
       return { status: 200, body: 'ok' };
     } catch (err) {
       log('Stripe: Gutschrift fehlgeschlagen');

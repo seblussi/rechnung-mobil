@@ -263,6 +263,15 @@ module.exports = async ({ browser, basis, pr })=>{
     if(B) await p.screenshot({ path: B + '/kecht_vorgemerkt.png' });
     await speicher.loeschen(kid, 'v-test'); env.PAYPAL_AB_CENT = '0';
   }
+  // Wunsch 03.12.2026: SEPA ueber dem IBAN-Limit wird erstattet -> Hinweis im Konto, Bewegung erklaert
+  { const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
+    await speicher.anlegen({ partitionKey: kid, rowKey: 'z-test', art: 'zahlung-erstattet', grund: 'sepa-limit', betrag: 0, gesperrt: 2000, zeit: new Date().toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
+    const t = await p.evaluate(()=> document.getElementById('app').textContent);
+    pr('SEPA über dem IBAN-Limit: Hinweis „erstattet … Karte, Apple Pay, Google Pay oder PayPal“ und erklärte Bewegung', /Deine SEPA-Zahlung über 20,00 € wurde erstattet/.test(t) && /Zahlung 20,00 € erstattet – SEPA-Limit dieser IBAN erreicht/.test(t), t.slice(0, 400));
+    if(B) await p.screenshot({ path: B + '/kecht_sepa_erstattet.png' });
+    await speicher.loeschen(kid, 'z-test');
+  }
   // Wunsch 03.12.2026: Betreiber sperrt ein Konto in der Statistik; das Konto zeigt die Sperre, kein Aufladen mehr
   { const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
     await p.evaluate(()=>{ LS.set('betreiber_statistik_schluessel', 'stat-1'); ansichtBetreiberStatistik(); });
