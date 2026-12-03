@@ -67,6 +67,8 @@ if [ "$AENDERN" = "1" ]; then
   vorab PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0
   vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0
   vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0
+  vorab EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
+  vorab EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0
   vorab FIRMA_NAME "Firmenname fuer die Belege" 0
   vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
@@ -455,7 +457,8 @@ function erstelleKern(deps) {
       try { r = await lxpWeiter('printjobs', 'POST', { auth: lxpAuth(test), letter }); }
       catch (e) { await speicher().loeschen(kid, rk); log('LetterXpress nicht erreichbar'); return json(502, cors, { fehler: 'LetterXpress nicht erreichbar: ' + e.message }); }
       if (!lxpOk(r.status, r.j)) { await speicher().loeschen(kid, rk); return mitKonto(r, cors, { preis: 0, guthaben: stand + preis }); }
-      await speicher().aendern({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) });
+      const ek = lxpPreisCent(r.j);
+      await speicher().aendern(Object.assign({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) }, ek ? { einkauf: ek } : {}));
       await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
       return mitKonto(r, cors, { preis, seiten, guthaben: stand });
     }
@@ -657,7 +660,7 @@ function erstelleKern(deps) {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(),
           sepaLimit: sepaLimit(), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit() - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
-          gesperrt: await kontoGesperrt(kid)
+          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12)
         });
       }
       if (aktion === 'aufladen') {
@@ -999,6 +1002,23 @@ function erstelleKern(deps) {
     return { ok: true, kennung: kid.slice(0, 12), gesperrt: !aufheben, zahlungsmittel: n };
   }
 
+  // Wunsch 03.12.2026: Kosten bei LetterXpress je Brief -- aus der Antwort (Preisfeld in EUR), sonst aus den
+  // Einstellungen EINKAUF_BRIEF_CENT / EINKAUF_SEITE_CENT (Brief inkl. 1 Seite / je weitere Seite)
+  function lxpPreisCent(j) {
+    const d = j && (j.data || j);
+    if (!d || typeof d !== 'object') return 0;
+    for (const k of ['price', 'costs', 'cost', 'amount', 'preis']) {
+      const v = d[k] != null && typeof d[k] === 'object' ? (d[k].total != null ? d[k].total : d[k].gross) : d[k];
+      const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v;
+      if (typeof n === 'number' && isFinite(n) && n > 0 && n < 100) return Math.round(n * 100);
+    }
+    return 0;
+  }
+  function einkaufGeschaetzt(seiten) {
+    const b = ganz(env.EINKAUF_BRIEF_CENT, 0), sz = ganz(env.EINKAUF_SEITE_CENT, 0);
+    return b ? b + Math.max(0, (+seiten || 1) - 1) * sz : 0;
+  }
+
   // ---------- anonyme Statistik fuer den Betreiber ----------
   async function statistikBerechnen(log) {
     const alle = await speicher().alle();
@@ -1032,6 +1052,18 @@ function erstelleKern(deps) {
       else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
     for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) konten[e.rowKey].gesperrt = true;
+    // Wunsch 03.12.2026: Umsatz, verbraucht, offen, Kosten bei LetterXpress, Gewinn (ohne Testbuchungen)
+    const echt = alle.filter((e) => /^[0-9a-f]{64}$/.test(e.partitionKey) && !e.test && e.status !== 'vorgemerkt');
+    const storniert = new Set(echt.filter((e) => e.art === 'storno').map((e) => e.partitionKey + '|' + e.ref));
+    const summe = (f) => echt.filter(f).reduce((x, e) => x + (+e.betrag || 0), 0);
+    const eingezahlt = summe((e) => e.art === 'aufladung');
+    const zurueck = -summe((e) => e.art === 'rueckbuchung' || e.art === 'rueckbuchung-aufgehoben' || e.art === 'erstattung');
+    const verbraucht = -summe((e) => e.art === 'brief' || e.art === 'storno');
+    const briefeOk = echt.filter((e) => e.art === 'brief' && !storniert.has(e.partitionKey + '|' + e.ref));
+    let einkauf = 0, geschaetzt = 0, unbekannt = 0;
+    for (const b of briefeOk) { if (+b.einkauf > 0) einkauf += +b.einkauf; else { const g = einkaufGeschaetzt(b.seiten); if (g) { einkauf += g; geschaetzt++; } else unbekannt++; } }
+    const finanzen = { eingezahlt, zurueckgebucht: zurueck, umsatz: eingezahlt - zurueck, verbraucht, offen: eingezahlt - zurueck - verbraucht,
+      briefe: briefeOk.length, einkauf, einkaufGeschaetzt: geschaetzt, einkaufUnbekannt: unbekannt, gewinn: unbekannt ? null : verbraucht - einkauf };
     for (const e of alle) if (e.partitionKey === 'notiz' && konten[e.rowKey]) konten[e.rowKey].notiz = e.text || '';
     let lxpGuthaben = null;
     try {
@@ -1042,6 +1074,7 @@ function erstelleKern(deps) {
       stand: new Date(jetzt()).toISOString(),
       konten: liste_.length,
       guthabenSumme: liste_.reduce((x, k) => x + k.guthaben, 0),   // offenes Guthaben aller Nutzer (Verbindlichkeit)
+      finanzen,
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_,
@@ -1343,6 +1376,8 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   [ -n "$(einst PAYPAL_CLIENT_ID)" ] && echo "   PayPal-Zugang geprueft: ok."
   frage PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 150
   frage PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 10
+  frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
+  frage EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
   frage FIRMA_NAME "Firmenname fuer die Belege" 0
   frage FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0

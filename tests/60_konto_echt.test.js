@@ -285,9 +285,15 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate((k)=>{ const f = document.querySelector('[data-notiz="' + k + '"]'); f.value = 'Testnotiz: Rücklastschrift'; f.dispatchEvent(new Event('change')); }, kid.slice(0, 12));
     await p.waitForTimeout(800);
     pr('Statistik: Notiz je Konto wird gespeichert', (await speicher.partition('notiz')).some((e)=> e.rowKey === kid && e.text === 'Testnotiz: Rücklastschrift'));
+    const fin = await p.evaluate(()=> app.textContent);
+    pr('Statistik: Umsatz, verbraucht, noch offen, LetterXpress-Kosten, Gewinn; Suche nach Kundennummer', /Umsatz und Gewinn/.test(fin) && /verbraucht/.test(fin) && /noch offen/.test(fin) && /Kosten bei LetterXpress/.test(fin) && /Gewinn/.test(fin), fin.slice(0, 200));
+    await p.evaluate(()=>{ const su = document.getElementById('bsSuche'); su.value = 'zzzz0000'; su.dispatchEvent(new Event('input')); });
+    pr('Suche blendet nicht passende Konten aus', await p.evaluate(()=> [...document.querySelectorAll('.bs-tab tbody tr')].some(tr=> tr.querySelector('[data-sperre]') && tr.style.display === 'none')));
+    await p.evaluate(()=>{ const su = document.getElementById('bsSuche'); su.value = ''; su.dispatchEvent(new Event('input')); });
     if(B) await p.screenshot({ path: B + '/kecht_sperre_statistik.png' });
     await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
     const kg = await p.evaluate(()=> ({ t: document.getElementById('app').textContent, auf: !!document.getElementById('ktAufladen') }));
+    pr('Konto zeigt die Kundennummer (gleich der Kennung in der Statistik)', await p.evaluate((k)=> (document.querySelector('.kt-kennung') || {}).textContent === k.replace(/(.{4})(?=.)/g, '$1-'), kid.slice(0, 12)));
     pr('Gesperrtes Konto: Hinweis, kein Aufladen-Knopf', /Dieses Konto ist gesperrt/.test(kg.t) && !kg.auf, kg.t.slice(0, 200));
     if(B) await p.screenshot({ path: B + '/kecht_sperre_konto.png' });
     await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> !!document.querySelector('[data-sperre]'), null, { timeout: 8000 }).catch(()=>{});
