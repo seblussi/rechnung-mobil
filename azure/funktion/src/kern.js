@@ -127,6 +127,8 @@ function erstelleKern(deps) {
   const stripeAn = () => !!(env.STRIPE_GEHEIM && env.STRIPE_WEBHOOK_GEHEIM);
   const paypalAn = () => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_GEHEIM);
   const paypalBasis = () => (env.PAYPAL_MODUS === 'live' ? PAYPAL.live : PAYPAL.sandbox);
+  // Zahlarten bei Stripe, die die App einzeln anbietet (Wunsch 03.12.2026); muessen im Stripe-Dashboard aktiv sein
+  const stripeArten = () => liste(env.STRIPE_ARTEN || 'card,sepa_debit').filter((a) => ['card', 'sepa_debit'].includes(a));
   const zahlarten = () => [].concat(paypalAn() ? ['paypal'] : [], stripeAn() ? ['stripe'] : []);
   const testmodus = () => (stripeAn() && /^sk_test_/.test(String(env.STRIPE_GEHEIM))) || (paypalAn() && env.PAYPAL_MODUS !== 'live');
   const kontoBereit = () => !!(env.LXP_BENUTZER && env.LXP_APIKEY && (stripeAn() || paypalAn()) && env.KONTO_SPEICHER);
@@ -486,7 +488,7 @@ function erstelleKern(deps) {
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(),
+          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin()
         });
@@ -515,6 +517,11 @@ function erstelleKern(deps) {
           if (!p.ok || !link) { log('PayPal: Bestellung nicht angelegt (' + p.status + ')'); return json(502, cors, { status: 502, message: 'PayPal gerade nicht erreichbar.' }); }
           return json(200, cors, { url: link.href, bestellung: p.j.id });
         }
+        // einzeln gewaehlte Zahlart (neue App); ohne Angabe wie bisher alle im Dashboard freigeschalteten
+        const methode = daten.methode ? String(daten.methode) : '';
+        if (methode && !stripeArten().includes(methode)) return json(400, cors, { status: 400, message: 'Diese Zahlart ist nicht eingerichtet.' });
+        const sepaZuViel = betrag > sepaLimit(alpha) - (await sepaSummen(kid)).konto || await sepaGesperrt(kid);
+        if (methode === 'sepa_debit' && sepaZuViel) return json(400, cors, { status: 400, message: 'SEPA ist für diesen Betrag nicht möglich – bitte Karte, Apple Pay, Google Pay oder PayPal nehmen.' });
         const r = await holeFetch()(STRIPE + '/v1/checkout/sessions', {
           method: 'POST',
           headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
@@ -523,11 +530,11 @@ function erstelleKern(deps) {
             success_url: zurueck + '#konto-bezahlt', cancel_url: zurueck + '#konto-abgebrochen',
             line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: betrag, product_data: { name: 'Guthaben Briefversand' } } }],
             // ueber dem SEPA-Limit des Kontos: nur Karte (mit Apple Pay/Google Pay), sonst die im Dashboard freigeschalteten Zahlarten
-            ...(betrag > sepaLimit(alpha) - (await sepaSummen(kid)).konto || await sepaGesperrt(kid) ? { payment_method_types: ['card'] } : {}),
+            ...(methode ? { payment_method_types: [methode] } : sepaZuViel ? { payment_method_types: ['card'] } : {}),
             metadata: Object.assign({ konto: kid, betrag: betrag }, alpha ? { alpha: '1' } : {}),
             payment_intent_data: { metadata: { konto: kid } },
             // Wunsch 03.12.2026: SEPA braucht 2-3 Arbeitstage bis zur Gutschrift
-            custom_text: { submit: { message: 'SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen.' } }
+            ...(methode === 'card' ? {} : { custom_text: { submit: { message: 'SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen.' } } })
           })
         });
         const j = await r.json().catch(() => null);

@@ -75,13 +75,20 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> document.getElementById('ktAufladen').click()); await p.waitForTimeout(300);
   await p.evaluate(()=> document.querySelector('[data-b="2000"]').click());
   k = await p.evaluate(()=> ({ arten: [...document.querySelectorAll('[data-art]')].map(b=> b.dataset.art), knopf: document.getElementById('ktZahlen').textContent }));
-  pr('Aufladen: Auswahl PayPal oder Karte/SEPA/Apple/Google Pay', k.arten.join() === 'paypal,stripe' && /mit PayPal bezahlen/.test(k.knopf), k);
-  await p.evaluate(()=> document.querySelector('[data-art="stripe"]').click());
+  pr('Aufladen: jede Zahlart einzeln (Karte, SEPA, PayPal), Karte vorgewählt', k.arten.join() === 'karte,sepa,paypal' && /20,00 € mit Karte bezahlen/.test(k.knopf), k);
+  await p.evaluate(()=>{ window.ApplePaySession = function(){}; });
+  await p.evaluate(async ()=> ansichtKontoAufladen(await kontoAnfrage('stand'))); await p.waitForTimeout(200);
+  await p.evaluate(()=> document.querySelector('[data-b="2000"]').click());
+  k = await p.evaluate(()=> ({ arten: [...document.querySelectorAll('[data-art]')].map(b=> b.dataset.art) }));
+  pr('Apple-Gerät: Apple Pay als eigene Zeile oben', k.arten.join() === 'applepay,karte,sepa,paypal', k);
+  if(B) await p.screenshot({ path: B + '/kecht_zarten_apple.png' });
+  await p.evaluate(()=>{ delete window.ApplePaySession; });
+  await p.evaluate(()=> document.querySelector('[data-art="karte"]').click());
   if(B) await p.screenshot({ path: B + '/kecht_2.png' });
   await p.evaluate(()=> document.getElementById('ktZahlen').click());
   for(let i = 0; i < 30 && !stripeAufgerufen; i++) await p.waitForTimeout(100);
   const offen = await p.evaluate(()=> LS.get('konto_zahlung_offen', null));
-  pr('Aufladen öffnet die Stripe-Seite (20 €, Rücksprung zur App)', /checkout\.stripe\.com/.test(stripeAufgerufen) && stripeSitzung && stripeSitzung.get('line_items[0][price_data][unit_amount]') === '2000' && /#konto-bezahlt$/.test(stripeSitzung.get('success_url')) && offen && offen.betrag === 2000, { stripeAufgerufen, offen });
+  pr('Aufladen öffnet die Stripe-Seite (20 €, nur Karte, Rücksprung zur App)', /checkout\.stripe\.com/.test(stripeAufgerufen) && stripeSitzung && stripeSitzung.get('payment_method_types[0]') === 'card' && stripeSitzung.get('line_items[0][price_data][unit_amount]') === '2000' && /#konto-bezahlt$/.test(stripeSitzung.get('success_url')) && offen && offen.betrag === 2000, { stripeAufgerufen, offen });
 
   // Stripe bestaetigt (Webhook), Rueckkehr in die App
   const kid = stripeSitzung.get('metadata[konto]');
@@ -245,7 +252,7 @@ module.exports = async ({ browser, basis, pr })=>{
     if(B) await p.screenshot({ path: B + '/kecht_rueckbuchung.png' });
     await p.evaluate(()=> document.getElementById('ktAufladen').click()); await p.waitForTimeout(400);
     const se = await p.evaluate(()=> document.getElementById('app').textContent);
-    pr('Aufladen: Hinweis SEPA in der Regel 2–3 Arbeitstage (ohne Empfehlung einer nicht angebotenen Zahlart)', /SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(se) && !/Echtzeitüberweisung|Sofortzahlung/.test(se), se.slice(0, 300));
+    pr('Aufladen: Hinweis SEPA in der Regel 2–3 Arbeitstage (ohne Empfehlung einer nicht angebotenen Zahlart)', /SEPA-Lastschrift\s*Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(se) && !/Echtzeitüberweisung|Sofortzahlung/.test(se), se.slice(0, 300));
     if(B) await p.screenshot({ path: B + '/kecht_sepa.png' });
     await speicher.loeschen(kid, 'r-test');
   }
@@ -254,13 +261,13 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1200);
     await p.evaluate(()=> document.getElementById('ktAufladen').click()); await p.waitForTimeout(500);
     const z = async (b)=>{ await p.evaluate((b)=> document.querySelector('[data-b="' + b + '"]').click(), b); await p.waitForTimeout(150);
-      return p.evaluate(()=> ({ arten: [...document.querySelectorAll('[data-art]')].map(x=> x.dataset.art), text: document.getElementById('app').textContent, knopf: document.getElementById('ktZahlen').textContent })); };
+      return p.evaluate(()=> ({ arten: [...document.querySelectorAll('[data-art]:not([disabled])')].map(x=> x.dataset.art), aus: [...document.querySelectorAll('[data-art][disabled]')].map(x=> x.dataset.art), text: document.getElementById('app').textContent, knopf: document.getElementById('ktZahlen').textContent })); };
     const z20 = await z(2000);
     if(B) await p.screenshot({ path: B + '/kecht_limit_20.png' });
     const z50 = await z(5000);
     if(B) await p.screenshot({ path: B + '/kecht_limit_50.png' });
-    pr('20 €: kein PayPal (Hinweis „PayPal gibt es ab 25 €“), SEPA möglich', !z20.arten.includes('paypal') && /PayPal gibt es ab 25 €/.test(z20.text) && /Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(z20.text) && !/aufladen$/.test('') , z20);
-    pr('50 €: PayPal wieder da, SEPA mit Hinweis aufs Limit (25 € in 8 Wochen), Karte geht', z50.arten.includes('paypal') && /SEPA ist für diesen Betrag nicht möglich: höchstens 25,00 € per SEPA innerhalb von 8 Wochen/.test(z50.text), z50.text.slice(0, 400));
+    pr('20 €: PayPal ausgegraut („Erst ab 25 €“), SEPA möglich', z20.aus.join() === 'paypal' && /PayPal\s*Erst ab 25\s€/.test(z20.text) && z20.arten.includes('sepa') && /Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(z20.text), z20);
+    pr('50 €: PayPal wieder da, SEPA ausgegraut mit Hinweis aufs Limit (25 € in 8 Wochen), Karte geht', z50.arten.includes('paypal') && z50.arten.includes('karte') && z50.aus.join() === 'sepa' && /Für diesen Betrag nicht möglich: höchstens 25\s€ per SEPA innerhalb von 8 Wochen/.test(z50.text), z50.text.slice(0, 400));
     const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
     await speicher.anlegen({ partitionKey: kid, rowKey: 'v-test', art: 'sepa-vorgemerkt', betrag: 0, gesperrt: 1500, freiAb: new Date(Date.now() + 40 * 864e5).toISOString(), zeit: new Date().toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
     await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
