@@ -42,7 +42,36 @@ echo "Abonnement: $(az account show --query name -o tsv)"
 AENDERN=0
 if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
   read -r -p "Willst du LetterXpress-Zugang, Zahlarten, Preise oder Firmenangaben aendern? [j/N]: " ein < /dev/tty || ein=""
-  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1; echo "Die Fragen dazu kommen in Schritt 6.";; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
+fi
+
+# Wunsch 03.12.2026: bei "j" alle Fragen gleich hier stellen -- danach laeuft das Skript ohne Rueckfrage durch
+# (nur abgelehnte Zugangsdaten werden in Schritt 6 noch einmal abgefragt)
+declare -A VORAB=()
+if [ "$AENDERN" = "1" ]; then
+  vorab() { # vorab NAME "Text" verdeckt(0/1)
+    local ein=""
+    if [ "$3" = "1" ]; then read -r -s -p "   $2 [Enter = unveraendert]: " ein < /dev/tty; echo; else read -r -p "   $2 [Enter = unveraendert]: " ein < /dev/tty; fi
+    ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
+    VORAB[$1]="$ein"
+  }
+  echo "Bitte jetzt alle Angaben (Enter = bleibt, wie es ist):"
+  vorab LXP_BENUTZER "LetterXpress-Benutzername" 0
+  vorab LXP_APIKEY "LetterXpress-API-Key" 1
+  vorab LXP_MODUS "LetterXpress-Modus fuer echte Briefe (live oder test)" 0
+  echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt."
+  vorab STRIPE_GEHEIM "Stripe Secret Key (sk_test_... zum Ausprobieren, sk_live_... echt)" 1
+  vorab PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
+  vorab PAYPAL_GEHEIM "PayPal Secret" 1
+  vorab PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0
+  vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0
+  vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0
+  vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0
+  vorab FIRMA_NAME "Firmenname fuer die Belege" 0
+  vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
+  vorab UST_SATZ "Umsatzsteuersatz in Prozent" 0
+  echo "Danke - das Skript laeuft jetzt ohne weitere Fragen durch."
 fi
 
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
@@ -1256,10 +1285,13 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage() { # frage NAME "Text" verdeckt(0/1) Standard
     local alt; alt="$(einst "$1")"; local ein=""
     if [ "$AENDERN" = "0" ]; then [ -z "$alt" ] && [ -n "${4:-}" ] && setzen "$1" "$4"; return 0; fi
-    local hinweis=""; [ -n "$alt" ] && hinweis=" [Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
-    if [ "$3" = "1" ]; then read -r -s -p "   $2$hinweis: " ein < /dev/tty; echo; else read -r -p "   $2$hinweis: " ein < /dev/tty; fi
-    ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-    [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
+    if [ -n "${VORAB[$1]+x}" ]; then ein="${VORAB[$1]}"   # schon am Anfang gefragt
+    else
+      local hinweis=""; [ -n "$alt" ] && hinweis=" [Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
+      if [ "$3" = "1" ]; then read -r -s -p "   $2$hinweis: " ein < /dev/tty; echo; else read -r -p "   $2$hinweis: " ein < /dev/tty; fi
+      ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+      [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
+    fi
     if [ -n "$ein" ]; then setzen "$1" "$ein"; elif [ -z "$alt" ] && [ -n "${4:-}" ]; then setzen "$1" "$4"; fi
   }
   loeschen() { az functionapp config appsettings delete -g "$RG" -n "$APP" --setting-names "$@" -o none; }
@@ -1278,7 +1310,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage LXP_BENUTZER "LetterXpress-Benutzername" 0
   frage LXP_APIKEY "LetterXpress-API-Key" 1
   frage LXP_MODUS "LetterXpress-Modus fuer echte Briefe (live oder test)" 0 live
-  [ "$AENDERN" = "1" ] && echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt -- nicht gewuenschtes einfach mit Enter ueberspringen."
+  [ "$AENDERN" = "1" ] && [ "${#VORAB[@]}" = "0" ] && echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt -- nicht gewuenschtes einfach mit Enter ueberspringen."
   frage STRIPE_GEHEIM "Stripe Secret Key (sk_test_... zum Ausprobieren, sk_live_... echt)" 1
   frage PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   frage PAYPAL_GEHEIM "PayPal Secret" 1
