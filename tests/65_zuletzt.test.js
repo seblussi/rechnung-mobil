@@ -77,6 +77,11 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> document.querySelector('.fbl-pfeil.rechts').click()); await p.waitForTimeout(800);
   const g3 = await sp();
   pr('Pfeil rechts spult wieder vor', JSON.stringify(g3.keys) === JSON.stringify(g.keys), g3);
+  // Wunsch 03.12.2026: angeklicktes Datum steht in der Mitte der drei Uhren (nicht rechts)
+  await p.evaluate((k)=> document.querySelector('.fbl-leiste [data-fbl="' + CSS.escape(k) + '"]').click(), g3.keys[0]); await p.waitForTimeout(800);
+  const g4 = await sp();
+  pr('Datum in der Leiste angeklickt: dieser Dienst steht in der Mitte', g4.n === 3 && g4.keys[1] === g3.keys[0], { vorher: g3.keys, nachher: g4.keys });
+  await p.evaluate(()=>{ dsDienstWahl = null; ansichtLetzteDienste(); }); await p.waitForTimeout(800);
   // Uhr in einer linken Spalte antippen: oeffnet genau diesen Dienst zum Aendern
   const wahl = await p.evaluate(async ()=>{ const sp0 = document.querySelector('.fbl-spalte'); const key = sp0.dataset.fbluhr; let gesehen = null; const alt = window.fbLetzteBearbeiten;
     window.fbLetzteBearbeiten = ()=>{ gesehen = dsDienstWahl; }; sp0.querySelector('[data-live]').click(); window.fbLetzteBearbeiten = alt; return { key, gesehen }; });

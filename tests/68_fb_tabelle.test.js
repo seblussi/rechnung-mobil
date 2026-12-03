@@ -20,6 +20,20 @@ module.exports = async ({ browser, basis, pr })=>{
   const b = await stand();
   pr('Karte läuft beim Blättern mit (bleibt oben im Bild) und zeigt den Dienst oben', b.oben !== null && b.oben >= 60 && b.oben < 160 && b.an > a.an, { a: { oben: a.oben, an: a.an }, b: { oben: b.oben, an: b.an } });
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/fb_tabelle_pc.png' });
+  // Wunsch 03.12.2026: Tabelle so breit wie Tage/Liste (die Karte waechst mit); LS/PT-Orte im Hintergrund vorladen
+  const breite = await p.evaluate(()=>{ const t = document.querySelector('#fbxInhalt > .fbx-tab').getBoundingClientRect(), m = document.querySelector('.fbx-varianten').getBoundingClientRect(), k = document.getElementById('fbxTabKarte').getBoundingClientRect();
+    return { tab: Math.round(t.width), leiste: Math.round(m.width), karte: Math.round(k.width) }; });
+  pr('Tabelle quer so breit wie die Leiste darüber, Karte mindestens 40 % breit', Math.abs(breite.tab - breite.leiste) < 4 && breite.karte >= breite.tab * 0.4, breite);
+  const vor = await p.evaluate(async ()=>{ let n = 0; const alt = window.geocodeMitOrt; window.geocodeMitOrt = async ()=>{ n++; return { lat: 48.8, lon: 9.2 }; };
+    window.__fbVorladenTest = true; const box = document.getElementById('fbxTabKarte');
+    const buch = { dienste: [{ tag: new Date(), faelle: [{ art: 'ls', name: 'A', adr: 'Hauptstr. 1, 70173 Stuttgart' }, { art: 'pt', name: 'B', adr: 'Bahnhofstr. 2, 70173 Stuttgart' }, { art: 'gkv', name: 'C' }] },
+      { tag: new Date(), faelle: [{ art: 'pt', name: 'D', adr: 'Ring 3, 70173 Stuttgart' }] }] };
+    try{ await fbTabelleOrteVorladen(buch, box); } finally { window.geocodeMitOrt = alt; window.__fbVorladenTest = false; }
+    return { n, mitGeo: buch.dienste.flatMap(d=> d.faelle).filter(f=> f.geo).length, lsDaten: Object.keys(localStorage).filter(k=> /geo|adr/i.test(k)).length }; });
+  const gc = await p.evaluate(async ()=>{ let n = 0; const alt = window.geocode; window.geocode = async ()=>{ n++; return { lat: 48.7, lon: 9.1 }; };
+    try{ const a = await geocodeMitOrt('Teststr. 9,  70173 Stuttgart'); const b = await geocodeMitOrt('teststr. 9, 70173 stuttgart'); return { n, gleich: a.lat === b.lat, ls: Object.keys(localStorage).filter(k=> /teststr/i.test(localStorage.getItem(k) || '')).length }; } finally { window.geocode = alt; } });
+  pr('Ortssuche merkt sich gefundene Orte für die Sitzung (zweites Mal ohne Netz), nichts im Gerätespeicher', gc.n === 1 && gc.gleich && gc.ls === 0, gc);
+  pr('Tabelle lädt die LS/PT-Orte im Hintergrund vor (nur im Arbeitsspeicher, GKV ausgelassen)', vor.n === 3 && vor.mitGeo === 3, vor);
   // Handy quer (Fix 02.12.2026): Kopfzeile scrollt weg -- Karte klebt trotzdem oben und wechselt mit dem Dienst
   await p.setViewportSize({ width: 851, height: 393 }); await p.waitForTimeout(800);
   await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(600); const h0 = await stand();
