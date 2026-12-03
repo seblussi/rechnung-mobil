@@ -14,9 +14,18 @@
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
 const CACHE_NAME = 'rechnungserfassung-v540';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
+// Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
+// werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
+// Läuft auf einem Gerät eine ältere Version, sperrt die App, sobald dieses Update geladen ist: nur „Jetzt aktualisieren“.
+// 0 = keine Pflicht. Für eine solche Veröffentlichung: PFLICHT_AB = die neue Nummer aus CACHE_NAME, PFLICHT_GRUND kurz
+// (wird angezeigt). Bei späteren normalen Veröffentlichungen beides stehen lassen: wer die Pflicht-Version übersprungen
+// hat, muss trotzdem aktualisieren.
+const PFLICHT_AB = 0;
+const PFLICHT_GRUND = '';
+const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'dEHWoS8MpKr1EuOkI1weazjGYCt/6TEkQ787u4QDtTs=',
+  './Rechnungserfassung_Mobil.html': 'J+ETrgAyGFZJeGhvTthu3lj1eihy5U2Uf+ODp3ymZwM=',
   './manifest.json': 'oGmycJijIIy67JQt2/9DPvS7LFo04ldRKRTIcpUcfxY=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ERWwgEmLebC0tiHdPfR4sKmxA19dB21XQdGIjwaSO4Q=',
@@ -79,6 +88,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('message', (event) => {
   if(event.data === 'update-uebernehmen') self.skipWaiting();
+  // die Seite fragt nach Versionsnummer und Pflicht-Update (Antwort über den mitgeschickten Kanal)
+  if(event.data === 'version?' && event.ports && event.ports[0]) event.ports[0].postMessage({ nr: VERSION_NR, pflichtAb: PFLICHT_AB, grund: PFLICHT_GRUND });
 });
 
 self.addEventListener('activate', (event) => {
