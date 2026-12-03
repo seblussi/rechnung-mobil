@@ -9,7 +9,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const a = await p.evaluate(()=>{ const titel = [...document.querySelectorAll(".gkv-abschnitt > .trennlinie")].map(x=> x.textContent);
     const km = document.getElementById("gkvKmBtn"), doku = document.getElementById("gkvDokuBox"), hin = document.getElementById("gkvHinweise"), summe = document.querySelector(".gkv-summe-leiste");
     const nach = (x, y)=> !!(x && y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING));
-    return { titel, leist: !!document.getElementById("gkvLeistTitel"), kmWeg: !!km && km.hidden && km.offsetParent === null, karte: (document.getElementById("gkvKarteBtn") || {}).textContent,
+    return { titel, leist: !!document.getElementById("gkvLeistTitel"), kmWeg: !!km && km.hidden && km.offsetParent === null, karte: (document.getElementById("gkvKarteBtn") || {}).hidden, symbole: document.querySelectorAll(".gkv-abschnitt .dz-feld .dz-symbol").length, datumLeer: document.getElementById("gkvDatumText").value === "" && document.getElementById("gkvZeitText").value === "",
       dokuUnten: nach(hin, doku) && nach(doku, summe), schnell: { foto: !!document.querySelector("#gkvDokuBox input[data-dokuschnell=foto][capture]"), text: !!document.querySelector("#gkvDokuBox [data-dokuschnell=text]") },
       eineZeile: (()=>{ const k = document.getElementById("btnDoku").getBoundingClientRect(), s = document.querySelector("#gkvDokuBox .doku-schnell").getBoundingClientRect(); return Math.abs(k.top - s.top) < 8 && s.left >= k.right; })() }; });
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_oben.png" }); await p.evaluate(()=> document.getElementById("gkvDokuBox").scrollIntoView({ block: "center" })); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + "/gkv_maske_doku.png" }); }
@@ -37,7 +37,8 @@ module.exports = async ({ browser, basis, pr })=>{
     const b = rb.querySelector('.gkv-stufen [data-stufe]:not(.an)'); if(b) b.click(); await new Promise(r=> setTimeout(r, 300));
     return Object.assign(vorher, { gewaehlt: !!document.querySelector('#gkvListe [data-k="weg"].an'), stufeAn: !!document.querySelector('#gkvAdrBlock .gkv-stufen .an') }); });
   pr("Routenberechnung zeigt nur die km-Stufen, die Wegepauschale steht bei den Rechnungspositionen", wg.stufen >= 4 && !wg.posInRoute && wg.posInListe && wg.gewaehlt && wg.stufeAn, wg);
-  pr("„Wegegeld ermitteln“ entfällt, Karte heißt „Auf der Karte suchen“", a.kmWeg && /Auf der Karte suchen/.test(a.karte || ""), a);
+  pr("„Wegegeld ermitteln“ und „Auf der Karte suchen“ entfallen (kleine Karte unter den km-Stufen)", a.kmWeg && a.karte === true, a);
+  pr("Datum/Uhrzeit mit Kalender- und Uhr-Symbol, bei neuem Fall leer", a.symbole === 2 && a.datumLeer, a);
   pr("Dokumentation ganz unten (nach den Leistungen, vor der Summe) mit Kamera und Notiz rechts daneben", a.dokuUnten && a.schnell.foto && a.schnell.text && a.eineZeile, a);
   // Notiz: oeffnet die Dokumentation mit dem Cursor im Notizfeld
   await p.evaluate(()=> document.querySelector("#gkvDokuBox [data-dokuschnell=text]").click()); await p.waitForTimeout(900);

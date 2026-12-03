@@ -12,16 +12,18 @@ module.exports = async ({ browser, basis, pr })=>{
     return { titel, datumInPos: !!(pos && pos.querySelector('#txtDatum')), betragVersteckt: (document.getElementById('txtBetrag') || {}).type, leiste: !!leiste, knopfInLeiste: !!(leiste && leiste.querySelector('#btnSpeichern')), summe: (document.getElementById('maskeSumme') || {}).textContent }; });
   const geb = await p.evaluate(()=>{ const ids = [...document.querySelectorAll('#txtName, #txtGeda, #txtPAdresse1')].map(x=> x.id); return ids.join(','); });
   pr('Geburtsdatum direkt nach dem Namen, vor der Adresse', geb === 'txtName,txtGeda,txtPAdresse1', geb);
-  // Wunsch 02.12.2026: PT „Hausbesuch“ wie GKV -- Datum und Uhrzeit nebeneinander als Kalender/Uhr
-  const dz = await p.evaluate(()=>{ const wd = document.getElementById('ptDatumWahl'), wz = document.getElementById('ptZeitWahl'); if(!wd || !wz) return null;
-    const neben = Math.abs(wd.getBoundingClientRect().top - wz.getBoundingClientRect().top) < 4 && wz.getBoundingClientRect().left > wd.getBoundingClientRect().right;
-    const d = document.getElementById('txtDatumExcel'), z = document.getElementById('txtZeitLS');
-    d.value = '05.11.2026'; z.value = '7:05'; const gespiegelt = wd.value === '2026-11-05' && wz.value === '07:05';
-    wd.value = '2026-12-24'; wd.dispatchEvent(new Event('change')); wz.value = '21:30'; wz.dispatchEvent(new Event('change'));
-    return { typen: wd.type + '/' + wz.type, neben, gespiegelt, zurueck: d.value + ' ' + z.value, versteckt: d.hidden && z.hidden,
-      labels: [...document.querySelectorAll('.pt-dz-zeile label')].map(l=> l.textContent).join('/') }; });
-  if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.screenshot({ path: process.env.ZIEL + '/pt_hausbesuch.png', clip: { x: 0, y: 0, width: 412, height: 420 } }); }
-  pr('PT: Datum und Uhrzeit nebeneinander (Kalender/Uhr), in beide Richtungen mit den Textfeldern verbunden', !!dz && dz.typen === 'date/time' && dz.neben && dz.gespiegelt && dz.zurueck === '24.12.2026 21:30' && dz.versteckt && dz.labels === 'Datum/Uhrzeit', dz);
+  // Wunsch 02./03.12.2026: Datum und Uhrzeit nebeneinander, links tippen (Zahlentastatur), rechts Kalender/Uhr-Symbol
+  const dz = await p.evaluate(()=>{ const d = document.getElementById('txtDatumExcel'), z = document.getElementById('txtZeitLS'); if(!d || !z) return null;
+    const neben = Math.abs(d.getBoundingClientRect().top - z.getBoundingClientRect().top) < 4 && z.getBoundingClientRect().left > d.getBoundingClientRect().right;
+    const leer = d.value === '' && z.value === '';
+    const symbole = [...document.querySelectorAll('.pt-dz-zeile .dz-symbol')].map(b=> b.getAttribute('aria-label')).join('/');
+    const tast = d.inputMode + '/' + z.inputMode;
+    d.value = '24122026'; d.dispatchEvent(new Event('blur')); z.value = '930'; z.dispatchEvent(new Event('blur'));
+    const formatiert = d.value + ' ' + z.value;
+    const n = d.closest('.dz-feld').querySelector('.dz-native'); n.value = '2026-11-05'; n.dispatchEvent(new Event('change'));
+    return { neben, leer, symbole, tast, formatiert, kalender: d.value, labels: [...document.querySelectorAll('.pt-dz-zeile label')].map(l=> l.textContent).join('/') }; });
+  if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.screenshot({ path: process.env.ZIEL + '/pt_einsatz.png', clip: { x: 0, y: 0, width: 412, height: 420 } }); }
+  pr('PT: Datum/Uhrzeit nebeneinander, leer, Zahlentastatur, Kalender/Uhr-Symbol; Ziffern werden zu TT.MM.JJJJ bzw. HH:MM', !!dz && dz.neben && dz.leer && dz.symbole === 'Kalender öffnen/Uhr öffnen' && dz.tast === 'numeric/numeric' && dz.formatiert === '24.12.2026 09:30' && dz.kalender === '05.11.2026' && dz.labels === 'Datum/Uhrzeit', dz);
   pr('PT: Routenberechnung vor der Diagnose', a.titel.indexOf('Routenberechnung') >= 0 && a.titel.indexOf('Routenberechnung') < a.titel.indexOf('Diagnose (ICD-Suche)'), a.titel);
   pr('Kein Abschnitt „Rechnungsstellung“; Rechnungsdatum steht bei den Rechnungspositionen', !a.titel.includes('Rechnungsstellung') && a.datumInPos && a.betragVersteckt === 'hidden', a);
   // Betrag folgt der Auswahl

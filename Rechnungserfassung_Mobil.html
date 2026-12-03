@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-bQoeJcESuJf1ucm97c8Axfq0voq4sEq1UYyBByQe1qE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-2nJgMoQkQUQEik+0EH+GYVVKfS8J2PCAiOhW1vXpaOY=' 'sha256-nFfghTOLslqnxr7IqD615mvzRDhRelebD8aRCH7QoAI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -815,7 +815,14 @@ try{
   .nfp-knoepfe .nfp-ok{margin-left:auto;}
   body.nfp-offen{overflow:hidden;}
   .gkv-zeile{display:flex; gap:10px;}
-  .pt-dz-zeile{display:flex; gap:10px;} .pt-dz-zeile .feld{flex:1 1 0; min-width:0;} .pt-dz-zeile input{width:100%; box-sizing:border-box;}
+  .pt-dz-zeile{display:flex; gap:10px;}
+  .dz-feld{position:relative; display:flex; align-items:stretch; border:1px solid var(--rand); border-radius:8px; background:var(--karte); overflow:hidden;}
+  .dz-feld:focus-within{border-color:var(--akzent, #2c3e50);} .dz-feld:has(.pflichtfeld-fehlt){border:2px solid var(--fehler, #c0392b);}
+  .dz-feld > input[type=text]{flex:1 1 auto; min-width:0; border:0 !important; outline:0; box-shadow:none !important; margin:0 !important; background:transparent !important; border-radius:0 !important;}
+  .dz-strich{flex:0 0 1px; background:var(--rand); margin:7px 0;}
+  .dz-symbol{flex:0 0 42px; display:flex; align-items:center; justify-content:center; border:0; background:none; padding:0; margin:0; cursor:pointer; color:var(--text);}
+  .dz-symbol svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round;}
+  .dz-native{position:absolute; right:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0; margin:0;} .pt-dz-zeile .feld{flex:1 1 0; min-width:0;} .pt-dz-zeile input{width:100%; box-sizing:border-box;}
   .feld.pt-dz-quelle{margin-bottom:0;} .feld.pt-dz-quelle .warnhinweis:empty{display:none;}
   .gv-fall .gv-fotos{flex:0 0 auto; align-self:center; cursor:pointer;}
   .gv-fall.mit-fotos{grid-template-columns:44px minmax(0, 1fr) auto auto;}   /* Foto-Symbol als eigene Spalte, Betrag bleibt in der Zeile (Fix 02.12.2026) */
@@ -1750,6 +1757,7 @@ try{
   body.design-klinik .trennlinie{background:var(--karte); color:var(--text-schwach); border-bottom:1px solid var(--rand); border-radius:14px 14px 0 0; font-size:11.5px; letter-spacing:.08em;}
   body.design-klinik .maske.pt .abschnitt .trennlinie{background:var(--karte); color:var(--pt-farbe);}
   body.design-klinik .maske.ls .abschnitt .trennlinie{background:var(--karte); color:var(--ls-farbe);}
+  body.design-klinik .gkv-abschnitt > .trennlinie, body.design-klinik .gkv-leist-titel{background:var(--karte); color:#7d4e9e;}   /* GKV-Lila (Wunsch 03.12.2026) */
   body.design-klinik .abschnitt.einklappbar > .trennlinie:focus-visible{outline-color:var(--ls-farbe);}
   body.design-klinik .btn-sekundaer{border-radius:12px;}
   body.design-klinik .btn-primaer{border-radius:12px; background:var(--ds-primaer); color:var(--ds-primaer-text);}
@@ -1833,6 +1841,7 @@ try{
   body.design-nacht header .zurueck, body.design-nacht header .zahnrad{color:var(--text); min-width:44px; min-height:44px;}
   body.design-nacht .abschnitt{border-radius:20px; box-shadow:none; background:var(--karte);}
   body.design-nacht .trennlinie, body.design-nacht .maske.pt .abschnitt .trennlinie, body.design-nacht .maske.ls .abschnitt .trennlinie{background:#10172a; color:var(--text-schwach); border-bottom:1px solid var(--rand); border-radius:19px 19px 0 0; letter-spacing:.1em; font-weight:600;}
+  body.design-nacht .gkv-abschnitt > .trennlinie, body.design-nacht .gkv-leist-titel{background:#10172a; color:#c9a5e3;}
   body.design-nacht .maske.pt .abschnitt .trennlinie{color:var(--ds-pt-hell);} body.design-nacht .maske.ls .abschnitt .trennlinie{color:var(--ds-ls-hell);}
   body.design-nacht .btn-sekundaer{border-radius:16px; background:var(--karte); border-color:var(--rand);}
   body.design-nacht .btn-primaer, body.design-nacht .maske.pt .btn-primaer, body.design-nacht .maske.ls .btn-primaer{background:var(--ds-akzent); color:#1a1206; border-radius:28px; font-weight:700;}
@@ -1955,6 +1964,7 @@ try{
   body.design-einhand main{padding:12px 16px 24px;}
   body.design-einhand .abschnitt{border:0; border-radius:22px; box-shadow:none;}
   body.design-einhand .trennlinie, body.design-einhand .maske.pt .abschnitt .trennlinie, body.design-einhand .maske.ls .abschnitt .trennlinie{background:var(--karte); color:var(--text-schwach); border-radius:22px 22px 0 0; font-size:12.5px; font-weight:800; letter-spacing:.05em;}
+  body.design-einhand .gkv-abschnitt > .trennlinie, body.design-einhand .gkv-leist-titel{background:var(--karte); color:#7d4e9e;}
   body.design-einhand .maske.pt .abschnitt .trennlinie{color:var(--pt-farbe);} body.design-einhand .maske.ls .abschnitt .trennlinie{color:var(--ls-farbe);}
   body.design-einhand.dunkel .maske.pt .abschnitt .trennlinie{color:#8fd9a8;} body.design-einhand.dunkel .maske.ls .abschnitt .trennlinie{color:#9cc4ee;}
   body.design-einhand .btn-sekundaer{border:0; border-radius:18px; min-height:56px; font-weight:700; font-size:16px;}
@@ -8697,11 +8707,11 @@ const SEITENTOUR = {
     { el: '#btnSpeichern', titel: 'Speichern', text: 'Erstellt die Rechnung, trägt sie in die Übersicht ein und zeigt die PDF – zum Teilen oder als Brief.' }
   ],
   gkv: [
-    { el: '#gkvDatum, #gkvZeit', gruppe: true, titel: 'Wann?', text: 'Datum und Uhrzeit bestimmen die Tag- oder Nacht-Ziffern.' },
+    { el: '#gkvDatumText, #gkvZeitText', gruppe: true, titel: 'Wann?', text: 'Datum und Uhrzeit bestimmen die Tag- oder Nacht-Ziffern.' },
     { el: '#gkvDienst', titel: 'Dienst', text: 'Zu welchem Dienst der Fall gehört – normalerweise automatisch nach der Uhrzeit.' },
     { el: '#gkvZwischenablage', titel: 'Einsatzmeldung einlesen', text: 'Meldung kopiert? Ein Klick füllt Name und Adresse aus.' },
     { el: '#gkvName', titel: 'Name', text: 'Name des Patienten – für dein Fahrtenbuch.' },
-    { el: '#gkvAdresse, #gkvPlzOrt, #gkvKarteBtn', gruppe: true, titel: 'Einsatzort', text: 'Optional. Mit der Adresse ermittelt die App die Wegepauschale von selbst; ohne Adresse den Ort <b>auf der Karte suchen</b>.' },
+    { el: '#gkvAdresse, #gkvPlzOrt', gruppe: true, titel: 'Adresse', text: 'Optional. Mit der Adresse ermittelt die App die Entfernung und zeigt darunter eine kleine Karte.' },
     { el: '#gkvProfile', titel: 'Profile', text: 'Wählen die passenden Ziffern vor: Hausbesuch, Telefon, Sitzdienst. <b>Sammelerfassung</b> zählt viele kleine Fälle ohne Namen – eine Zeile je Dienst.' },
     { el: tourErstes('#gkvListe .gkv-pos', '#gkvListe'), titel: 'Ziffern', text: 'Anklicken wählt an oder ab. Lange drücken und ziehen ändert die Reihenfolge.' },
     { el: '#gkvSumme, #gkvSpeichern', gruppe: true, titel: 'Speichern', text: 'Links die Summe. <b>Speichern</b> trägt den Fall in den Dienst im Fahrtenbuch ein (bei einem schon gespeicherten Fall heißt der Knopf <b>Aktualisieren</b>).' }
@@ -18903,7 +18913,9 @@ function ansichtGkv(bearbeitenId, opt){
   }
   if(f && (!f.auswahl || !Object.keys(f.auswahl).length) && f.positionen && f.positionen.length) f = Object.assign({}, f, { auswahl: gkvAuswahlAusPositionen(f.positionen) });
   const st = f ? { id: f.id, name: f.name, geb: f.geb || '', datum: f.datum, zeit: f.zeit, auswahl: JSON.parse(JSON.stringify(f.auswahl || {})), profil: f.profil || '', adresse: f.adresse || '', kmGeo: f.geo || null, dokuId: f.dokuId || null, dienst: f.dienst || '', weitereAdressen: (f.weitereAdressen || []).map(x=> ({ ...x })) }
-    : ((sammel ? null : gkvEntwurf) || Object.assign({ id: '', name: sammel ? GKV_SAMMEL_NAME : '', datum: jetzt.getFullYear() + '-' + zz2(jetzt.getMonth() + 1) + '-' + zz2(jetzt.getDate()), zeit: zz2(jetzt.getHours()) + ':' + zz2(jetzt.getMinutes()), dienst: dienstWahlVorschlag() }, gkvStartAuswahl()));
+    : ((sammel ? null : gkvEntwurf) || Object.assign({ id: '', name: sammel ? GKV_SAMMEL_NAME : '',
+      // neue Faelle: Datum und Uhrzeit leer (Wunsch 03.12.2026) -- nur die Sammelerfassung braucht den Tag
+      datum: sammel ? jetzt.getFullYear() + '-' + zz2(jetzt.getMonth() + 1) + '-' + zz2(jetzt.getDate()) : '', zeit: sammel ? zz2(jetzt.getHours()) + ':' + zz2(jetzt.getMinutes()) : '', dienst: dienstWahlVorschlag() }, gkvStartAuswahl()));
   gkvEntwurf = (st.id || sammel) ? null : st;
   if(sammel){
     st.name = GKV_SAMMEL_NAME; delete st.auswahl.weg;
@@ -18918,8 +18930,8 @@ function ansichtGkv(bearbeitenId, opt){
     <div class="gkv-kopf gkv-segmente">
       <div class="abschnitt gkv-abschnitt"><div class="trennlinie">Einsatz</div>
       <div class="pt-dz-zeile">
-        <div class="feld"><label for="gkvDatum">Datum</label><input type="date" id="gkvDatum" value="${htmlEsc(st.datum)}"></div>
-        <div class="feld"><label for="gkvZeit">Uhrzeit</label><input type="time" id="gkvZeit" value="${htmlEsc(st.zeit)}"></div>
+        <div class="feld"><label for="gkvDatumText">Datum</label>${dzFeldInnenHtml('datum', 'gkvDatumText', dzVonNativ('datum', st.datum), 'gkvDatum', st.datum)}</div>
+        <div class="feld"><label for="gkvZeitText">Uhrzeit</label>${dzFeldInnenHtml('zeit', 'gkvZeitText', st.zeit, 'gkvZeit', st.zeit)}</div>
       </div>
       ${dienstWahlFeldHtml('gkvDienst', st.dienst, false)}
       <div class="gkv-zeitinfo" id="gkvZeitInfo"></div>
@@ -18936,10 +18948,10 @@ function ansichtGkv(bearbeitenId, opt){
       <div id="gkvWaListe"></div><button type="button" class="wa-knopf gkv-wa-knopf" id="gkvWaNeu"><b>+</b> Weitere Adresse (Angehörige, Betreuer …)</button>
       </div>
       <div id="gkvAdrBlock" class="abschnitt gkv-abschnitt"><div class="trennlinie">Routenberechnung</div>
-      <div class="gkv-adr-knoepfe"><button type="button" id="gkvKmBtn" hidden>Wegegeld ermitteln</button><button type="button" class="btn-sekundaer" id="gkvKarteBtn" title="Wegegeld-Karte NFP Offenburg">🗺 Auf der Karte suchen</button></div>
+      <div class="gkv-adr-knoepfe"><button type="button" id="gkvKmBtn" hidden>Wegegeld ermitteln</button><button type="button" class="btn-sekundaer" id="gkvKarteBtn" hidden style="display:none">🗺 Karte</button></div>
       <div class="gkv-zeitinfo" id="gkvKmInfo">${st.kmInfo || ''}</div>
       <div id="gkvWegBlock"></div>
-      <div class="routen-karte" id="gkvRouteKarte"></div></div>
+      <div class="routen-karte" id="gkvRouteKarte"></div></div>   <!-- kleine Karte unter den km-Stufen statt „Auf der Karte suchen“ (Wunsch 03.12.2026) -->
     </div>
     <div class="abschnitt gkv-abschnitt" id="gkvPosAbschnitt"><div class="trennlinie">Rechnungspositionen</div>
       <button type="button" class="btn-primaer blass" id="gkvPosKnopf">Rechnungspositionen auswählen<span class="unter" id="gkvPosStatus"></span></button></div>
@@ -19128,6 +19140,8 @@ function ansichtGkv(bearbeitenId, opt){
   }
   const adrLesen = ()=> (el('gkvAdresse') && el('gkvPlzOrt')) ? gkvAdrZusammen(el('gkvAdresse').value, el('gkvPlzOrt').value) : (st.adresse || '');
   el('gkvPlzOrt').oninput = ()=> el('gkvAdresse').oninput();
+  { const leer = ()=>{ if(!(el('gkvAdresse').value.trim() || el('gkvPlzOrt').value.trim())) routenKarteSetzen('gkvRouteKarte', null, null); };
+    el('gkvAdresse').addEventListener('input', leer); el('gkvPlzOrt').addEventListener('input', leer); }
   el('gkvPlzOrt').addEventListener('blur', ()=> gkvPlzOrtErgaenzen(el('gkvAdresse'), el('gkvPlzOrt'), el('gkvPlzInfo')).then(()=>{ st.adresse = adrLesen(); }));
   el('gkvPlzOrt').onkeydown = (ev)=>{ if(ev.key === 'Enter'){ ev.preventDefault(); el('gkvKmBtn').click(); } };
   el('gkvAdresse').oninput = ()=>{ st.adresse = adrLesen(); routenKarteSetzen('gkvRouteKarte', null, null); if(st.kmInfo){ st.kmInfo = ''; st.kmStufe = ''; st.kmGeo = null; el('gkvKmInfo').textContent = 'Adresse geändert – „Luftlinie“ erneut klicken.'; } };
@@ -19194,7 +19208,7 @@ function ansichtGkv(bearbeitenId, opt){
       const k = document.querySelector('[data-gwakarte="' + (st.weitereAdressen.length - 1) + '"] input[data-gwak="name"]'); if(k){ k.focus({ preventScroll: true }); try{ k.scrollIntoView({ block: 'center' }); }catch(_){} } };
     if(sammel) el('gkvWaNeu').style.display = 'none';
     waZeichnen(); }
-  ['gkvDatum', 'gkvZeit'].forEach(id=> el(id).addEventListener('click', ()=>{ try{ el(id).showPicker && el(id).showPicker(); }catch(_){} }));   // Tipp oeffnet Kalender/Uhr wie bei PT
+  dzVerdrahten(app);
   el('gkvName').oninput = ()=>{ st.name = el('gkvName').value; el('gkvName').classList.remove('pflichtfeld-fehlt'); };
   // Geburtsdatum (optional, Wunsch 21.11.2026): Kurzeingabe wie bei LS/PT ("1.2.50" -> 01.02.1950); Unsinn wird markiert, nicht gespeichert
   const gebLesen = ()=>{ const g = el('gkvGeb'), roh = g.value.trim(); if(!roh){ g.classList.remove('pflichtfeld-fehlt'); return ''; }
@@ -25966,6 +25980,13 @@ function ansichtKontoAufladen(s){
     document.getElementById('ktZahlen').onclick = async (ev)=>{
       const k = ev.currentTarget, alt = k.textContent; k.disabled = true; k.textContent = 'Zahlungsseite wird geöffnet …';
       try{
+        // Fix 03.12.2026: vor dem Aufladen sicherstellen, dass alle Geraete dasselbe Konto benutzen -- sonst entstuende
+        // auf diesem Geraet ein zweites Konto mit Guthaben
+        if(typeof kontoGeraeteAbgleich === 'function' && !window.DEMO_MODUS){
+          let s0 = null; try{ s0 = await kontoAnfrage('stand'); }catch(_){}
+          if(await kontoGeraeteAbgleich(s0 || {})){ k.disabled = false; k.textContent = alt; appToastAnzeigen('Konto der anderen Geräte übernommen – bitte nochmal auf „Aufladen“ tippen.', 3500); ansichtKonto(); return; }
+          if(!kontoSchluesselIni() && await kontoIniFrisch()){ await kontoSchluesselInIni(String(LS.get('konto_schluessel', '') || '')); }
+        }
         const j = await kontoAnfrage('aufladen', { betrag, zahlart: art, zurueck: location.href.split('#')[0].split('?')[0] });
         LS.set('konto_zahlung_offen', { betrag, am: new Date().toISOString(), art, bestellung: j.bestellung || '' });
         await Tresor.kvWarten();
@@ -27968,8 +27989,8 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     // Hausbesuchs, das seinerseits mit dem heutigen Datum vorbelegt ist;
     // UserForm_Initialize: Sterbedatum bei LS ebenfalls mit heute vorbelegt).
     const heute = heuteAlsText();
-    werte = {txtDatum: naechsterWerktagText(heute), txtDatumExcel: heute, txtDienst: dienstWahlVorschlag()};
-    if(art==='ls') werte.txtSterbedatum = heute;
+    werte = {txtDatum: naechsterWerktagText(heute), txtDatumExcel: '', txtDienst: dienstWahlVorschlag()};   // Einsatz-Datum leer (Wunsch 03.12.2026)
+    // Sterbedatum leer wie das Einsatz-Datum (Wunsch 03.12.2026)
   }
   // Profil-Stand dieses Falls (siehe betaProfilFuerFall)
   if(korrekturIdx !== undefined) maskeProfilStand = null;
@@ -27993,6 +28014,10 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     allePruefungenAusfuehren(){ alleChecksAusfuehren(); }
   };
 
+  // Datum + Uhrzeit nebeneinander mit Kalender/Uhr-Symbol (Wunsch 02.12.2026)
+  const dzPaarHtml = (lD, idD, lZ, idZ)=> '<div class="pt-dz-zeile">' +
+    '<div class="feld"><label for="' + idD + '">' + lD + '</label>' + dzFeldInnenHtml('datum', idD, werte[idD] == null ? '' : String(werte[idD])) + '<div class="warnhinweis" id="' + idD + '_warn"></div></div>' +
+    '<div class="feld"><label for="' + idZ + '">' + lZ + '</label>' + dzFeldInnenHtml('zeit', idZ, werte[idZ] == null ? '' : String(werte[idZ])) + '<div class="warnhinweis" id="' + idZ + '_warn"></div></div></div>';
   function feldHtml(labelText, feldId, opts={}){
     const val = werte[feldId] == null ? '' : String(werte[feldId]);   // Werte aus dem Abgleich koennen auch Zahlen sein
     const grauKlasse = opts.grau ? 'grau' : '';
@@ -28011,12 +28036,10 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
 
   if(art==='ls'){
     html += abschnitt('Einsatz',   // erste Box ueberall „Einsatz“ (Wunsch 02.12.2026)
-      feldHtml('Datum Todesbescheinigung', 'txtDatumExcel', {typ:'datum'}) +
-      feldHtml('Zeitpunkt Leichenschau (HH:MM)', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
+      dzPaarHtml('Datum Leichenschau', 'txtDatumExcel', 'Uhrzeit Leichenschau', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
   } else {
     html += abschnitt('Einsatz',
-      feldHtml('Datum Hausbesuch', 'txtDatumExcel', {typ:'datum'}) +
-      feldHtml('Uhrzeit Hausbesuch (HH:MM)', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
+      dzPaarHtml('Datum', 'txtDatumExcel', 'Uhrzeit', 'txtZeitLS') + dienstWahlFeldHtml('txtDienst', werte.txtDienst));
   }
 
   // Wunsch 02.12.2026: Abschnitt „Rechnungsstellung“ aufgeloest -- Rechnungsdatum unter den Rechnungspositionen,
@@ -28054,8 +28077,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
 
   if(art==='ls'){
     html += abschnitt('Sterbedaten',
-      feldHtml('Sterbedatum (TT.MM.JJJJ)', 'txtSterbedatum') +
-      feldHtml('Sterbezeitpunkt (HH:MM)', 'txtTodeszeit'));
+      dzPaarHtml('Sterbedatum', 'txtSterbedatum', 'Sterbezeitpunkt', 'txtTodeszeit'));
   }
   // PT: Diagnose nach der Routenberechnung (Wunsch 02.12.2026)
   const diagnoseHtml = art==='ls' ? '' : abschnitt('Diagnose (ICD-Suche)',
@@ -28099,7 +28121,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   html += abschnitt('Rechnungspositionen', (lsAssiAn ? '<div id="lsAssi" class="ls-assi"></div>' : '') +
     `<button class="btn-primaer blass" id="btnPunkte">Rechnungspositionen auswählen
       <span class="unter" id="punkteStatus">${positionenAuswahl && positionenAuswahl.size ? positionenAuswahl.size + (positionenAuswahl.size === 1 ? ' Position' : ' Positionen') + ' ausgewählt' : 'noch keine ausgewählt'}</span></button>` +
-    feldHtml('Rechnungsdatum (Versanddatum)', 'txtDatum') +
+    feldHtml('Rechnungsdatum', 'txtDatum') +
     `<input type="hidden" id="txtBetrag" value="${htmlEsc(werte.txtBetrag||'')}">`);
 
   html += `<input type="hidden" id="txtDokuId" value="${htmlEsc(werte.txtDokuId || '')}">` + dokuKnopfHtml(werte.txtDokuId || '');
@@ -28223,7 +28245,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     const k = document.getElementById('dokuKurz'); if(k) k.textContent = dokuKurz(idEl.value); dokuMinisFuellen(idEl.value);
   };
   maskeSummeZeigen(positionenAuswahl ? positionenAuswahl.size : 0);
-  if(art === 'pt') ptDatumZeitWahl();
+  dzVerdrahten(app);
 
   // Pflichtfelder je Maskentyp (siehe btnSpeichern.onclick unten) -- ALLE
   // Felder, die tatsächlich ausgefüllt werden sollen, nicht nur die
@@ -28805,9 +28827,9 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     box.innerHTML = '<div class="ls-assi-kopf">Abrechnungsassistent</div>' +
       frage('Welche Leichenschau?', knopf('art', '101', 'Eingehend · Nr. 101', st.lsArt === '101') + knopf('art', '100', 'Vorläufig · Nr. 100', st.lsArt === '100')) +
       frage('Dauer der Untersuchung (ohne Aufsuchen)', knopf('dauer', 'voll', info.voll + ' · volle Gebühr', !st.kurz) + knopf('dauer', 'kurz', info.kurz + ' · 60 %', st.kurz)) +
-      frage('Leiche mit unbekannter Identität und/oder besonderen Todesumständen (zusätzliche Dauer mindestens 10 Minuten)?', knopf('z102', 'nein', 'Nein', !st.z102) + knopf('z102', 'ja', 'Ja · Nr. 102', st.z102)) +
-      frage('Formularkosten (Durchschreibesatz Todesbescheinigung) als Auslage berechnen?', knopf('auslage', 'nein', 'Nein', !st.auslage) +
-        knopf('auslage', 'ja', 'Ja' + (lsAuslageBetrag() ? ' · ' + lsAuslageBetrag().toFixed(2).replace('.', ',') + ' €' : ''), st.auslage)) +
+      frage('Leiche mit unbekannter Identität und/oder besonderen Todesumständen (zusätzliche Dauer mindestens 10 Minuten)?', knopf('z102', 'ja', 'Ja · Nr. 102', st.z102) + knopf('z102', 'nein', 'Nein', !st.z102)) +
+      frage('Formularkosten (Durchschreibesatz Todesbescheinigung) als Auslage berechnen?', knopf('auslage', 'ja', 'Ja' + (lsAuslageBetrag() ? ' · ' + lsAuslageBetrag().toFixed(2).replace('.', ',') + ' €' : ''), st.auslage) +
+        knopf('auslage', 'nein', 'Nein', !st.auslage)) +
       (lsAuslageBetrag() ? '<div class="ls-assi-hinweis" style="margin-top:-4px; text-align:right;"><button type="button" class="einr-link" data-lsa="auslageBetrag" data-w="">Betrag für das Formular ändern</button></div>' : '') +
       '<div class="ls-assi-summe"><span>' + htmlEsc([...ausw].map(kurzName).filter((x, i, a)=> a.indexOf(x) === i).join(' · ')) + '</span><b>' + lsAssiSumme(ausw).toFixed(2).replace('.', ',') + ' €</b></div>' +
       '<div class="ls-assi-hinweis">Zeitzuschläge und Wegegeld setzt die App automatisch nach Datum, Uhrzeit und Entfernung.</div>' +
@@ -29538,33 +29560,54 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
 // bleibt der Fokus im Feld (kein Verrutschen); erst beim Klick selbst wird
 // das Feld verlassen -- seine Pruefungen laufen, bevor gespeichert wird.
 const FOKUS_HALTEN_SEL = '.btn-primaer, #btnSpeichern, #gkvSpeichern, .btn-uebernehmen';
-// PT „Hausbesuch“ wie GKV (Wunsch 02.12.2026): Datum und Uhrzeit nebeneinander, Antippen oeffnet Kalender bzw. Uhr.
-// Die bisherigen Textfelder (TT.MM.JJJJ / HH:MM) bleiben unsichtbar die Datenquelle -- alle Pruefungen laufen wie bisher.
-function ptDatumZeitWahl(){
-  const d = document.getElementById('txtDatumExcel'), z = document.getElementById('txtZeitLS'); if(!d || !z || document.getElementById('ptDatumWahl')) return;
-  const fd = d.closest('.feld'), fz = z.closest('.feld'); if(!fd || !fz) return;
-  const zeile = document.createElement('div'); zeile.className = 'pt-dz-zeile';
-  zeile.innerHTML = '<div class="feld"><label for="ptDatumWahl">Datum</label><input type="date" id="ptDatumWahl"></div><div class="feld"><label for="ptZeitWahl">Uhrzeit</label><input type="time" id="ptZeitWahl"></div>';
-  fd.before(zeile);
-  [d, z].forEach(i=>{ i.hidden = true; i.style.display = 'none'; const l = i.closest('.feld').querySelector('label'); if(l) l.style.display = 'none'; i.closest('.feld').classList.add('pt-dz-quelle'); });
-  const wd = document.getElementById('ptDatumWahl'), wz = document.getElementById('ptZeitWahl');
+// Datum/Uhrzeit wie urspruenglich bei GKV, jetzt in allen Masken (Wunsch 02.12.2026): links ins Feld tippen = Zahlentastatur,
+// rechts hinter dem Trennstrich das Symbol = Kalender bzw. Uhr. modus 'text': das Textfeld (TT.MM.JJJJ / HH:MM) ist die Quelle
+// (LS/PT); modus 'iso': das versteckte date/time-Feld mit der id ist die Quelle (GKV), das Textfeld zeigt es nur an.
+const DZ_KALENDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>', DZ_UHR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+function dzFeldInnenHtml(typ, textId, wertText, nativeId, nativeWert){
+  return '<div class="dz-feld" data-dztyp="' + typ + '"' + (nativeId ? ' data-dzmodus="iso"' : '') + '><input type="text" id="' + textId + '" inputmode="numeric" autocomplete="off" value="' + htmlEsc(wertText || '') + '"' + (typ === 'zeit' ? ' maxlength="5"' : ' maxlength="10"') + '>' +
+    '<span class="dz-strich" aria-hidden="true"></span><button type="button" class="dz-symbol" tabindex="-1" aria-label="' + (typ === 'zeit' ? 'Uhr öffnen' : 'Kalender öffnen') + '">' + (typ === 'zeit' ? DZ_UHR : DZ_KALENDER) + '</button>' +
+    '<input type="' + (typ === 'zeit' ? 'time' : 'date') + '" class="dz-native"' + (nativeId ? ' id="' + nativeId + '"' : '') + ' value="' + htmlEsc(nativeWert || '') + '" tabindex="-1" aria-hidden="true"></div>';
+}
+const dzZuNativ = (typ, t)=>{ t = String(t || '').trim();
+  if(typ === 'zeit'){ const m = /^(\d{1,2}):(\d{2})/.exec(t); return m ? String(m[1]).padStart(2, '0') + ':' + m[2] : ''; }
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t); return m ? m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0') : ''; };
+const dzVonNativ = (typ, v)=>{ v = String(v || ''); if(typ === 'zeit') return /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); return m ? m[3] + '.' + m[2] + '.' + m[1] : ''; };
+// Ziffern beim Verlassen in Form bringen: 1530 -> 15:30, 930 -> 09:30, 03122026 -> 03.12.2026, 031226 -> 03.12.2026, 0312 -> 03.12.<Jahr>
+function dzFormatieren(typ, t){
+  t = String(t || '').trim(); const d = t.replace(/\D/g, '');
+  if(typ === 'zeit'){ if(/^\d{1,2}[:.]\d{2}$/.test(t)){ const [h, mm] = t.split(/[:.]/); return String(h).padStart(2, '0') + ':' + mm; }
+    if(/^\d{3,4}$/.test(t)) return d.padStart(4, '0').slice(0, 2) + ':' + d.padStart(4, '0').slice(2); if(/^\d{1,2}$/.test(t)) return t.padStart(2, '0') + ':00'; return t; }
+  if(/^\d{8}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4);
+  if(/^\d{6}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.20' + d.slice(4);
+  if(/^\d{4}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + new Date().getFullYear();
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(t); if(m) return String(m[1]).padStart(2, '0') + '.' + String(m[2]).padStart(2, '0') + '.' + (m[3].length === 2 ? '20' + m[3] : m[3]);
+  return t;
+}
+function dzVerdrahten(wurzel){
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  const spiegeln = ()=>{
-    const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(desc.get.call(d) || '').trim());
-    desc.set.call(wd, m ? m[3] + '-' + String(m[2]).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0') : '');
-    const t = /^(\d{1,2}):(\d{2})/.exec(String(desc.get.call(z) || '').trim());
-    desc.set.call(wz, t ? String(t[1]).padStart(2, '0') + ':' + t[2] : '');
-    wd.classList.toggle('pflichtfeld-fehlt', d.classList.contains('pflichtfeld-fehlt')); wz.classList.toggle('pflichtfeld-fehlt', z.classList.contains('pflichtfeld-fehlt'));
-  };
-  // auch Aenderungen durch die App (Zwischenablage, Entwurf, Korrektur) sofort im Kalender/der Uhr zeigen
-  [d, z].forEach(i=> Object.defineProperty(i, 'value', { configurable: true, get(){ return desc.get.call(this); }, set(v){ desc.set.call(this, v); spiegeln(); } }));
-  new MutationObserver(spiegeln).observe(d, { attributes: true, attributeFilter: ['class'] }); new MutationObserver(spiegeln).observe(z, { attributes: true, attributeFilter: ['class'] });
-  const weiter = (i, v)=>{ i.value = v; ['input', 'change', 'blur'].forEach(t=> i.dispatchEvent(new Event(t, { bubbles: t !== 'blur' }))); };
-  wd.addEventListener('change', ()=>{ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(wd.value); weiter(d, m ? m[3] + '.' + m[2] + '.' + m[1] : ''); });
-  wz.addEventListener('change', ()=> weiter(z, wz.value || ''));
-  // ein Tipp irgendwo ins Feld oeffnet gleich Kalender bzw. Uhr
-  [wd, wz].forEach(i=> i.addEventListener('click', ()=>{ try{ i.showPicker && i.showPicker(); }catch(_){} }));
-  spiegeln();
+  (wurzel || document).querySelectorAll('.dz-feld:not([data-dzok])').forEach(f=>{
+    f.dataset.dzok = '1'; const typ = f.dataset.dztyp, iso = f.dataset.dzmodus === 'iso', t = f.querySelector('input[type=text]'), n = f.querySelector('.dz-native');
+    const feuern = (i, arten)=> arten.forEach(a=> i.dispatchEvent(new Event(a, { bubbles: a !== 'blur' })));
+    if(iso){
+      // Quelle ist das versteckte Feld: Aenderungen der App (Entwurf, Zwischenablage) im Textfeld zeigen; Fokus/Fehler aufs Textfeld
+      Object.defineProperty(n, 'value', { configurable: true, get(){ return desc.get.call(this); }, set(v){ desc.set.call(this, v); desc.set.call(t, dzVonNativ(typ, v)); } });
+      n.focus = (o)=> t.focus(o);
+      new MutationObserver(()=> t.classList.toggle('pflichtfeld-fehlt', n.classList.contains('pflichtfeld-fehlt'))).observe(n, { attributes: true, attributeFilter: ['class'] });
+      n.addEventListener('change', ()=> desc.set.call(t, dzVonNativ(typ, desc.get.call(n))));
+    } else {
+      n.addEventListener('change', ()=>{ t.value = dzVonNativ(typ, n.value); feuern(t, ['input', 'change', 'blur']); });
+    }
+    f.querySelector('.dz-symbol').addEventListener('click', ()=>{
+      if(!iso) desc.set.call(n, dzZuNativ(typ, t.value));
+      try{ n.showPicker(); }catch(_){ try{ n.focus(); n.click(); }catch(__){} }
+    });
+    t.addEventListener('blur', ()=>{
+      const neu = dzFormatieren(typ, t.value); if(neu !== t.value){ desc.set.call(t, neu); if(!iso) feuern(t, ['input', 'change']); }
+      if(iso){ const v = dzZuNativ(typ, t.value); if(v !== desc.get.call(n) && (v || !t.value.trim())){ desc.set.call(n, v); feuern(n, ['input', 'change']); } }
+    });
+  });
 }
 // Betrag unten neben „Speichern“ (LS/PT-Maske, wie bei GKV)
 function maskeSummeZeigen(anzahl){

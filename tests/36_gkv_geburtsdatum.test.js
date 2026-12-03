@@ -15,6 +15,8 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Kurzeingabe „1.2.50“ wird zu 01.02.1950', (await p.inputValue('#gkvGeb')) === '01.02.1950', await p.inputValue('#gkvGeb'));
   await p.evaluate(()=>{ const h = document.querySelector('#gkvListe .gkv-pos:not(.an) .gkv-pos-haupt'); if(h) h.click(); });
   // ungültig -> nicht speichern
+  // neue Faelle starten seit 03.12.2026 ohne Datum/Uhrzeit -- fuer den Test eintragen
+  await p.fill('#gkvDatumText', '02.12.2026'); await p.fill('#gkvZeitText', '10:15'); await p.evaluate(()=>{ ['gkvDatumText', 'gkvZeitText'].forEach(i=> document.getElementById(i).dispatchEvent(new Event('blur'))); });
   await p.fill('#gkvGeb', '31.02.1950'); await p.evaluate(()=> document.getElementById('gkvSpeichern').click()); await p.waitForTimeout(400);
   const u = await p.evaluate(()=> ({ n: gkvFaelleLaden().filter((x)=> x.name === 'Muster, Erika').length, rot: document.getElementById('gkvGeb').classList.contains('pflichtfeld-fehlt'), m: document.getElementById('gkvMeldung').textContent }));
   pr('Ungültiges Datum: markiert, Hinweis, nicht gespeichert', u.n === 0 && u.rot && /Geburtsdatum/.test(u.m), u);
