@@ -30,6 +30,7 @@ const kern = erstelleKern({
 app.http('lxp', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'v3/{*pfad}', handler: kern.lxp });
 app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'konto/{aktion}', handler: kern.konto });
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
+app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/webhook', handler: kern.paypalWebhook });
 
 // taeglich 03:30 UTC: Zugriffsprotokoll aelter als 7 Tage loeschen, Sicherung der Buchungen
 app.timer('sicherung', {

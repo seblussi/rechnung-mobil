@@ -26,7 +26,8 @@ const ZIEL = 'https://api.letterxpress.de';
 const STRIPE = 'https://api.stripe.com';
 const PAYPAL = { sandbox: 'https://api-m.sandbox.paypal.com', live: 'https://api-m.paypal.com' };
 const METHODEN = ['POST', 'PUT', 'DELETE'];
-const MAX_AUFLADEN_CENT = 25000;          // Kleinbetragsrechnung (§ 33 UStDV): hoechstens 250 EUR je Beleg
+const MAX_AUFLADEN_CENT = 25000;
+const SEPA_FENSTER_MS = 56 * 864e5;        // SEPA-Ruecklastschrift ist bis 8 Wochen nach der Abbuchung moeglich          // Kleinbetragsrechnung (§ 33 UStDV): hoechstens 250 EUR je Beleg
 const MAX_PDF_BASE64 = 20 * 1024 * 1024;  // ~15 MB PDF
 
 function gleich(a, b) {
@@ -106,6 +107,20 @@ function erstelleKern(deps) {
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   const codes = () => liste(env.ZUGANGSCODES);
   const preise = () => ({ brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 });
+  // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
+  // PayPal erst ab 25 EUR (Gebuehren)
+  const sepaLimit = () => ganz(env.SEPA_LIMIT_CENT, 2500);
+  const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
+  async function sepaSummen(kid, iban, ohne) {
+    const grenze = jetzt() - SEPA_FENSTER_MS;
+    let konto = 0, ib = 0;
+    for (const e of await speicher().partition('sepa')) {
+      if (e.rowKey === ohne || Date.parse(e.zeit) < grenze) continue;
+      if (e.konto === kid) konto += +e.betrag || 0;
+      if (iban && e.iban === iban) ib += +e.betrag || 0;
+    }
+    return { konto, iban: ib };
+  }
   const betraege = () => liste(env.AUFLADE_BETRAEGE || '1000,2000,5000').map((x) => ganz(x, 0)).filter((x) => x >= 100 && x <= MAX_AUFLADEN_CENT);
   const stripeAn = () => !!(env.STRIPE_GEHEIM && env.STRIPE_WEBHOOK_GEHEIM);
   const paypalAn = () => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_GEHEIM);
@@ -194,11 +209,20 @@ function erstelleKern(deps) {
     return sha('konto|' + t);
   }
   async function buchungen(kid) {
-    const alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
-    return alle.map((e) => ({
+    let alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    // vorgemerkte SEPA-Betraege (ueber dem Limit) nach Ablauf der Ruecklastschrift-Frist freigeben -- nicht nach einer Ruecklastschrift
+    const faellig = alle.filter((e) => e.art === 'sepa-vorgemerkt' && Date.parse(e.freiAb) <= jetzt()
+      && !alle.some((x) => x.rowKey === 'f-' + e.rowKey.slice(2) || x.rowKey === 'x-' + e.rowKey.slice(2)));
+    for (const v of faellig) {
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
+    }
+    if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
+    return alle.map((e) => Object.assign({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
-    })).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+    }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {}))
+      .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
   function briefPreis(seiten, test) {
@@ -227,6 +251,7 @@ function erstelleKern(deps) {
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     const kid = kontoId(daten._konto);
     if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
+    if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
     const test = daten._modus === 'test';
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
@@ -431,12 +456,13 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik';
+    const statistik = aktion === 'statistik' || aktion === 'sperren';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     try {
+      if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -450,16 +476,20 @@ function erstelleKern(deps) {
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten()
+          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(),
+          sepaLimit: sepaLimit(), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit() - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
+          gesperrt: await kontoGesperrt(kid)
         });
       }
       if (aktion === 'aufladen') {
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
         const betrag = ganz(daten.betrag, 0);
         if (!betraege().includes(betrag)) return json(400, cors, { status: 400, message: 'Betrag nicht erlaubt.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
         if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const art = daten.zahlart === 'paypal' ? 'paypal' : 'stripe';
         if (!zahlarten().includes(art)) return json(400, cors, { status: 400, message: 'Diese Zahlart ist nicht eingerichtet.' });
+        if (art === 'paypal' && betrag < paypalAb()) return json(400, cors, { status: 400, message: 'PayPal gibt es erst ab ' + (paypalAb() / 100).toFixed(2).replace('.', ',') + ' €.' });
         if (art === 'paypal') {
           // PayPal direkt: Bestellung anlegen; abgebucht wird erst beim Abschluss nach der Rueckkehr (paypal-abschluss)
           const basis = zurueck.split('?')[0];
@@ -482,8 +512,12 @@ function erstelleKern(deps) {
             mode: 'payment', locale: 'de', client_reference_id: kid,
             success_url: zurueck + '#konto-bezahlt', cancel_url: zurueck + '#konto-abgebrochen',
             line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: betrag, product_data: { name: 'Guthaben Briefversand' } } }],
+            // ueber dem SEPA-Limit des Kontos: nur Karte (mit Apple Pay/Google Pay), sonst die im Dashboard freigeschalteten Zahlarten
+            ...(betrag > sepaLimit() - (await sepaSummen(kid)).konto || await sepaGesperrt(kid) ? { payment_method_types: ['card'] } : {}),
             metadata: { konto: kid, betrag: betrag },
-            payment_intent_data: { metadata: { konto: kid } }
+            payment_intent_data: { metadata: { konto: kid } },
+            // Wunsch 03.12.2026: SEPA braucht 2-3 Arbeitstage bis zur Gutschrift
+            custom_text: { submit: { message: 'SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen.' } }
           })
         });
         const j = await r.json().catch(() => null);
@@ -500,6 +534,12 @@ function erstelleKern(deps) {
         const o = await paypalAnfrage('/v2/checkout/orders/' + id, 'GET');
         const pu = o.j && o.j.purchase_units && o.j.purchase_units[0];
         if (!o.ok || !pu || pu.custom_id !== kid) return json(403, cors, { status: 403, message: 'Diese Zahlung gehört nicht zu diesem Konto.' });
+        // Wunsch 03.12.2026: gesperrtes Konto oder gesperrtes PayPal-Konto -> gar nicht erst abbuchen
+        const payer = String((o.j.payer && o.j.payer.payer_id) || '');
+        if (o.j.status !== 'COMPLETED') {
+          const pr0 = await zahlungPruefen(kid, 'paypal', payer);
+          if (pr0.erstatten) return json(403, cors, { status: 403, message: 'Dieses Konto bzw. Zahlungsmittel ist gesperrt. Es wurde nichts abgebucht.' });
+        }
         let fertig = o.j.status === 'COMPLETED' ? o.j : null;
         if (!fertig) {
           if (o.j.status !== 'APPROVED') return json(409, cors, { status: 409, message: 'Die Zahlung wurde bei PayPal nicht bestätigt. Es wurde nichts abgebucht.' });
@@ -512,7 +552,9 @@ function erstelleKern(deps) {
         const wert = erfasst ? erfasst.amount : pu.amount;
         const betrag = Math.round(parseFloat(wert && wert.value) * 100);
         if (!(betrag > 0) || (wert && wert.currency_code !== 'EUR')) return json(502, cors, { status: 502, message: 'PayPal-Antwort unvollständig.' });
-        await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: env.PAYPAL_MODUS !== 'live' });
+        if (await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: env.PAYPAL_MODUS !== 'live' })) {
+          await verrechnen(kid, payer ? await zmMerken('paypal', payer, kid) : null, betrag, env.PAYPAL_MODUS !== 'live');
+        }
         return json(200, cors, { ok: true, betrag });
       }
       return json(404, cors, { status: 404, message: 'Unbekannte Aktion' });
@@ -551,6 +593,7 @@ function erstelleKern(deps) {
     }
     let ev = null; try { ev = JSON.parse(roh); } catch (_) {}
     const s = ev && ev.data && ev.data.object;
+    if (ev && s && /^charge\.(dispute\.(created|closed)|refunded)$/.test(ev.type)) return stripeRueckbuchung(ev, s, log);
     const bezahlt = ev && s && ((ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded');
     if (!bezahlt) return { status: 200, body: 'ignoriert' };
     const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
@@ -558,13 +601,204 @@ function erstelleKern(deps) {
     if (!/^[0-9a-f]{64}$/.test(kid) || !betrag || !s.id) { log('Stripe: Zahlung ohne Konto'); return { status: 200, body: 'ohne Konto' }; }
     try {
       // rowKey = Stripe-Sitzung -> jede Zahlung wird hoechstens einmal gutgeschrieben (Webhooks kommen ggf. mehrfach)
-      if ((await speicher().partition(kid)).some((e) => e.rowKey === 'a-' + s.id)) return { status: 200, body: 'ok' };   // alter Eintrag (vor 29.11.2026)
-      await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + zahlRef(s.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !s.livemode });
+      const vorhanden = await speicher().partition(kid), ref = zahlRef(s.id);
+      if (vorhanden.some((e) => e.rowKey === 'a-' + s.id || e.rowKey === 'a-' + ref || e.rowKey === 'v-' + ref || e.rowKey === 'z-' + ref)) return { status: 200, body: 'ok' };   // auch alter Eintrag (vor 29.11.2026)
+      const zeit = new Date(jetzt()).toISOString(), test = !s.livemode;
+      // Zahlungsmittel bestimmen: Fingerabdruck von Stripe (IBAN bzw. Karte), gespeichert nur als Pruefsumme
+      const pi = typeof s.payment_intent === 'string' ? s.payment_intent : (s.payment_intent && s.payment_intent.id);
+      const sepa = ev.type === 'checkout.session.async_payment_succeeded';
+      let fpIban = '', fpKarte = '';
+      if (pi) {
+        const r = await holeFetch()(STRIPE + '/v1/payment_intents/' + encodeURIComponent(pi) + '?expand[]=payment_method', { method: 'GET', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Stripe-Version': '2024-06-20' } });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j) { log('Stripe: Zahlung nicht abrufbar (' + r.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+        const pm = j.payment_method || {};
+        fpIban = (pm.sepa_debit && pm.sepa_debit.fingerprint) || '';
+        fpKarte = (pm.card && pm.card.fingerprint) || '';
+      }
+      const pr = await zahlungPruefen(kid, fpIban ? 'iban' : 'karte', fpIban || fpKarte);
+      if (pr.erstatten) {
+        if (pi) await stripeErstatten(pi, log);
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'z-' + ref, art: 'zahlung-erstattet', betrag: 0, gesperrt: betrag, zeit, seiten: 0, ref: '', status: 'ok', test });
+        return { status: 200, body: 'erstattet' };
+      }
+      if (!sepa) {
+        if (await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag, zeit, seiten: 0, ref: '', status: 'ok', test })) await verrechnen(kid, pr.z, betrag, test);
+        return { status: 200, body: 'ok' };
+      }
+      // SEPA-Lastschrift (bestaetigt nach 2-3 Arbeitstagen)
+      const iban = fpIban ? zahlRef('iban|' + fpIban) : '';
+      const summe = await sepaSummen(kid, iban, ref);
+      const frei = Math.max(0, sepaLimit() - Math.max(summe.konto, summe.iban));
+      const sofort = Math.min(betrag, frei), rest = betrag - sofort;
+      await speicher().anlegen({ partitionKey: 'sepa', rowKey: ref, art: 'sepa', betrag, zeit, seiten: 0, ref: '', status: 'ok', test, konto: kid, iban, pi: pi ? zahlRef(pi) : '' });
+      if (rest > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'v-' + ref, art: 'sepa-vorgemerkt', betrag: 0, gesperrt: rest, freiAb: new Date(jetzt() + SEPA_FENSTER_MS).toISOString(), pi: pi ? zahlRef(pi) : '', zeit, seiten: 0, ref: '', status: 'ok', test });
+      if (sofort > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag: sofort, zeit, seiten: 0, ref: '', status: 'ok', test, sepa: true });
       return { status: 200, body: 'ok' };
     } catch (err) {
       log('Stripe: Gutschrift fehlgeschlagen');
       return { status: 500, body: 'spaeter erneut' };   // Stripe wiederholt
     }
+  }
+
+  // ---------- Zahlungsmittel und Sperren (Wunsch 03.12.2026) ----------
+  // Jedes Zahlungsmittel (IBAN, Karte, PayPal-Konto) wird nur als Pruefsumme seines Fingerabdrucks gemerkt, mit den
+  // Konten, die damit bezahlt haben. sperre: 'sepa' = nach einer Ruecklastschrift kein SEPA mehr mit dieser IBAN,
+  // 'voll' = vom Betreiber gesperrt. Eine Zahlung mit gesperrtem Zahlungsmittel (oder von einem gesperrten Konto) wird
+  // sofort erstattet und nicht gutgeschrieben; bei 'voll' wird das neue Konto gleich mitgesperrt.
+  const zmKey = (typ, fp) => zahlRef('zm|' + typ + '|' + fp);
+  const zmKonten = (z) => { try { return JSON.parse((z && z.konten) || '[]'); } catch (_) { return []; } };
+  async function zmMerken(typ, fp, kid) {
+    if (!fp) return null;
+    const rk = zmKey(typ, fp), z = (await speicher().partition('zm')).find((e) => e.rowKey === rk);
+    if (!z) { await speicher().anlegen({ partitionKey: 'zm', rowKey: rk, art: 'zm', betrag: 0, typ, konten: JSON.stringify([kid]), sperre: '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); return { rowKey: rk, typ, konten: [kid], sperre: '' }; }
+    const k = zmKonten(z);
+    if (!k.includes(kid)) { k.push(kid); await speicher().aendern({ partitionKey: 'zm', rowKey: rk, konten: JSON.stringify(k.slice(-50)) }); }
+    return { rowKey: rk, typ, konten: k, sperre: z.sperre || '' };
+  }
+  async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
+  async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
+  async function kontoSperren(kid, grund) { await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+  async function sepaGesperrt(kid) { return (await speicher().partition('zm')).some((z) => z.sperre && zmKonten(z).includes(kid)); }
+  // vor der Gutschrift: erstatten statt gutschreiben?
+  async function zahlungPruefen(kid, typ, fp) {
+    const z = fp ? await zmMerken(typ, fp, kid) : null;
+    if (z && z.sperre === 'voll') { await kontoSperren(kid, 'Zahlungsmittel gesperrt'); return { erstatten: true, z }; }
+    if (z && z.sperre === 'sepa' && typ === 'iban') return { erstatten: true, z };
+    if (await kontoGesperrt(kid)) return { erstatten: true, z };
+    return { erstatten: false, z };
+  }
+  // offene Rueckbuchungen anderer Konten mit demselben Zahlungsmittel (Karte/PayPal) aus der neuen Zahlung ausgleichen
+  async function verrechnen(kid, z, verfuegbar, test) {
+    if (!z || z.typ === 'iban') return;   // SEPA koennte wieder zurueckgebucht werden
+    let rest = verfuegbar;
+    for (const alt of z.konten) {
+      if (alt === kid || rest <= 0) continue;
+      const offen = -saldo(await buchungen(alt));
+      if (offen <= 0) continue;
+      const x = Math.min(rest, offen), id = 'g-' + zahlRef('vr|' + kid + '|' + alt + '|' + jetzt() + '|' + crypto.randomBytes(4).toString('hex'));
+      await rueckbuchen(alt, id, x, test, 'verrechnung');
+      await rueckbuchen(kid, id, -x, test, 'verrechnung');
+      rest -= x;
+    }
+  }
+  async function erstattetMerken(ref) { await speicher().anlegen({ partitionKey: 'erstattet', rowKey: ref, art: 'erstattet', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+  async function schonErstattet(ref) { return (await speicher().partition('erstattet')).some((e) => e.rowKey === ref); }
+  async function stripeErstatten(pi, log) {
+    await erstattetMerken(zahlRef(pi));   // vorher merken: der Erstattungs-Webhook darf nichts abziehen
+    const r = await holeFetch()(STRIPE + '/v1/refunds', { method: 'POST', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' }, body: formular({ payment_intent: pi, metadata: { grund: 'gesperrt' } }) });
+    if (!r.ok) log('Stripe: Erstattung fehlgeschlagen (' + r.status + ')');
+    return r.ok;
+  }
+
+  // ---------- Rueckbuchungen (Wunsch 03.12.2026) ----------
+  // SEPA-Ruecklastschrift (bis 8 Wochen), Karten-Reklamation, PayPal-Konflikt/-Rueckbuchung und Erstattungen durch den
+  // Betreiber ziehen das Guthaben wieder ab -- notfalls ins Minus; mit negativem Guthaben lehnt /v3 jeden Brief ab
+  // (402), bis wieder aufgeladen ist. Jede Rueckbuchung wird hoechstens einmal gebucht (rowKey aus der Vorgangsnummer);
+  // gewinnt der Betreiber den Streitfall, wird der Betrag wieder gutgeschrieben (nur wenn vorher abgezogen).
+  async function rueckbuchen(kid, rk, betrag, test, art) {
+    return speicher().anlegen({ partitionKey: kid, rowKey: rk, art: art || 'rueckbuchung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!test });
+  }
+  async function wiederGutschreiben(kid, rkAbzug, rkNeu, betrag, test) {
+    const liste_ = await speicher().partition(kid);
+    if (!liste_.some((e) => e.rowKey === rkAbzug)) return false;
+    return rueckbuchen(kid, rkNeu, betrag, test, 'rueckbuchung-aufgehoben');
+  }
+  async function stripeRueckbuchung(ev, o, log) {
+    const pi = typeof o.payment_intent === 'string' ? o.payment_intent : (o.payment_intent && o.payment_intent.id);
+    if (!pi || !o.id) return { status: 200, body: 'ohne Zahlung' };
+    let kid = '', pm = {};
+    try {
+      const r = await holeFetch()(STRIPE + '/v1/payment_intents/' + encodeURIComponent(pi) + '?expand[]=payment_method', { method: 'GET', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Stripe-Version': '2024-06-20' } });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { log('Stripe: Zahlung zur Rueckbuchung nicht abrufbar (' + r.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+      kid = String((j.metadata && j.metadata.konto) || '');
+      pm = (j.payment_method && typeof j.payment_method === 'object') ? j.payment_method : {};
+    } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
+    if (!/^[0-9a-f]{64}$/.test(kid)) return { status: 200, body: 'ohne Konto' };   // keine Guthaben-Zahlung
+    if (ev.type === 'charge.refunded' && await schonErstattet(zahlRef(pi))) return { status: 200, body: 'selbst erstattet' };   // gesperrte Zahlung, nie gutgeschrieben
+    try {
+      if (ev.type === 'charge.dispute.created') {
+        // Zahlungsmittel merken (Verrechnung mit der naechsten Zahlung derselben Karte); IBAN nach Ruecklastschrift: kein SEPA mehr
+        const fpI = pm.sepa_debit && pm.sepa_debit.fingerprint, fpK = pm.card && pm.card.fingerprint;
+        const z = await zmMerken(fpI ? 'iban' : 'karte', fpI || fpK, kid);
+        if (z && z.typ === 'iban' && z.sperre !== 'voll') await zmSperren(z.rowKey, 'sepa');
+      }
+      if (ev.type === 'charge.dispute.created') {
+        let b = ganz(o.amount, 0);
+        const liste_ = await speicher().partition(kid), piRef = zahlRef(pi);
+        const v = liste_.find((e) => e.art === 'sepa-vorgemerkt' && e.pi === piRef);
+        if (v && b && !liste_.some((e) => e.rowKey === 'f-' + v.rowKey.slice(2) || e.rowKey === 'x-' + v.rowKey.slice(2))) {
+          await speicher().anlegen({ partitionKey: kid, rowKey: 'x-' + v.rowKey.slice(2), art: 'sepa-vormerkung-aufgehoben', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !o.livemode });
+          b = Math.max(0, b - (+v.gesperrt || 0));   // der vorgemerkte Teil war nie verfuegbar
+        }
+        if (b) await rueckbuchen(kid, 'r-' + zahlRef(o.id), -b, !o.livemode);
+      } else if (ev.type === 'charge.dispute.closed') {
+        const b = ganz(o.amount, 0);
+        if (b && (o.status === 'won' || o.status === 'warning_closed')) await wiederGutschreiben(kid, 'r-' + zahlRef(o.id), 'w-' + zahlRef(o.id), b, !o.livemode);
+      } else {
+        // Erstattung (z. B. Auszahlung bei Kuendigung): amount_refunded ist die Summe aller Erstattungen dieser Zahlung
+        const gesamt = ganz(o.amount_refunded, 0), ref = zahlRef(o.id);
+        const schon = (await speicher().partition(kid)).filter((e) => e.art === 'erstattung' && String(e.rowKey).startsWith('e-' + ref)).reduce((x, e) => x - (+e.betrag || 0), 0);
+        if (gesamt > schon) await rueckbuchen(kid, 'e-' + ref + '-' + gesamt, -(gesamt - schon), !o.livemode, 'erstattung');
+      }
+      return { status: 200, body: 'ok' };
+    } catch (_) { log('Stripe: Rueckbuchung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
+  }
+
+  // ---------- /paypal/webhook ----------
+  // Echtheit prueft PayPal selbst (verify-webhook-signature mit der Webhook-ID aus PAYPAL_WEBHOOK_ID).
+  async function paypalWebhook(request, context) {
+    const log = logVon(context);
+    if (!paypalAn() || !env.PAYPAL_WEBHOOK_ID) return { status: 404, body: 'nicht eingerichtet' };
+    const roh = await request.text();
+    let ev = null; try { ev = JSON.parse(roh); } catch (_) {}
+    if (!ev || !ev.event_type || !ev.resource) return { status: 400, body: 'ungueltig' };
+    const h = (n) => request.headers.get(n) || '';
+    const v = await paypalAnfrage('/v1/notifications/verify-webhook-signature', 'POST', {
+      auth_algo: h('paypal-auth-algo'), cert_url: h('paypal-cert-url'), transmission_id: h('paypal-transmission-id'),
+      transmission_sig: h('paypal-transmission-sig'), transmission_time: h('paypal-transmission-time'), webhook_id: env.PAYPAL_WEBHOOK_ID, webhook_event: ev
+    });
+    if (!v.ok || !v.j || v.j.verification_status !== 'SUCCESS') { log('PayPal: Webhook-Signatur ungueltig'); return { status: 400, body: 'Signatur ungueltig' }; }
+    const o = ev.resource, t = ev.event_type;
+    const cent = (w) => { const n = Math.round(parseFloat(w && w.value) * 100); return Number.isFinite(n) && n > 0 && (!w.currency_code || w.currency_code === 'EUR') ? n : 0; };
+    const ausLink = () => { const l = (o.links || []).find((x) => x.rel === 'up' && /\/captures\//.test(x.href)); return l ? l.href.split('/captures/')[1].split(/[/?]/)[0] : ''; };
+    let capture = '', betrag = 0;
+    if (t === 'PAYMENT.CAPTURE.REVERSED' || t === 'PAYMENT.CAPTURE.REFUNDED') { capture = ausLink() || (/^(REVERSED|REFUNDED|PARTIALLY_REFUNDED)$/.test(o.status) ? o.id : ''); betrag = cent(o.amount); }
+    else if (/^CUSTOMER\.DISPUTE\.(CREATED|RESOLVED)$/.test(t)) { capture = ((o.disputed_transactions || [])[0] || {}).seller_transaction_id || ''; betrag = cent(o.dispute_amount); }
+    else return { status: 200, body: 'ignoriert' };
+    if (!/^[A-Z0-9]{8,40}$/.test(capture) || !betrag) return { status: 200, body: 'ohne Zahlung' };
+    const c = await paypalAnfrage('/v2/payments/captures/' + capture, 'GET');
+    if (!c.ok || !c.j) { log('PayPal: Zahlung zur Rueckbuchung nicht abrufbar (' + c.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+    const kid = String(c.j.custom_id || '');
+    if (!/^[0-9a-f]{64}$/.test(kid)) return { status: 200, body: 'ohne Konto' };
+    const test = env.PAYPAL_MODUS !== 'live', ref = zahlRef('pp|' + capture);
+    try {
+      if (t === 'CUSTOMER.DISPUTE.CREATED' || t === 'PAYMENT.CAPTURE.REVERSED') await rueckbuchen(kid, 'r-' + ref, -betrag, test);   // Konflikt und spaetere Rueckbuchung: nur einmal
+      else if (t === 'PAYMENT.CAPTURE.REFUNDED') await rueckbuchen(kid, 'e-' + zahlRef('pp|' + o.id), -betrag, test, 'erstattung');
+      else {
+        const erg = String((o.dispute_outcome && o.dispute_outcome.outcome_code) || '');
+        if (/SELLER_FAVOUR|CANCELED_BY_BUYER|DENIED/.test(erg)) await wiederGutschreiben(kid, 'r-' + ref, 'w-' + ref, betrag, test);
+      }
+      return { status: 200, body: 'ok' };
+    } catch (_) { log('PayPal: Rueckbuchung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
+  }
+
+  // Betreiber sperrt ein Konto (Kennung = Anfang des Konto-Hashes aus der Statistik) und alle Zahlungsmittel, mit denen
+  // es je bezahlt hat; zahlt jemand spaeter mit einem davon ueber ein neues Konto, wird erstattet und mitgesperrt.
+  async function betreiberSperren(d) {
+    const kennung = String(d.kennung || '').toLowerCase();
+    if (!/^[0-9a-f]{12,64}$/.test(kennung)) return { ok: false, message: 'Kennung ungültig.' };
+    const treffer = [...new Set((await speicher().alle()).map((e) => e.partitionKey).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
+    if (treffer.length !== 1) return { ok: false, message: treffer.length ? 'Kennung nicht eindeutig.' : 'Konto nicht gefunden.' };
+    const kid = treffer[0], aufheben = !!d.aufheben;
+    if (aufheben) await speicher().loeschen('sperre', kid); else await kontoSperren(kid, 'Betreiber');
+    let n = 0;
+    for (const z of await speicher().partition('zm')) {
+      if (!zmKonten(z).includes(kid)) continue;
+      if (aufheben ? z.sperre === 'voll' : z.sperre !== 'voll') { await zmSperren(z.rowKey, aufheben ? '' : 'voll'); n++; }
+    }
+    return { ok: true, kennung: kid.slice(0, 12), gesperrt: !aufheben, zahlungsmittel: n };
   }
 
   // ---------- anonyme Statistik fuer den Betreiber ----------
@@ -595,7 +829,11 @@ function erstelleKern(deps) {
       if (e.art === 'aufladung') { m.aufladungen++; m.eingezahlt += b; k.aufladungen++; k.eingezahlt += b; }
       else if (e.art === 'brief') { m.briefe++; m.seiten += +e.seiten || 0; m.briefumsatz += -b; k.briefe++; k.seiten += +e.seiten || 0; k.briefumsatz += -b; k.briefeJeMonat[mo] = (k.briefeJeMonat[mo] || 0) + 1; }
       else if (e.art === 'storno') { m.stornos++; m.briefumsatz -= b; k.stornos++; k.briefumsatz -= b; k.briefeJeMonat[mo] = (k.briefeJeMonat[mo] || 0) - 1; }
+      else if (e.art === 'rueckbuchung') { m.rueckbuchungen = (m.rueckbuchungen || 0) + 1; m.zurueckgebucht = (m.zurueckgebucht || 0) - b; k.rueckbuchungen = (k.rueckbuchungen || 0) + 1; k.zurueckgebucht = (k.zurueckgebucht || 0) - b; }
+      else if (e.art === 'rueckbuchung-aufgehoben') { m.zurueckgebucht = (m.zurueckgebucht || 0) - b; k.zurueckgebucht = (k.zurueckgebucht || 0) - b; }
+      else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
+    for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) konten[e.rowKey].gesperrt = true;
     let lxpGuthaben = null;
     try {
       if (deps.lxpGuthaben) lxpGuthaben = await deps.lxpGuthaben({ auth: lxpAuth(false) });
@@ -726,7 +964,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), zugriffeAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };

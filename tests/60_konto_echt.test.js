@@ -18,7 +18,7 @@ module.exports = async ({ browser, basis, pr })=>{
   };
   const lxpAnfragen = []; let stripeSitzung = null, auftrag = 5000;
   const env = { ERLAUBTE_HERKUNFT: herkunft, ZUGANGSCODES: 'abc', LXP_BENUTZER: 'betreiber', LXP_APIKEY: 'k', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_t',
-    KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', PREIS_SEITE_CENT: '10', AUFLADE_BETRAEGE: '1000,2000,5000', FIRMA_NAME: 'Muster Briefdienst UG (haftungsbeschränkt)', FIRMA_ANSCHRIFT: 'Musterweg 1, 12345 Musterstadt', PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', STATISTIK_SCHLUESSEL: 'stat-1' };
+    PAYPAL_AB_CENT: '0', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', PREIS_SEITE_CENT: '10', AUFLADE_BETRAEGE: '1000,2000,5000', FIRMA_NAME: 'Muster Briefdienst UG (haftungsbeschränkt)', FIRMA_ANSCHRIFT: 'Musterweg 1, 12345 Musterstadt', PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', STATISTIK_SCHLUESSEL: 'stat-1' };
   const zt = new Map();
   const zugriffe = { async ersetzen(e){ zt.set(e.partitionKey + '|' + e.rowKey, { ...e }); }, async abPartition(pk){ return [...zt.values()].filter((e)=> e.partitionKey >= pk); }, async loeschenVor(){} };
   const pp = new Map();
@@ -229,6 +229,61 @@ module.exports = async ({ browser, basis, pr })=>{
   });
   pr('Konto für alle Geräte: Schlüssel aus OneDrive übernommen, eigener in OneDrive eingetragen, abgelöster aufgehoben', kg.r1 && kg.w2 === true && kg.r2 && kg.alt && kg.eingetragen, kg);
   pr('Konto für alle Geräte: liest die einstellungen.ini frisch aus OneDrive (kein Überschreiben durch alten Zwischenstand)', kg.frischOk, kg);
+  // Wunsch 03.12.2026: Ruecklastschrift -> Guthaben im Minus, Hinweis, Bewegung benannt
+  { const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
+    const gut = [...tab.values()].filter((e)=> e.partitionKey === kid).reduce((x, e)=> x + (+e.betrag || 0), 0);
+    await speicher.anlegen({ partitionKey: kid, rowKey: 'r-test', art: 'rueckbuchung', betrag: -(gut + 450), zeit: new Date().toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
+    const rb = await p.evaluate(()=> ({ hinweis: !!document.querySelector('.kt-minus-hinweis'), text: document.getElementById('app').textContent }));
+    pr('Rücklastschrift: Guthaben −4,50 €, Hinweis „im Minus“, Bewegung „Rückbuchung“', rb.hinweis && /−4,50|-4,50/.test(rb.text) && /Rückbuchung \(Rücklastschrift\/Reklamation\)/.test(rb.text), rb.text.slice(0, 300));
+    if(B) await p.screenshot({ path: B + '/kecht_rueckbuchung.png' });
+    await p.evaluate(()=> document.getElementById('ktAufladen').click()); await p.waitForTimeout(400);
+    const se = await p.evaluate(()=> document.getElementById('app').textContent);
+    pr('Aufladen: Hinweis SEPA in der Regel 2–3 Arbeitstage (ohne Empfehlung einer nicht angebotenen Zahlart)', /SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(se) && !/Echtzeitüberweisung|Sofortzahlung/.test(se), se.slice(0, 300));
+    if(B) await p.screenshot({ path: B + '/kecht_sepa.png' });
+    await speicher.loeschen(kid, 'r-test');
+  }
+  // Wunsch 03.12.2026: PayPal erst ab 25 €, SEPA hoechstens 25 € in 8 Wochen, vorgemerkte SEPA-Betraege sichtbar
+  { env.PAYPAL_AB_CENT = '2500';
+    await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1200);
+    await p.evaluate(()=> document.getElementById('ktAufladen').click()); await p.waitForTimeout(500);
+    const z = async (b)=>{ await p.evaluate((b)=> document.querySelector('[data-b="' + b + '"]').click(), b); await p.waitForTimeout(150);
+      return p.evaluate(()=> ({ arten: [...document.querySelectorAll('[data-art]')].map(x=> x.dataset.art), text: document.getElementById('app').textContent, knopf: document.getElementById('ktZahlen').textContent })); };
+    const z20 = await z(2000);
+    if(B) await p.screenshot({ path: B + '/kecht_limit_20.png' });
+    const z50 = await z(5000);
+    if(B) await p.screenshot({ path: B + '/kecht_limit_50.png' });
+    pr('20 €: kein PayPal (Hinweis „PayPal gibt es ab 25 €“), SEPA möglich', !z20.arten.includes('paypal') && /PayPal gibt es ab 25 €/.test(z20.text) && /Gutschrift in der Regel nach 2–3 Arbeitstagen/.test(z20.text) && !/aufladen$/.test('') , z20);
+    pr('50 €: PayPal wieder da, SEPA mit Hinweis aufs Limit (25 € in 8 Wochen), Karte geht', z50.arten.includes('paypal') && /SEPA ist für diesen Betrag nicht möglich: höchstens 25,00 € per SEPA innerhalb von 8 Wochen/.test(z50.text), z50.text.slice(0, 400));
+    const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
+    await speicher.anlegen({ partitionKey: kid, rowKey: 'v-test', art: 'sepa-vorgemerkt', betrag: 0, gesperrt: 1500, freiAb: new Date(Date.now() + 40 * 864e5).toISOString(), zeit: new Date().toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
+    const vg = await p.evaluate(()=> document.getElementById('app').textContent);
+    pr('Vorgemerkter SEPA-Betrag: in der Guthabenkarte und als Bewegung mit Datum', /\+ 15,00 € vorgemerkt \(SEPA/.test(vg) && /SEPA-Aufladung 15,00 € vorgemerkt · verfügbar ab/.test(vg), vg.slice(0, 500));
+    if(B) await p.screenshot({ path: B + '/kecht_vorgemerkt.png' });
+    await speicher.loeschen(kid, 'v-test'); env.PAYPAL_AB_CENT = '0';
+  }
+  // Wunsch 03.12.2026: Betreiber sperrt ein Konto in der Statistik; das Konto zeigt die Sperre, kein Aufladen mehr
+  { const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;
+    await p.evaluate(()=>{ LS.set('betreiber_statistik_schluessel', 'stat-1'); ansichtBetreiberStatistik(); });
+    await p.waitForFunction(()=> !!document.querySelector('[data-sperre]'), null, { timeout: 8000 }).catch(()=>{});
+    await p.evaluate((k)=> document.querySelector('[data-sperre="' + k + '"]').click(), kid.slice(0, 12)); await p.waitForTimeout(300);
+    const dialog = await p.evaluate(()=> document.querySelector('.beta-overlay.aktiv') ? document.querySelector('.beta-overlay.aktiv').textContent : '');
+    await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Sperren').click());
+    await p.waitForFunction(()=> /gesperrt/.test((document.querySelector('.bs-tab') || {}).textContent || ''), null, { timeout: 8000 }).catch(()=>{});
+    const st = await p.evaluate((k)=> { const b = document.querySelector('[data-sperre="' + k + '"]'); return { knopf: b && b.textContent, zelle: b && b.parentElement.textContent }; }, kid.slice(0, 12));
+    pr('Statistik: „sperren“ fragt nach, danach „gesperrt“ und „entsperren“', /Karte, IBAN/.test(dialog) && st.knopf === 'entsperren' && /gesperrt/.test(st.zelle), { dialog: dialog.slice(0, 80), st });
+    if(B) await p.screenshot({ path: B + '/kecht_sperre_statistik.png' });
+    await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
+    const kg = await p.evaluate(()=> ({ t: document.getElementById('app').textContent, auf: !!document.getElementById('ktAufladen') }));
+    pr('Gesperrtes Konto: Hinweis, kein Aufladen-Knopf', /Dieses Konto ist gesperrt/.test(kg.t) && !kg.auf, kg.t.slice(0, 200));
+    if(B) await p.screenshot({ path: B + '/kecht_sperre_konto.png' });
+    await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> !!document.querySelector('[data-sperre]'), null, { timeout: 8000 }).catch(()=>{});
+    await p.evaluate((k)=> document.querySelector('[data-sperre="' + k + '"]').click(), kid.slice(0, 12)); await p.waitForTimeout(300);
+    await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Entsperren').click());
+    await p.waitForTimeout(1500);
+    pr('Entsperren in der Statistik', !(await speicher.partition('sperre')).some((e)=> e.rowKey === kid));
+  }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };
