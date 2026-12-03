@@ -32,16 +32,16 @@ $pakete = @(
      sri = 'sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==' },
   @{ lib = 'lib/jszip.min.js';               url = 'https://registry.npmjs.org/jszip/-/jszip-3.10.2.tgz';                          im = 'dist/jszip.min.js';
      sri = 'sha512-3l+rb15IOWtUhU0H5MFqES/T6Kh7abYwjosBey/vD6hDt8zoEffkSC5Ws5SGtgVw3gBx2NEbhTeSW1+kWkpyTQ==' },
-  @{ lib = 'lib/maplibre/maplibre-gl.mjs';     url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.19.0.tgz';               im = 'dist/maplibre-gl.mjs';
-     sri = 'sha512-3bOrnfddggUYudLGJFsYFvqulUyvSxy4iQzd/uURI7ZhgYEZifdSrECujRSghaCpc+v/ZsFI0Y6ZsGSilEtE+w==' },
-  @{ lib = 'lib/maplibre/maplibre-gl-shared.mjs'; url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.19.0.tgz';               im = 'dist/maplibre-gl-shared.mjs';
-     sri = 'sha512-3bOrnfddggUYudLGJFsYFvqulUyvSxy4iQzd/uURI7ZhgYEZifdSrECujRSghaCpc+v/ZsFI0Y6ZsGSilEtE+w==' },
-  @{ lib = 'lib/maplibre/maplibre-gl-worker.mjs'; url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.19.0.tgz';               im = 'dist/maplibre-gl-worker.mjs';
-     sri = 'sha512-3bOrnfddggUYudLGJFsYFvqulUyvSxy4iQzd/uURI7ZhgYEZifdSrECujRSghaCpc+v/ZsFI0Y6ZsGSilEtE+w==' },
-  @{ lib = 'lib/maplibre/maplibre-gl.css';     url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.19.0.tgz';               im = 'dist/maplibre-gl.css';
-     sri = 'sha512-3bOrnfddggUYudLGJFsYFvqulUyvSxy4iQzd/uURI7ZhgYEZifdSrECujRSghaCpc+v/ZsFI0Y6ZsGSilEtE+w==' },
-  @{ lib = 'lib/msal/msal-browser.min.js';   url = 'https://registry.npmjs.org/@azure/msal-browser/-/msal-browser-5.30.0.tgz';     im = 'lib/msal-browser.min.js';
-     sri = 'sha512-o/ADxWxEFcVrE65a7ssOGuxnivq8lcy+2hSGlOOwtn0gGd6iiwl3q8/BMVRorYE81UB/r4B+8WGEUxWnqP7ryA==' },
+  @{ lib = 'lib/maplibre/maplibre-gl.mjs';     url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz';               im = 'dist/maplibre-gl.mjs';
+     sri = 'sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==' },
+  @{ lib = 'lib/maplibre/maplibre-gl-shared.mjs'; url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz';               im = 'dist/maplibre-gl-shared.mjs';
+     sri = 'sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==' },
+  @{ lib = 'lib/maplibre/maplibre-gl-worker.mjs'; url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz';               im = 'dist/maplibre-gl-worker.mjs';
+     sri = 'sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==' },
+  @{ lib = 'lib/maplibre/maplibre-gl.css';     url = 'https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.20.0.tgz';               im = 'dist/maplibre-gl.css';
+     sri = 'sha512-7manvqXeNoN0mKRzenYDopkb3VW9j7iag45RvopkOVFZ7c+La7CBWtK8eBS5bKrI6NyxqAIxPxIG1PMcotcY1w==' },
+  @{ lib = 'lib/msal/msal-browser.min.js';   url = 'https://registry.npmjs.org/@azure/msal-browser/-/msal-browser-5.31.0.tgz';     im = 'lib/msal-browser.min.js';
+     sri = 'sha512-r+t9JkRDkksyNfwmOIQwssJfgi5Br+WSd4yYqw/F+VqsfBpanENu8esgNl1aE1G/q3kyGPjH7YzJrmX6NUBcpw==' },
   @{ lib = 'lib/pdf-lib.min.js';             url = 'https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz';                      im = 'dist/pdf-lib.min.js';
      sri = 'sha512-V/mpyJAoTsN4cnP31vc0wfNA1+p20evqqnap0KLoRUN0Yk/p3wN52DOEsL4oBFcLdb76hlpKPtzJIgo67j/XLw==' },
   @{ lib = 'lib/pdfjs/pdf.min.mjs';          url = 'https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz';               im = 'legacy/build/pdf.min.mjs';

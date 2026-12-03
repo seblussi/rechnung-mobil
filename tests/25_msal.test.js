@@ -52,7 +52,7 @@ module.exports = async ({ browser, basis, pr })=>{
   try{ const { tresorEinrichten } = require('./hilfe'); if(await p.$('#tsPw1') || await p.waitForSelector('#tsPw1', { timeout: 8000 }).catch(()=> null)) await tresorEinrichten(p); }catch(_){}
   await bereit();
   const start = await p.evaluate(()=> ({ art: msAnmeldeArt(), version: typeof msal !== 'undefined' && msal.version, status: msGraphStatus }));
-  if(!alt) pr('MSAL 5.30.0 geladen, Anmeldeart „msal“, abgemeldet', start.version === '5.30.0' && start.art === 'msal' && start.status === 'abgemeldet', start);
+  if(!alt) pr('MSAL 5.31.0 geladen, Anmeldeart „msal“, abgemeldet', start.version === '5.31.0' && start.art === 'msal' && start.status === 'abgemeldet', start);
 
   // Anmelden: Redirect zu Microsoft mit PKCE
   const anmelden = async ()=>{
@@ -85,7 +85,7 @@ module.exports = async ({ browser, basis, pr })=>{
     try{ await require('./hilfe').entsperren(p); }catch(_){}
     await bereit();
     const m = await p.evaluate(async ()=> ({ version: msal.version, status: msGraphStatus, konto: msGraphKonto, token: await msGraphTokenHolen() }));
-    pr('Update MSAL 3 → 5: Anmeldung bleibt erhalten, Zugriffsschlüssel weiter nutzbar', m.version === '5.30.0' && m.status === 'angemeldet' && m.token === 'AT-1', m);
+    pr('Update MSAL 3 → 5: Anmeldung bleibt erhalten, Zugriffsschlüssel weiter nutzbar', m.version === '5.31.0' && m.status === 'angemeldet' && m.token === 'AT-1', m);
   }
 
   // Neuladen: Anmeldung bleibt; Langzeitschlüssel nicht im Klartext im localStorage
