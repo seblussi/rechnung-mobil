@@ -457,13 +457,14 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     try {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
+      if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -792,12 +793,26 @@ function erstelleKern(deps) {
 
   // Betreiber sperrt ein Konto (Kennung = Anfang des Konto-Hashes aus der Statistik) und alle Zahlungsmittel, mit denen
   // es je bezahlt hat; zahlt jemand spaeter mit einem davon ueber ein neues Konto, wird erstattet und mitgesperrt.
-  async function betreiberSperren(d) {
-    const kennung = String(d.kennung || '').toLowerCase();
-    if (!/^[0-9a-f]{12,64}$/.test(kennung)) return { ok: false, message: 'Kennung ungültig.' };
+  async function kontoZurKennung(k) {
+    const kennung = String(k || '').toLowerCase();
+    if (!/^[0-9a-f]{12,64}$/.test(kennung)) return { fehler: 'Kennung ungültig.' };
     const treffer = [...new Set((await speicher().alle()).map((e) => e.partitionKey).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
-    if (treffer.length !== 1) return { ok: false, message: treffer.length ? 'Kennung nicht eindeutig.' : 'Konto nicht gefunden.' };
-    const kid = treffer[0], aufheben = !!d.aufheben;
+    if (treffer.length !== 1) return { fehler: treffer.length ? 'Kennung nicht eindeutig.' : 'Konto nicht gefunden.' };
+    return { kid: treffer[0] };
+  }
+  // Wunsch 03.12.2026: Notiz des Betreibers je Konto (nur in der Statistik sichtbar)
+  async function betreiberNotiz(d) {
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const text = String(d.text || '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').slice(0, 500).trim();
+    await speicher().loeschen('notiz', t.kid);
+    if (text) await speicher().anlegen({ partitionKey: 'notiz', rowKey: t.kid, art: 'notiz', betrag: 0, text, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    return { ok: true, kennung: t.kid.slice(0, 12), text };
+  }
+  async function betreiberSperren(d) {
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const kid = t.kid, aufheben = !!d.aufheben;
     if (aufheben) await speicher().loeschen('sperre', kid); else await kontoSperren(kid, 'Betreiber');
     let n = 0;
     for (const z of await speicher().partition('zm')) {
@@ -840,6 +855,7 @@ function erstelleKern(deps) {
       else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
     for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) konten[e.rowKey].gesperrt = true;
+    for (const e of alle) if (e.partitionKey === 'notiz' && konten[e.rowKey]) konten[e.rowKey].notiz = e.text || '';
     let lxpGuthaben = null;
     try {
       if (deps.lxpGuthaben) lxpGuthaben = await deps.lxpGuthaben({ auth: lxpAuth(false) });

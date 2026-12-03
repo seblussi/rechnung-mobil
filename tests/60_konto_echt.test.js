@@ -282,6 +282,9 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.waitForFunction(()=> /gesperrt/.test((document.querySelector('.bs-tab') || {}).textContent || ''), null, { timeout: 8000 }).catch(()=>{});
     const st = await p.evaluate((k)=> { const b = document.querySelector('[data-sperre="' + k + '"]'); return { knopf: b && b.textContent, zelle: b && b.parentElement.textContent }; }, kid.slice(0, 12));
     pr('Statistik: „sperren“ fragt nach, danach „gesperrt“ und „entsperren“', /Karte, IBAN/.test(dialog) && st.knopf === 'entsperren' && /gesperrt/.test(st.zelle), { dialog: dialog.slice(0, 80), st });
+    await p.evaluate((k)=>{ const f = document.querySelector('[data-notiz="' + k + '"]'); f.value = 'Testnotiz: Rücklastschrift'; f.dispatchEvent(new Event('change')); }, kid.slice(0, 12));
+    await p.waitForTimeout(800);
+    pr('Statistik: Notiz je Konto wird gespeichert', (await speicher.partition('notiz')).some((e)=> e.rowKey === kid && e.text === 'Testnotiz: Rücklastschrift'));
     if(B) await p.screenshot({ path: B + '/kecht_sperre_statistik.png' });
     await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
     const kg = await p.evaluate(()=> ({ t: document.getElementById('app').textContent, auf: !!document.getElementById('ktAufladen') }));
