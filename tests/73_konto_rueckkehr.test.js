@@ -1,0 +1,42 @@
+// Wunsch 03.12.2026: Rueckkehr von PayPal/Stripe fuehrt direkt ins Konto -- die Startseite blitzt nicht mehr kurz auf
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  for(const fall of [{ name: 'Stripe', anhang: '#konto-bezahlt' }, { name: 'PayPal', anhang: '?konto=paypal&token=TEST123' }]){
+    const p = await geraet(browser, basis, { demo: true });
+    await p.addInitScript(()=>{
+      try{ localStorage.setItem('konto_vorschau', 'true'); localStorage.setItem('seitenhilfe', 'false'); }catch(_){}
+      // bei jedem gezeichneten Bild festhalten, was zu sehen ist
+      window.__bilder = [];
+      const merke = ()=>{ try{ const a = document.getElementById('app'), t = document.getElementById('titel');
+        if(a && a.children.length) window.__bilder.push({ titel: t ? t.textContent : '', konto: !!a.querySelector('.kt-k'), start: !!document.querySelector('#app .ds-start, #app .ds-kachel, #app .ds-start-kopf'), inhalt: a.textContent.trim().slice(0, 80), kl: a.firstElementChild.className }); }catch(_){}
+        if(window.__bilder.length < 400) requestAnimationFrame(merke); };
+      requestAnimationFrame(merke);
+    });
+    await p.goto(basis + 'Rechnungserfassung_Mobil.html' + fall.anhang);
+    await appLaeuft(p); await p.waitForTimeout(2500);
+    const r = await p.evaluate(()=>{ const b = window.__bilder.filter(x=> (x.titel || x.konto) && !/^Demo wird vorbereitet/.test(x.inhalt || ""));   // Alpha: Ladebild der Demo zählt nicht als Startseite
+      const i = b.findIndex(x=> x.konto); const folge = []; b.forEach(x=>{ const k = x.titel + "/" + x.konto; if(folge[folge.length-1] !== k) folge.push(k); }); return { folge, erstes: b[0], zweites: b.find(x=> x.konto), startGesehen: i !== 0 || b.some(x=> !x.konto && x.titel !== "Konto"), titel: document.getElementById('titel').textContent, url: location.href }; });
+    pr(fall.name + ': nach der Rückkehr sofort im Konto, keine Startseite dazwischen', !!r.erstes && r.erstes.konto && !r.startGesehen && r.titel === 'Konto', r);
+    pr(fall.name + ': Rücksprung-Angaben aus der Adresse entfernt', !/konto=|#konto-/.test(r.url), r.url);
+    await p.context().close();
+  }
+  // Wunsch 03.12.2026: Konto quer in zwei Spalten, die unabhaengig scrollen; hochkant bleibt alles wie bisher
+  const q = await geraet(browser, basis, { demo: true });
+  await q.addInitScript(()=>{ try{ localStorage.setItem('konto_vorschau', 'true'); }catch(_){} });
+  await q.setViewportSize({ width: 915, height: 412 });
+  await oeffnen(q, basis); await appLaeuft(q);
+  await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(700);
+  const k = await q.evaluate(()=>{ const l = document.querySelector('.kt-sp-l'), r = document.querySelector('.kt-sp-r'), h = document.querySelector('header'), n = document.querySelector('.kt-vorschau');
+    const lb = l.getBoundingClientRect(), rb = r.getBoundingClientRect();
+    return { nebeneinander: rb.left > lb.right - 1 && Math.abs(rb.top - lb.top) < 2, gut: !!l.querySelector('.kt-gut'), rechtsBew: /Bewegungen/.test(r.textContent),
+      eigenesScrollen: getComputedStyle(l).overflowY === 'auto' && l.scrollHeight > l.clientHeight, hinweisFrei: n.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1 };
+  });
+  pr('Konto quer: zwei Spalten (Guthaben links, Bewegungen rechts), eigenes Scrollen, Hinweis nicht unter der Kopfzeile', k.nebeneinander && k.gut && k.rechtsBew && k.eigenesScrollen && k.hinweisFrei, k);
+  await q.evaluate(()=> document.getElementById('ktAufladen').click()); await q.waitForTimeout(400);
+  const a = await q.evaluate(()=>{ const b = document.getElementById('ktZahlen').getBoundingClientRect(); return { knopfSichtbar: b.bottom <= innerHeight && b.top >= 0, rechts: !!document.querySelector('.kt-sp-r #ktZahlen') }; });
+  pr('Aufladen quer: Bezahlknopf rechts und ohne Scrollen sichtbar', a.knopfSichtbar && a.rechts, a);
+  await q.setViewportSize({ width: 412, height: 915 }); await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(500);
+  const h = await q.evaluate(()=> [...document.querySelectorAll('.kt-quer .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(e=> (e.querySelector('.kt-t') || {}).textContent || ''));
+  pr('Konto hochkant: Reihenfolge wie bisher', /Guthaben/.test(h[0]) && /Abo/.test(h[1]) && /Statistik/.test(h[2]) && /Bewegungen/.test(h[3]) && /Belege/.test(h[4]), h);
+  await q.context().close();
+};
