@@ -9,6 +9,15 @@ module.exports = async ({ browser, basis, pr })=>{
   const a = await p.evaluate(()=>({ zeilen: document.querySelectorAll('#querPos .position-zeile').length, knopfWeg: !document.getElementById('btnPunkte').offsetParent, fertig: !!document.getElementById('btnPositionenFertig'), titel: document.getElementById('titel').textContent }));
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/pt_maske_quer.png' });
   pr('PT-Maske quer: rechts die Rechnungspositionen (Knopf links entfällt), Titel bleibt', a.zeilen > 3 && a.knopfWeg && a.fertig && /Privatrechnung/.test(a.titel), a);
+  // Wunsch 03.12.2026: linke und rechte Spalte scrollen unabhaengig voneinander
+  const sc = await p.evaluate(async ()=>{ const h = document.querySelector('.quer-maske-haupt'), r = document.getElementById('querPos');
+    const vorher = { r: r.scrollTop, seite: (document.scrollingElement || document.documentElement).scrollTop };
+    h.scrollTop = 600; await new Promise(x=> setTimeout(x, 200)); const nachLinks = { h: h.scrollTop, r: r.scrollTop };
+    r.scrollTop = 400; await new Promise(x=> setTimeout(x, 200)); const nachRechts = { h: h.scrollTop, r: r.scrollTop };
+    const m = document.querySelector('.quer-maske').getBoundingClientRect();
+    return { vorher, nachLinks, nachRechts, passt: m.bottom <= innerHeight + 1, eigeneLeisten: h.scrollHeight > h.clientHeight && r.scrollHeight > r.clientHeight }; });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/maske_quer_scrollen.png' });
+  pr('Querformat: linke und rechte Spalte scrollen unabhängig voneinander', sc.passt && sc.eigeneLeisten && sc.nachLinks.h > 0 && sc.nachLinks.r === sc.vorher.r && sc.nachRechts.r > 0 && sc.nachRechts.h === sc.nachLinks.h, sc);
   const b = await p.evaluate(async ()=>{ const cb = [...document.querySelectorAll('#querPos .position-zeile input')].find(x=> !x.checked && !x.disabled); cb.click(); await new Promise(r=> setTimeout(r, 300));
     const beide = [...document.querySelectorAll('.beta-overlay.aktiv button')].find(x=> /behalten/.test(x.textContent)); if(beide){ beide.click(); await new Promise(r=> setTimeout(r, 300)); }
     document.getElementById('btnSpeichern').click(); await new Promise(r=> setTimeout(r, 300)); const gesperrt = /erst „Übernehmen“/.test((document.getElementById('appToast') || {}).textContent || '');
