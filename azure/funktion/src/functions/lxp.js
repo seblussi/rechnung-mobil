@@ -32,6 +32,10 @@ app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route:
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
 app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/webhook', handler: kern.paypalWebhook });
 
+// EBM-Werte (Orientierungswert, Wegepauschalen KVBW) -- ohne Zugangscode, keine personenbezogenen Daten
+const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean) });
+app.http('ebm', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'ebm/werte', handler: ebm.handler });
+
 // taeglich 03:30 UTC: Zugriffsprotokoll aelter als 7 Tage loeschen, Sicherung der Buchungen
 app.timer('sicherung', {
   schedule: '0 30 3 * * *',
