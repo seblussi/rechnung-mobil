@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-6BrFheK5oxQZ+GSjHjHU0vcsEaeEAzA1iObfOmKgGtY=' 'sha256-py1/Poi3kvTu+SZ1eKUu5Qw2BVXVYr0RLQayMCw9iFw=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-Yg478C+xtU2wqmBeZk7h+VsYFw6MZPjj6BhBzoEKjyQ=' 'sha256-UfErNlMU4lpQRRW2y8miK2eTaT/F6mZTvnPPThCveVg=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -3044,15 +3044,95 @@ try{
       else hinweis('Die App wurde in einem anderen Fenster aktualisiert.', 'Neu laden', function(){ location.reload(); });
     });
   });
+  // Wunsch 03.12.2026: Stichtag. Gebührenwerte (Orientierungswert, Wegepauschalen, Kataloge) ändern sich zum Quartalsbeginn
+  // und kommen mit einem Update. Gemerkt wird nur, wann die App zuletzt den Server erreicht hat und dabei aktuell war (keine
+  // Daten an den Server, nur die übliche Update-Abfrage). War das vor Beginn des laufenden Quartals: 7 Tage ein Hinweis,
+  // danach lassen sich keine NEUEN Rechnungen mehr anlegen, bis die App einmal online war. Ansehen, Bearbeiten und Exportieren
+  // bleiben immer möglich, während eines laufenden Dienstes wird nie gesperrt (prüft das Hauptskript, stichtagGesperrt()).
+  var KONTAKT = 'app_serverkontakt', KARENZ_TAGE = 7, regAkt = null;
+  function kontakt(){ try{ var v = Number(localStorage.getItem(KONTAKT)); return v > 0 ? v : 0; }catch(_){ return 0; } }
+  function kontaktMerken(){ try{ localStorage.setItem(KONTAKT, String(Date.now())); }catch(_){} }
+  if(!kontakt()) kontaktMerken();   // erster Start mit dieser Funktion: die App kam eben erst vom Server
+  function quartalsbeginn(d){ return new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1); }
+  function stichtag(){
+    var jetzt = new Date(), q = quartalsbeginn(jetzt), frist = new Date(q.getFullYear(), q.getMonth(), q.getDate() + KARENZ_TAGE);
+    var stufe = kontakt() >= q.getTime() ? 'ok' : jetzt < frist ? 'hinweis' : 'sperre';
+    return { stufe: stufe, quartal: q, frist: frist };
+  }
+  function datumDe(d){ return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2) + '.' + d.getFullYear(); }
+  // Server fragen (Update-Abfrage). true = erreicht und diese Version ist aktuell (höchstens ein normales Update wartet)
+  function serverPruefen(reg){
+    if(!reg) return Promise.resolve(false);
+    return reg.update().then(function(){
+      return new Promise(function(ok){
+        var w = reg.installing; if(!w) return ok();
+        w.addEventListener('statechange', function(){ if(w.state !== 'installing') ok(); });
+      });
+    }).then(function(){
+      if(!reg.waiting) return true;
+      return pflichtGrund(reg.waiting).then(function(g){ return !g; });
+    }).then(function(aktuell){ if(aktuell) kontaktMerken(); else wartet(reg); return aktuell; }, function(){ return false; });
+  }
+  function stichtagText(s){
+    return s.stufe === 'hinweis' ? 'Neues Quartal: Bitte bis ' + datumDe(new Date(s.frist.getTime() - 86400000)) + ' einmal online gehen, damit die App die aktuellen Gebührenwerte prüft.'
+      : 'Neue Rechnungen sind gesperrt, bis die App einmal online war (neues Quartal seit ' + datumDe(s.quartal) + ').';
+  }
+  function stichtagKlick(){
+    var b = document.getElementById('updateJetzt'); if(b){ b.disabled = true; b.textContent = 'Prüfe …'; }
+    serverPruefen(regAkt).then(function(ok){
+      var h = document.getElementById('updateHinweis'); if(h && !h.getAttribute('data-pflicht')) h.remove();
+      if(!ok && stichtag().stufe !== 'ok' && !document.getElementById('updateHinweis')) hinweis('Keine Verbindung zum Server. Bitte Internet einschalten und erneut prüfen.', 'Erneut prüfen', stichtagKlick);
+    });
+  }
+  function stichtagHinweis(){
+    var s = stichtag(); if(s.stufe === 'ok' || document.getElementById('updateHinweis')) return;
+    hinweis(stichtagText(s), 'Jetzt prüfen', stichtagKlick);
+  }
+  // fürs Hauptskript: true = neue Rechnung jetzt gesperrt (Sperre wird angezeigt; „weiter“ läuft, sobald geprüft)
+  window.appStichtagSperre = function(weiter){
+    var s = stichtag(); if(s.stufe !== 'sperre') return false;
+    var alt = document.getElementById('stichtagSperre'); if(alt) alt.remove();
+    var d = document.createElement('div'); d.id = 'stichtagSperre'; d.setAttribute('role', 'alertdialog'); d.setAttribute('aria-modal', 'true');
+    d.style.cssText = 'position:fixed; inset:0; z-index:2147483500; background:rgba(15,21,36,.94); display:flex; align-items:center; justify-content:center; padding:24px; font:16px/1.45 system-ui,sans-serif;';
+    var k = document.createElement('div');
+    k.style.cssText = 'background:#fff; color:#1f2a44; border-radius:16px; padding:22px 20px; max-width:420px; width:100%; box-shadow:0 10px 40px rgba(0,0,0,.4);';
+    var t = document.createElement('div'); t.style.cssText = 'font-size:19px; font-weight:700; margin-bottom:8px;'; t.textContent = 'Bitte einmal online gehen'; k.appendChild(t);
+    var g = document.createElement('div'); g.style.cssText = 'margin-bottom:8px;';
+    g.textContent = 'Seit ' + datumDe(s.quartal) + ' gilt ein neues Quartal. Die App war seitdem nicht online und kennt eventuell die aktuellen Gebührenwerte (Orientierungswert, Wegepauschalen, Ziffernkataloge) noch nicht.'; k.appendChild(g);
+    var e = document.createElement('div'); e.style.cssText = 'margin-bottom:16px; color:#4a5572; font-size:15px;';
+    e.textContent = 'Neue Rechnungen gehen erst nach der Prüfung. Bestehende Rechnungen und Daten kannst du weiter ansehen und exportieren.'; k.appendChild(e);
+    var m = document.createElement('div'); m.id = 'stichtagMeldung'; m.style.cssText = 'margin-bottom:12px; color:#b3261e; font-size:15px;'; k.appendChild(m);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'stichtagPruefen'; b.textContent = 'Jetzt prüfen';
+    b.style.cssText = 'border:0; border-radius:12px; padding:12px 16px; font:inherit; font-weight:600; background:#1f2a44; color:#fff; cursor:pointer; width:100%; margin-bottom:8px;';
+    var z = document.createElement('button'); z.type = 'button'; z.id = 'stichtagZurueck'; z.textContent = 'Zurück';
+    z.style.cssText = 'border:1px solid #c9cfdd; border-radius:12px; padding:11px 16px; font:inherit; background:#fff; color:#1f2a44; cursor:pointer; width:100%;';
+    b.addEventListener('click', function(){
+      b.disabled = true; b.textContent = 'Prüfe …'; m.textContent = '';
+      serverPruefen(regAkt).then(function(ok){
+        b.disabled = false; b.textContent = 'Jetzt prüfen';
+        if(ok){ d.remove(); var h = document.getElementById('updateHinweis'); if(h && !h.getAttribute('data-pflicht')) h.remove(); if(typeof weiter === 'function') weiter(); return; }
+        m.textContent = navigator.onLine === false ? 'Keine Internetverbindung. Bitte einschalten und erneut prüfen.' : 'Server nicht erreicht oder ein wichtiges Update wartet. Bitte erneut prüfen bzw. aktualisieren.';
+      });
+    });
+    z.addEventListener('click', function(){ d.remove(); });
+    k.appendChild(b); k.appendChild(z); d.appendChild(k);
+    (document.body || document.documentElement).appendChild(d);
+    return true;
+  };
+  window.appStichtagStufe = function(){ return stichtag().stufe; };
+
   navigator.serviceWorker.register('./sw.js').then(function(reg){
+    regAkt = reg;
     wartet(reg);
     reg.addEventListener('updatefound', function(){ var w = reg.installing; if(w) w.addEventListener('statechange', function(){ if(w.state === 'installed') wartet(reg); }); });
+    // Stichtag: seit Quartalsbeginn noch kein Kontakt -> gleich prüfen, sonst Hinweis
+    if(stichtag().stufe !== 'ok') serverPruefen(reg).then(function(ok){ if(!ok) stichtagHinweis(); });
     // die App bleibt oft tagelang offen: beim Zurueckkehren nach einer neuen Version sehen (hoechstens alle 30 Minuten)
     var zuletzt = Date.now();
     document.addEventListener('visibilitychange', function(){
       if(document.visibilityState !== 'visible') return;
       if(reg.waiting && !document.getElementById('updateHinweis')) wartet(reg);
-      if(Date.now() - zuletzt > 30 * 60000){ zuletzt = Date.now(); reg.update().catch(function(){}); }
+      if(Date.now() - zuletzt > 30 * 60000 || stichtag().stufe !== 'ok'){ zuletzt = Date.now(); serverPruefen(reg).then(function(ok){ if(!ok) stichtagHinweis(); }); }
     });
   }).catch(function(){});
 })();
@@ -18980,7 +19060,15 @@ function gkvEntwurfLaden(eid){
 // Sitzdienst. Eine Zeile je Dienst im Fahrtenbuch („Sammelerfassung“, Zaehlungen in den Ziffern-Spalten); Statistik und
 // €/h rechnen damit wie mit Einzelfaellen. Einzelfaelle (mit Namen) bleiben der Standard und gehen daneben weiter.
 const GKV_SAMMEL_NAME = 'Sammelerfassung';
+// Wunsch 03.12.2026: neue Rechnungen erst, wenn die App seit Quartalsbeginn einmal online war (Stichtag, siehe Kopf-Skript).
+// Nie während eines laufenden Dienstes; bestehende Rechnungen, Entwürfe und Korrekturen sind nie betroffen.
+function stichtagGesperrt(weiter){
+  if(typeof window.appStichtagSperre !== 'function') return false;
+  let laeuft = false; try{ laeuft = designDienstInfo().modus === 'laufend'; }catch(_){}
+  return !laeuft && window.appStichtagSperre(weiter);
+}
 function ansichtGkv(bearbeitenId, opt){
+  if(!bearbeitenId && !(opt && opt.entwurf) && stichtagGesperrt(()=> ansichtGkv(bearbeitenId, opt))) return;
   opt = opt || {};
   // offenen Entwurf sichern; ohne Angabe beginnt ein neuer Patient, mit opt.entwurf geht es mit diesem weiter
   if(gkvEntwurf){ try{ gkvEntwurfSichern(); }catch(_){} }
@@ -24532,7 +24620,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v541';
+const APP_VERSION = 'v542';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28028,6 +28116,7 @@ function ansichtPositionenAlt(art, ausgewaehlteZiffern, betragSchaetzung, weiter
    LS- / PT-Maske
    ========================================================== */
 function ansichtMaske(art, korrekturIdx, vorbelegt){
+  if(korrekturIdx === undefined && !vorbelegt && stichtagGesperrt(()=> ansichtMaske(art, korrekturIdx, vorbelegt))) return;   // neue Rechnung: Stichtag
   einstellungenOffen = false;
   // WICHTIG: vorbereiteRuecksprung() wird vom Zahnrad-Klick-Handler
   // aufgerufen, SOLANGE diese Maske noch angezeigt wird (also bevor auf
