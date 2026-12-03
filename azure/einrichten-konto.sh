@@ -129,6 +129,7 @@ const kern = erstelleKern({
 app.http('lxp', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'v3/{*pfad}', handler: kern.lxp });
 app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'konto/{aktion}', handler: kern.konto });
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
+app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/webhook', handler: kern.paypalWebhook });
 
 // taeglich 03:30 UTC: Zugriffsprotokoll aelter als 7 Tage loeschen, Sicherung der Buchungen
 app.timer('sicherung', {
@@ -173,7 +174,8 @@ const ZIEL = 'https://api.letterxpress.de';
 const STRIPE = 'https://api.stripe.com';
 const PAYPAL = { sandbox: 'https://api-m.sandbox.paypal.com', live: 'https://api-m.paypal.com' };
 const METHODEN = ['POST', 'PUT', 'DELETE'];
-const MAX_AUFLADEN_CENT = 25000;          // Kleinbetragsrechnung (§ 33 UStDV): hoechstens 250 EUR je Beleg
+const MAX_AUFLADEN_CENT = 25000;
+const SEPA_FENSTER_MS = 56 * 864e5;        // SEPA-Ruecklastschrift ist bis 8 Wochen nach der Abbuchung moeglich          // Kleinbetragsrechnung (§ 33 UStDV): hoechstens 250 EUR je Beleg
 const MAX_PDF_BASE64 = 20 * 1024 * 1024;  // ~15 MB PDF
 
 function gleich(a, b) {
@@ -253,6 +255,20 @@ function erstelleKern(deps) {
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   const codes = () => liste(env.ZUGANGSCODES);
   const preise = () => ({ brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 });
+  // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
+  // PayPal erst ab 25 EUR (Gebuehren)
+  const sepaLimit = () => ganz(env.SEPA_LIMIT_CENT, 2500);
+  const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
+  async function sepaSummen(kid, iban, ohne) {
+    const grenze = jetzt() - SEPA_FENSTER_MS;
+    let konto = 0, ib = 0;
+    for (const e of await speicher().partition('sepa')) {
+      if (e.rowKey === ohne || Date.parse(e.zeit) < grenze) continue;
+      if (e.konto === kid) konto += +e.betrag || 0;
+      if (iban && e.iban === iban) ib += +e.betrag || 0;
+    }
+    return { konto, iban: ib };
+  }
   const betraege = () => liste(env.AUFLADE_BETRAEGE || '1000,2000,5000').map((x) => ganz(x, 0)).filter((x) => x >= 100 && x <= MAX_AUFLADEN_CENT);
   const stripeAn = () => !!(env.STRIPE_GEHEIM && env.STRIPE_WEBHOOK_GEHEIM);
   const paypalAn = () => !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_GEHEIM);
@@ -341,11 +357,20 @@ function erstelleKern(deps) {
     return sha('konto|' + t);
   }
   async function buchungen(kid) {
-    const alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
-    return alle.map((e) => ({
+    let alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    // vorgemerkte SEPA-Betraege (ueber dem Limit) nach Ablauf der Ruecklastschrift-Frist freigeben -- nicht nach einer Ruecklastschrift
+    const faellig = alle.filter((e) => e.art === 'sepa-vorgemerkt' && Date.parse(e.freiAb) <= jetzt()
+      && !alle.some((x) => x.rowKey === 'f-' + e.rowKey.slice(2) || x.rowKey === 'x-' + e.rowKey.slice(2)));
+    for (const v of faellig) {
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
+    }
+    if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
+    return alle.map((e) => Object.assign({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
-    })).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+    }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {}))
+      .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
   function briefPreis(seiten, test) {
@@ -597,7 +622,8 @@ function erstelleKern(deps) {
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten()
+          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(),
+          sepaLimit: sepaLimit(), sepaFrei: Math.max(0, sepaLimit() - (await sepaSummen(kid)).konto), paypalAb: paypalAb()
         });
       }
       if (aktion === 'aufladen') {
@@ -607,6 +633,7 @@ function erstelleKern(deps) {
         if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const art = daten.zahlart === 'paypal' ? 'paypal' : 'stripe';
         if (!zahlarten().includes(art)) return json(400, cors, { status: 400, message: 'Diese Zahlart ist nicht eingerichtet.' });
+        if (art === 'paypal' && betrag < paypalAb()) return json(400, cors, { status: 400, message: 'PayPal gibt es erst ab ' + (paypalAb() / 100).toFixed(2).replace('.', ',') + ' €.' });
         if (art === 'paypal') {
           // PayPal direkt: Bestellung anlegen; abgebucht wird erst beim Abschluss nach der Rueckkehr (paypal-abschluss)
           const basis = zurueck.split('?')[0];
@@ -629,8 +656,12 @@ function erstelleKern(deps) {
             mode: 'payment', locale: 'de', client_reference_id: kid,
             success_url: zurueck + '#konto-bezahlt', cancel_url: zurueck + '#konto-abgebrochen',
             line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: betrag, product_data: { name: 'Guthaben Briefversand' } } }],
+            // ueber dem SEPA-Limit des Kontos: nur Karte (mit Apple Pay/Google Pay), sonst die im Dashboard freigeschalteten Zahlarten
+            ...(betrag > sepaLimit() - (await sepaSummen(kid)).konto ? { payment_method_types: ['card'] } : {}),
             metadata: { konto: kid, betrag: betrag },
-            payment_intent_data: { metadata: { konto: kid } }
+            payment_intent_data: { metadata: { konto: kid } },
+            // Wunsch 03.12.2026: SEPA braucht 2-3 Arbeitstage bis zur Gutschrift
+            custom_text: { submit: { message: 'SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen.' } }
           })
         });
         const j = await r.json().catch(() => null);
@@ -698,6 +729,7 @@ function erstelleKern(deps) {
     }
     let ev = null; try { ev = JSON.parse(roh); } catch (_) {}
     const s = ev && ev.data && ev.data.object;
+    if (ev && s && /^charge\.(dispute\.(created|closed)|refunded)$/.test(ev.type)) return stripeRueckbuchung(ev, s, log);
     const bezahlt = ev && s && ((ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded');
     if (!bezahlt) return { status: 200, body: 'ignoriert' };
     const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
@@ -705,13 +737,119 @@ function erstelleKern(deps) {
     if (!/^[0-9a-f]{64}$/.test(kid) || !betrag || !s.id) { log('Stripe: Zahlung ohne Konto'); return { status: 200, body: 'ohne Konto' }; }
     try {
       // rowKey = Stripe-Sitzung -> jede Zahlung wird hoechstens einmal gutgeschrieben (Webhooks kommen ggf. mehrfach)
-      if ((await speicher().partition(kid)).some((e) => e.rowKey === 'a-' + s.id)) return { status: 200, body: 'ok' };   // alter Eintrag (vor 29.11.2026)
-      await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + zahlRef(s.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !s.livemode });
+      const vorhanden = await speicher().partition(kid), ref = zahlRef(s.id);
+      if (vorhanden.some((e) => e.rowKey === 'a-' + s.id || e.rowKey === 'a-' + ref || e.rowKey === 'v-' + ref)) return { status: 200, body: 'ok' };   // auch alter Eintrag (vor 29.11.2026)
+      const zeit = new Date(jetzt()).toISOString(), test = !s.livemode;
+      if (ev.type !== 'checkout.session.async_payment_succeeded') {
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag, zeit, seiten: 0, ref: '', status: 'ok', test });
+        return { status: 200, body: 'ok' };
+      }
+      // SEPA-Lastschrift (bestaetigt nach 2-3 Arbeitstagen): IBAN-Fingerabdruck von Stripe, gespeichert nur als Pruefsumme
+      const pi = typeof s.payment_intent === 'string' ? s.payment_intent : (s.payment_intent && s.payment_intent.id);
+      let iban = '';
+      if (pi) {
+        const r = await holeFetch()(STRIPE + '/v1/payment_intents/' + encodeURIComponent(pi) + '?expand[]=payment_method', { method: 'GET', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Stripe-Version': '2024-06-20' } });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j) { log('Stripe: SEPA-Zahlung nicht abrufbar (' + r.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+        const fp = j.payment_method && j.payment_method.sepa_debit && j.payment_method.sepa_debit.fingerprint;
+        if (fp) iban = zahlRef('iban|' + fp);
+      }
+      const summe = await sepaSummen(kid, iban, ref);
+      const frei = Math.max(0, sepaLimit() - Math.max(summe.konto, summe.iban));
+      const sofort = Math.min(betrag, frei), rest = betrag - sofort;
+      await speicher().anlegen({ partitionKey: 'sepa', rowKey: ref, art: 'sepa', betrag, zeit, seiten: 0, ref: '', status: 'ok', test, konto: kid, iban, pi: pi ? zahlRef(pi) : '' });
+      if (rest > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'v-' + ref, art: 'sepa-vorgemerkt', betrag: 0, gesperrt: rest, freiAb: new Date(jetzt() + SEPA_FENSTER_MS).toISOString(), pi: pi ? zahlRef(pi) : '', zeit, seiten: 0, ref: '', status: 'ok', test });
+      if (sofort > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag: sofort, zeit, seiten: 0, ref: '', status: 'ok', test, sepa: true });
       return { status: 200, body: 'ok' };
     } catch (err) {
       log('Stripe: Gutschrift fehlgeschlagen');
       return { status: 500, body: 'spaeter erneut' };   // Stripe wiederholt
     }
+  }
+
+  // ---------- Rueckbuchungen (Wunsch 03.12.2026) ----------
+  // SEPA-Ruecklastschrift (bis 8 Wochen), Karten-Reklamation, PayPal-Konflikt/-Rueckbuchung und Erstattungen durch den
+  // Betreiber ziehen das Guthaben wieder ab -- notfalls ins Minus; mit negativem Guthaben lehnt /v3 jeden Brief ab
+  // (402), bis wieder aufgeladen ist. Jede Rueckbuchung wird hoechstens einmal gebucht (rowKey aus der Vorgangsnummer);
+  // gewinnt der Betreiber den Streitfall, wird der Betrag wieder gutgeschrieben (nur wenn vorher abgezogen).
+  async function rueckbuchen(kid, rk, betrag, test, art) {
+    return speicher().anlegen({ partitionKey: kid, rowKey: rk, art: art || 'rueckbuchung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!test });
+  }
+  async function wiederGutschreiben(kid, rkAbzug, rkNeu, betrag, test) {
+    const liste_ = await speicher().partition(kid);
+    if (!liste_.some((e) => e.rowKey === rkAbzug)) return false;
+    return rueckbuchen(kid, rkNeu, betrag, test, 'rueckbuchung-aufgehoben');
+  }
+  async function stripeRueckbuchung(ev, o, log) {
+    const pi = typeof o.payment_intent === 'string' ? o.payment_intent : (o.payment_intent && o.payment_intent.id);
+    if (!pi || !o.id) return { status: 200, body: 'ohne Zahlung' };
+    let kid = '';
+    try {
+      const r = await holeFetch()(STRIPE + '/v1/payment_intents/' + encodeURIComponent(pi), { method: 'GET', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Stripe-Version': '2024-06-20' } });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { log('Stripe: Zahlung zur Rueckbuchung nicht abrufbar (' + r.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+      kid = String((j.metadata && j.metadata.konto) || '');
+    } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
+    if (!/^[0-9a-f]{64}$/.test(kid)) return { status: 200, body: 'ohne Konto' };   // keine Guthaben-Zahlung
+    try {
+      if (ev.type === 'charge.dispute.created') {
+        let b = ganz(o.amount, 0);
+        const liste_ = await speicher().partition(kid), piRef = zahlRef(pi);
+        const v = liste_.find((e) => e.art === 'sepa-vorgemerkt' && e.pi === piRef);
+        if (v && b && !liste_.some((e) => e.rowKey === 'f-' + v.rowKey.slice(2) || e.rowKey === 'x-' + v.rowKey.slice(2))) {
+          await speicher().anlegen({ partitionKey: kid, rowKey: 'x-' + v.rowKey.slice(2), art: 'sepa-vormerkung-aufgehoben', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !o.livemode });
+          b = Math.max(0, b - (+v.gesperrt || 0));   // der vorgemerkte Teil war nie verfuegbar
+        }
+        if (b) await rueckbuchen(kid, 'r-' + zahlRef(o.id), -b, !o.livemode);
+      } else if (ev.type === 'charge.dispute.closed') {
+        const b = ganz(o.amount, 0);
+        if (b && (o.status === 'won' || o.status === 'warning_closed')) await wiederGutschreiben(kid, 'r-' + zahlRef(o.id), 'w-' + zahlRef(o.id), b, !o.livemode);
+      } else {
+        // Erstattung (z. B. Auszahlung bei Kuendigung): amount_refunded ist die Summe aller Erstattungen dieser Zahlung
+        const gesamt = ganz(o.amount_refunded, 0), ref = zahlRef(o.id);
+        const schon = (await speicher().partition(kid)).filter((e) => e.art === 'erstattung' && String(e.rowKey).startsWith('e-' + ref)).reduce((x, e) => x - (+e.betrag || 0), 0);
+        if (gesamt > schon) await rueckbuchen(kid, 'e-' + ref + '-' + gesamt, -(gesamt - schon), !o.livemode, 'erstattung');
+      }
+      return { status: 200, body: 'ok' };
+    } catch (_) { log('Stripe: Rueckbuchung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
+  }
+
+  // ---------- /paypal/webhook ----------
+  // Echtheit prueft PayPal selbst (verify-webhook-signature mit der Webhook-ID aus PAYPAL_WEBHOOK_ID).
+  async function paypalWebhook(request, context) {
+    const log = logVon(context);
+    if (!paypalAn() || !env.PAYPAL_WEBHOOK_ID) return { status: 404, body: 'nicht eingerichtet' };
+    const roh = await request.text();
+    let ev = null; try { ev = JSON.parse(roh); } catch (_) {}
+    if (!ev || !ev.event_type || !ev.resource) return { status: 400, body: 'ungueltig' };
+    const h = (n) => request.headers.get(n) || '';
+    const v = await paypalAnfrage('/v1/notifications/verify-webhook-signature', 'POST', {
+      auth_algo: h('paypal-auth-algo'), cert_url: h('paypal-cert-url'), transmission_id: h('paypal-transmission-id'),
+      transmission_sig: h('paypal-transmission-sig'), transmission_time: h('paypal-transmission-time'), webhook_id: env.PAYPAL_WEBHOOK_ID, webhook_event: ev
+    });
+    if (!v.ok || !v.j || v.j.verification_status !== 'SUCCESS') { log('PayPal: Webhook-Signatur ungueltig'); return { status: 400, body: 'Signatur ungueltig' }; }
+    const o = ev.resource, t = ev.event_type;
+    const cent = (w) => { const n = Math.round(parseFloat(w && w.value) * 100); return Number.isFinite(n) && n > 0 && (!w.currency_code || w.currency_code === 'EUR') ? n : 0; };
+    const ausLink = () => { const l = (o.links || []).find((x) => x.rel === 'up' && /\/captures\//.test(x.href)); return l ? l.href.split('/captures/')[1].split(/[/?]/)[0] : ''; };
+    let capture = '', betrag = 0;
+    if (t === 'PAYMENT.CAPTURE.REVERSED' || t === 'PAYMENT.CAPTURE.REFUNDED') { capture = ausLink() || (/^(REVERSED|REFUNDED|PARTIALLY_REFUNDED)$/.test(o.status) ? o.id : ''); betrag = cent(o.amount); }
+    else if (/^CUSTOMER\.DISPUTE\.(CREATED|RESOLVED)$/.test(t)) { capture = ((o.disputed_transactions || [])[0] || {}).seller_transaction_id || ''; betrag = cent(o.dispute_amount); }
+    else return { status: 200, body: 'ignoriert' };
+    if (!/^[A-Z0-9]{8,40}$/.test(capture) || !betrag) return { status: 200, body: 'ohne Zahlung' };
+    const c = await paypalAnfrage('/v2/payments/captures/' + capture, 'GET');
+    if (!c.ok || !c.j) { log('PayPal: Zahlung zur Rueckbuchung nicht abrufbar (' + c.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+    const kid = String(c.j.custom_id || '');
+    if (!/^[0-9a-f]{64}$/.test(kid)) return { status: 200, body: 'ohne Konto' };
+    const test = env.PAYPAL_MODUS !== 'live', ref = zahlRef('pp|' + capture);
+    try {
+      if (t === 'CUSTOMER.DISPUTE.CREATED' || t === 'PAYMENT.CAPTURE.REVERSED') await rueckbuchen(kid, 'r-' + ref, -betrag, test);   // Konflikt und spaetere Rueckbuchung: nur einmal
+      else if (t === 'PAYMENT.CAPTURE.REFUNDED') await rueckbuchen(kid, 'e-' + zahlRef('pp|' + o.id), -betrag, test, 'erstattung');
+      else {
+        const erg = String((o.dispute_outcome && o.dispute_outcome.outcome_code) || '');
+        if (/SELLER_FAVOUR|CANCELED_BY_BUYER|DENIED/.test(erg)) await wiederGutschreiben(kid, 'r-' + ref, 'w-' + ref, betrag, test);
+      }
+      return { status: 200, body: 'ok' };
+    } catch (_) { log('PayPal: Rueckbuchung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
   }
 
   // ---------- anonyme Statistik fuer den Betreiber ----------
@@ -742,6 +880,9 @@ function erstelleKern(deps) {
       if (e.art === 'aufladung') { m.aufladungen++; m.eingezahlt += b; k.aufladungen++; k.eingezahlt += b; }
       else if (e.art === 'brief') { m.briefe++; m.seiten += +e.seiten || 0; m.briefumsatz += -b; k.briefe++; k.seiten += +e.seiten || 0; k.briefumsatz += -b; k.briefeJeMonat[mo] = (k.briefeJeMonat[mo] || 0) + 1; }
       else if (e.art === 'storno') { m.stornos++; m.briefumsatz -= b; k.stornos++; k.briefumsatz -= b; k.briefeJeMonat[mo] = (k.briefeJeMonat[mo] || 0) - 1; }
+      else if (e.art === 'rueckbuchung') { m.rueckbuchungen = (m.rueckbuchungen || 0) + 1; m.zurueckgebucht = (m.zurueckgebucht || 0) - b; k.rueckbuchungen = (k.rueckbuchungen || 0) + 1; k.zurueckgebucht = (k.zurueckgebucht || 0) - b; }
+      else if (e.art === 'rueckbuchung-aufgehoben') { m.zurueckgebucht = (m.zurueckgebucht || 0) - b; k.zurueckgebucht = (k.zurueckgebucht || 0) - b; }
+      else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
     let lxpGuthaben = null;
     try {
@@ -873,7 +1014,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), zugriffeAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
@@ -1042,7 +1183,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     echo "   PayPal lehnt Client-ID/Secret ab (falsch kopiert oder Modus sandbox/live vertauscht?)."
     read -r -p "   PayPal Client-ID erneut [Enter = PayPal weglassen]: " ein < /dev/tty
     ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
-    if [ -z "$ein" ]; then loeschen PAYPAL_CLIENT_ID PAYPAL_GEHEIM; break; fi
+    if [ -z "$ein" ]; then loeschen PAYPAL_CLIENT_ID PAYPAL_GEHEIM PAYPAL_WEBHOOK_ID PAYPAL_WEBHOOK_FUER; break; fi
     setzen PAYPAL_CLIENT_ID "$ein"
     read -r -s -p "   PayPal Secret erneut: " ein < /dev/tty; echo
     ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; setzen PAYPAL_GEHEIM "$ein"
@@ -1056,14 +1197,39 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage UST_SATZ "Umsatzsteuersatz in Prozent" 0 19
   # Stripe-Webhook (Zahlungsbestaetigung) automatisch anlegen -- neu, wenn der Schluessel von test auf live wechselt
   SK="$(einst STRIPE_GEHEIM)"; ART="$(echo "$SK" | cut -d_ -f1-2)"
+  # Ereignisse: Zahlung bestaetigt (auch SEPA nach 2-3 Tagen), Ruecklastschrift/Reklamation (Streitfall) und Erstattung
+  STRIPE_EREIGNISSE=(-d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=checkout.session.async_payment_succeeded"
+    -d "enabled_events[]=charge.dispute.created" -d "enabled_events[]=charge.dispute.closed" -d "enabled_events[]=charge.refunded")
   if [ -n "$SK" ] && { [ -z "$(einst STRIPE_WEBHOOK_GEHEIM)" ] || [ "$(einst STRIPE_WEBHOOK_FUER)" != "$ART" ]; }; then
     WH="$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" \
-      --data-urlencode "url=https://${HOST}/api/stripe/webhook" \
-      -d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=checkout.session.async_payment_succeeded" \
+      --data-urlencode "url=https://${HOST}/api/stripe/webhook" "${STRIPE_EREIGNISSE[@]}" \
       -d "description=Rechnungs-App Guthaben" || true)"
     WHS="$(echo "$WH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("secret",""))' 2>/dev/null || true)"
-    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; echo "   Stripe-Webhook angelegt."
+    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; setzen STRIPE_WEBHOOK_STAND 2; echo "   Stripe-Webhook angelegt."
     else echo "   Stripe-Webhook konnte nicht angelegt werden (Schluessel pruefen):"; echo "$WH" | head -c 300; echo; fi
+  elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "2" ]; then
+    # bestehender Webhook (vor 03.12.2026): Rueckbuchungs-Ereignisse ergaenzen, Geheimnis bleibt gleich
+    WHID="$(curl -s "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | WHURL="https://${HOST}/api/stripe/webhook" python3 -c 'import sys,json,os
+d=json.load(sys.stdin).get("data",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["WHURL"]),""))' 2>/dev/null || true)"
+    if [ -n "$WHID" ] && curl -s -o /dev/null -w '%{http_code}' "https://api.stripe.com/v1/webhook_endpoints/$WHID" -u "$SK:" "${STRIPE_EREIGNISSE[@]}" | grep -q 200; then
+      setzen STRIPE_WEBHOOK_STAND 2; echo "   Stripe-Webhook: Ruecklastschriften und Erstattungen ergaenzt."
+    else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed und charge.refunded hinzufuegen."; fi
+  fi
+  # PayPal-Webhook: Konflikte, Rueckbuchungen und Erstattungen (Webhook-ID wird zum Pruefen der Echtheit gebraucht)
+  PPMODUS="$(einst PAYPAL_MODUS)"; [ -z "$PPMODUS" ] && PPMODUS=sandbox
+  if [ -n "$(einst PAYPAL_CLIENT_ID)" ] && { [ -z "$(einst PAYPAL_WEBHOOK_ID)" ] || [ "$(einst PAYPAL_WEBHOOK_FUER)" != "$PPMODUS" ]; }; then
+    PPB="https://api-m.sandbox.paypal.com"; [ "$PPMODUS" = "live" ] && PPB="https://api-m.paypal.com"
+    PPT="$(curl -s -u "$(einst PAYPAL_CLIENT_ID):$(einst PAYPAL_GEHEIM)" -d grant_type=client_credentials "$PPB/v1/oauth2/token" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
+    PPURL="https://${HOST}/api/paypal/webhook"
+    PPWH="$(curl -s -X POST "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" -H 'Content-Type: application/json' \
+      -d "{\"url\":\"$PPURL\",\"event_types\":[{\"name\":\"CUSTOMER.DISPUTE.CREATED\"},{\"name\":\"CUSTOMER.DISPUTE.RESOLVED\"},{\"name\":\"PAYMENT.CAPTURE.REVERSED\"},{\"name\":\"PAYMENT.CAPTURE.REFUNDED\"}]}" || true)"
+    PPWID="$(echo "$PPWH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
+    if [ -z "$PPWID" ]; then   # schon vorhanden (WEBHOOK_URL_ALREADY_EXISTS): vorhandenen Webhook nehmen
+      PPWID="$(curl -s "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" | PPURL="$PPURL" python3 -c 'import sys,json,os
+d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["PPURL"]),""))' 2>/dev/null || true)"
+    fi
+    if [ -n "$PPWID" ]; then setzen PAYPAL_WEBHOOK_ID "$PPWID"; setzen PAYPAL_WEBHOOK_FUER "$PPMODUS"; echo "   PayPal-Webhook angelegt (Rueckbuchungen und Erstattungen)."
+    else echo "   PayPal-Webhook konnte nicht angelegt werden:"; echo "$PPWH" | head -c 300; echo; fi
   fi
   if [ -z "$(einst STATISTIK_SCHLUESSEL)" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
