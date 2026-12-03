@@ -16,7 +16,7 @@ module.exports = async ({ browser, basis, pr })=>{
     async aendern(e){ Object.assign(tab.get(e.partitionKey + '|' + e.rowKey), e); },
     async loeschen(pk, rk){ tab.delete(pk + '|' + rk); }
   };
-  const lxpAnfragen = []; let stripeSitzung = null, auftrag = 5000;
+  const lxpAnfragen = [], autoAbbuchungen = []; let stripeSitzung = null, auftrag = 5000;
   const env = { ERLAUBTE_HERKUNFT: herkunft, ZUGANGSCODES: 'abc', LXP_BENUTZER: 'betreiber', LXP_APIKEY: 'k', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_t',
     PAYPAL_AB_CENT: '0', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', PREIS_SEITE_CENT: '10', AUFLADE_BETRAEGE: '1000,2000,5000', FIRMA_NAME: 'Muster Briefdienst UG (haftungsbeschränkt)', FIRMA_ANSCHRIFT: 'Musterweg 1, 12345 Musterstadt', PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', STATISTIK_SCHLUESSEL: 'stat-1' };
   const zt = new Map();
@@ -31,6 +31,12 @@ module.exports = async ({ browser, basis, pr })=>{
       if((m = /orders\/([A-Z0-9]+)\/capture$/.exec(url))){ const o = pp.get(m[1]); o.status = 'COMPLETED'; o.purchase_units[0].payments = { captures: [{ status: 'COMPLETED', amount: o.purchase_units[0].amount }] }; return ant(o); }
       if((m = /orders\/([A-Z0-9]+)$/.exec(url))) return ant(pp.get(m[1]));
     }
+    // automatisch aufladen (Wunsch 03.12.2026)
+    if(/stripe\.com\/v1\/customers$/.test(url)) return { ok: true, status: 200, json: async ()=> ({ id: 'cus_t' }) };
+    if(/stripe\.com\/v1\/setup_intents\//.test(url)) return { ok: true, status: 200, json: async ()=> ({ id: 'si_t', payment_method: { id: 'pm_t', card: { brand: 'visa', last4: '4242', fingerprint: 'fp_t' } } }) };
+    if(/stripe\.com\/v1\/payment_methods\/.*\/detach$/.test(url)) return { ok: true, status: 200, json: async ()=> ({}) };
+    if(/stripe\.com\/v1\/payment_intents\/pi_auto/.test(url)) return { ok: true, status: 200, json: async ()=> ({ id: 'pi_auto_t', payment_method: { card: { fingerprint: 'fp_t' } } }) };
+    if(/stripe\.com\/v1\/payment_intents$/.test(url)){ const f = new URLSearchParams(opt.body); autoAbbuchungen.push(f); return { ok: true, status: 200, json: async ()=> ({ id: 'pi_auto_t' + autoAbbuchungen.length, status: 'succeeded', livemode: false, amount: +f.get('amount') }) }; }
     if(/stripe\.com/.test(url)){ stripeSitzung = new URLSearchParams(opt.body); return { ok: true, status: 200, json: async ()=> ({ url: 'https://checkout.stripe.com/c/pay/cs_test_42' }) }; }
     lxpAnfragen.push({ url, opt });
     const id = ++auftrag;
@@ -271,6 +277,30 @@ module.exports = async ({ browser, basis, pr })=>{
     pr('SEPA über dem IBAN-Limit: Hinweis „erstattet … Karte, Apple Pay, Google Pay oder PayPal“ und erklärte Bewegung', /Deine SEPA-Zahlung über 20,00 € wurde erstattet/.test(t) && /Zahlung 20,00 € erstattet – SEPA-Limit dieser IBAN erreicht/.test(t), t.slice(0, 400));
     if(B) await p.screenshot({ path: B + '/kecht_sepa_erstattet.png' });
     await speicher.loeschen(kid, 'z-test');
+  }
+  // Wunsch 03.12.2026: automatisch aufladen einrichten, Rueckkehr, Anzeige; Ausschalten
+  { await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
+    await p.evaluate(()=> document.getElementById('ktAuto').click()); await p.waitForTimeout(400);
+    const ansicht = await p.evaluate(()=> ({ t: app.textContent, chips: [...document.querySelectorAll('[data-b]')].map(b=> b.dataset.b) }));
+    pr('Automatisch aufladen: Erklärung, nur Beträge ab 25 €, Knopf „Karte hinterlegen“', /So funktioniert es/.test(ansicht.t) && ansicht.chips.every(c=> +c >= 2500) && /Karte hinterlegen und einschalten/.test(ansicht.t), ansicht);
+    if(B) await p.screenshot({ path: B + '/kecht_auto_einrichten.png' });
+    stripeAufgerufen = '';
+    await p.evaluate(()=> document.getElementById('kaEin').click());
+    for(let i = 0; i < 30 && !stripeAufgerufen; i++) await p.waitForTimeout(100);
+    pr('Einrichten öffnet die Stripe-Seite (Modus setup)', !!stripeAufgerufen && stripeSitzung && stripeSitzung.get('mode') === 'setup', stripeSitzung && stripeSitzung.get('mode'));
+    const kidA = stripeSitzung.get('metadata[konto]');
+    const roh = JSON.stringify({ type: 'checkout.session.completed', data: { object: { id: 'cs_setup_t', mode: 'setup', setup_intent: 'si_t', customer: 'cus_t', metadata: { konto: kidA, auto: stripeSitzung.get('metadata[auto]') } } } });
+    const t = Math.floor(Date.now() / 1000);
+    await kern.stripeWebhook({ method: 'POST', headers: new Map([['stripe-signature', 't=' + t + ',v1=' + crypto.createHmac('sha256', 'whsec_t').update(t + '.' + roh).digest('hex')]]), text: async ()=> roh }, { log: ()=>{} });
+    await p.evaluate(()=>{ history.replaceState(null, '', location.pathname + location.search + '#konto-auto'); kontoStartPruefen(); });
+    await p.waitForFunction(()=> /Automatisch: an/.test(app.textContent), null, { timeout: 8000 }).catch(()=>{});
+    const k = await p.evaluate(()=> app.textContent);
+    pr('Nach der Rückkehr: „Automatisch: an“ mit Betrag und Karte', /Automatisch: an/.test(k) && /mit Visa •••• 4242/.test(k), k.slice(0, 300));
+    if(B) await p.screenshot({ path: B + '/kecht_auto_an.png' });
+    await p.evaluate(()=> document.getElementById('ktAuto').click()); await p.waitForTimeout(400);
+    if(B) await p.screenshot({ path: B + '/kecht_auto_verwalten.png' });
+    await p.evaluate(()=> document.getElementById('kaAus').click()); await p.waitForTimeout(1500);
+    pr('Ausschalten', !/Automatisch: an/.test(await p.evaluate(()=> app.textContent)) && !(await speicher.partition('auto')).some((e)=> e.an));
   }
   // Wunsch 03.12.2026: Betreiber sperrt ein Konto in der Statistik; das Konto zeigt die Sperre, kein Aufladen mehr
   { const kid = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey;

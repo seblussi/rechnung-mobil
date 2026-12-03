@@ -288,7 +288,9 @@ function erstelleKern(deps) {
   const preise = () => ({ brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 });
   // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
   // PayPal erst ab 25 EUR (Gebuehren)
-  const sepaLimit = () => ganz(env.SEPA_LIMIT_CENT, 2500);
+  // Wunsch 03.12.2026: Alpha (bekannte Kollegen, Herkunft ALPHA_HERKUNFT) bis 50 EUR, Launch 25 EUR
+  const sepaLimit = (alpha) => alpha ? ganz(env.SEPA_LIMIT_ALPHA_CENT, 5000) : ganz(env.SEPA_LIMIT_CENT, 2500);
+  const istAlpha = (request) => liste(env.ALPHA_HERKUNFT || 'https://seblussi.github.io').includes(String((request && request.headers && request.headers.get('origin')) || ''));
   const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
   async function sepaSummen(kid, iban, ohne) {
     const grenze = jetzt() - SEPA_FENSTER_MS;
@@ -448,7 +450,9 @@ function erstelleKern(deps) {
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
       const vormerkung = { partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test };
       await speicher().anlegen(vormerkung);
-      const stand = saldo(await buchungen(kid));
+      let stand = saldo(await buchungen(kid));
+      // Wunsch 03.12.2026: reicht das Guthaben nicht und ist automatisches Aufladen an -> erst aufladen, dann senden
+      if (preis > 0 && stand < 0 && !test && await autoAufladen(kid, log, 'brief')) stand = saldo(await buchungen(kid));
       if (preis > 0 && stand < 0) {
         await speicher().loeschen(kid, rk);
         return json(402, cors, { status: 402, message: 'Das Guthaben reicht nicht für diesen Brief.', guthaben: stand + preis, preis, seiten });
@@ -460,6 +464,8 @@ function erstelleKern(deps) {
       const ek = lxpPreisCent(r.j);
       await speicher().aendern(Object.assign({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) }, ek ? { einkauf: ek } : {}));
       await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
+      // reicht es danach nicht mehr fuer einen weiteren Brief -> jetzt schon automatisch aufladen
+      if (!test && stand < preise().brief) { try { if (await autoAufladen(kid, log, 'schwelle')) stand = saldo(await buchungen(kid)); } catch (_) {} }
       return mitKonto(r, cors, { preis, seiten, guthaben: stand });
     }
     const m = /^printjobs\/([0-9]+)$/.exec(pfad);
@@ -653,14 +659,15 @@ function erstelleKern(deps) {
       }
       const kid = kontoId(daten && daten.token);
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
+      const alpha = istAlpha(request);
       if (aktion === 'stand') {
         await kontaktMerken(kid, await speicher().partition(kid));
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(),
-          sepaLimit: sepaLimit(), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit() - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
-          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12)
+          sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
+          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin()
         });
       }
       if (aktion === 'aufladen') {
@@ -695,8 +702,8 @@ function erstelleKern(deps) {
             success_url: zurueck + '#konto-bezahlt', cancel_url: zurueck + '#konto-abgebrochen',
             line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: betrag, product_data: { name: 'Guthaben Briefversand' } } }],
             // ueber dem SEPA-Limit des Kontos: nur Karte (mit Apple Pay/Google Pay), sonst die im Dashboard freigeschalteten Zahlarten
-            ...(betrag > sepaLimit() - (await sepaSummen(kid)).konto || await sepaGesperrt(kid) ? { payment_method_types: ['card'] } : {}),
-            metadata: { konto: kid, betrag: betrag },
+            ...(betrag > sepaLimit(alpha) - (await sepaSummen(kid)).konto || await sepaGesperrt(kid) ? { payment_method_types: ['card'] } : {}),
+            metadata: Object.assign({ konto: kid, betrag: betrag }, alpha ? { alpha: '1' } : {}),
             payment_intent_data: { metadata: { konto: kid } },
             // Wunsch 03.12.2026: SEPA braucht 2-3 Arbeitstage bis zur Gutschrift
             custom_text: { submit: { message: 'SEPA-Lastschrift: Gutschrift in der Regel nach 2–3 Arbeitstagen.' } }
@@ -705,6 +712,44 @@ function erstelleKern(deps) {
         const j = await r.json().catch(() => null);
         if (!r.ok || !j || !j.url) { log('Stripe: Checkout nicht angelegt (' + r.status + ')'); return json(502, cors, { status: 502, message: 'Zahlungsseite gerade nicht erreichbar.' }); }
         return json(200, cors, { url: j.url });
+      }
+      // ---------- automatisch aufladen (Wunsch 03.12.2026): Karte bei Stripe hinterlegen, ab 25 EUR ----------
+      if (aktion === 'auto-einrichten') {
+        if (!stripeAn()) return json(400, cors, { status: 400, message: 'Automatisches Aufladen ist hier nicht eingerichtet.' });
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
+        const betrag = ganz(daten.betrag, 0);
+        if (!betraege().includes(betrag) || betrag < autoMin()) return json(400, cors, { status: 400, message: 'Automatisch aufladen geht ab ' + (autoMin() / 100).toFixed(2).replace('.', ',') + ' €.' });
+        const zurueck = String(daten.zurueck || '').split('#')[0];
+        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        const alt = await autoLesen(kid);
+        let kunde = alt && alt.kunde;
+        if (!kunde) {
+          const c = await stripeAnfrage('/v1/customers', 'POST', { description: 'Rechnungs-App (anonym)', metadata: { konto: kid } });
+          if (!c.ok || !c.j || !c.j.id) { log('Stripe: Kunde nicht angelegt (' + c.status + ')'); return json(502, cors, { status: 502, message: 'Zahlungsdienst gerade nicht erreichbar.' }); }
+          kunde = c.j.id;
+        }
+        const sx = await stripeAnfrage('/v1/checkout/sessions', 'POST', {
+          mode: 'setup', locale: 'de', customer: kunde, payment_method_types: ['card'], client_reference_id: kid,
+          success_url: zurueck + '#konto-auto', cancel_url: zurueck + '#konto-abgebrochen',
+          metadata: { konto: kid, auto: String(betrag) }, setup_intent_data: { metadata: { konto: kid } },
+          custom_text: { submit: { message: 'Die Karte wird nur belastet, wenn dein Guthaben für keinen Brief mehr reicht – dann mit ' + (betrag / 100).toFixed(2).replace('.', ',') + ' €. Ausschalten jederzeit in der App.' } }
+        });
+        if (!sx.ok || !sx.j || !sx.j.url) { log('Stripe: Einrichtung nicht angelegt (' + sx.status + ')'); return json(502, cors, { status: 502, message: 'Zahlungsdienst gerade nicht erreichbar.' }); }
+        await autoSchreiben(kid, Object.assign({}, alt || {}, { kunde, betragNeu: betrag }));
+        return json(200, cors, { url: sx.j.url });
+      }
+      if (aktion === 'auto-betrag') {
+        const a = await autoLesen(kid), betrag = ganz(daten.betrag, 0);
+        if (!a || !a.an) return json(409, cors, { status: 409, message: 'Automatisches Aufladen ist nicht eingeschaltet.' });
+        if (!betraege().includes(betrag) || betrag < autoMin()) return json(400, cors, { status: 400, message: 'Betrag nicht erlaubt.' });
+        await autoSchreiben(kid, Object.assign({}, a, { betrag }));
+        return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
+      }
+      if (aktion === 'auto-aus') {
+        const a = await autoLesen(kid);
+        if (a && a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {});   // Karte bei Stripe entfernen
+        if (a) await autoSchreiben(kid, Object.assign({}, a, { an: false, pm: '', karte: '', hinweis: '' }));
+        return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
       }
       if (aktion === 'paypal-abschluss') {
         if (!paypalAn()) return json(400, cors, { status: 400, message: 'PayPal ist nicht eingerichtet.' });
@@ -776,6 +821,18 @@ function erstelleKern(deps) {
     let ev = null; try { ev = JSON.parse(roh); } catch (_) {}
     const s = ev && ev.data && ev.data.object;
     if (ev && s && /^charge\.(dispute\.(created|closed)|refunded)$/.test(ev.type)) return stripeRueckbuchung(ev, s, log);
+    if (ev && s && ev.type === 'checkout.session.completed' && s.mode === 'setup') return autoEingerichtet(s, log);
+    if (ev && s && /^payment_intent\.(succeeded|payment_failed)$/.test(ev.type)) {
+      if (!s.metadata || s.metadata.auto !== '1') return { status: 200, body: 'ignoriert' };   // normale Aufladungen kommen ueber checkout.session
+      const kidA = String(s.metadata.konto || '');
+      if (!/^[0-9a-f]{64}$/.test(kidA)) return { status: 200, body: 'ohne Konto' };
+      try {
+        const a = await autoLesen(kidA);
+        if (ev.type === 'payment_intent.succeeded') { await autoGutschreiben(kidA, s.id, ganz(s.amount_received || s.amount, 0), !s.livemode, log); if (a) await autoSchreiben(kidA, Object.assign({}, a, { laeuft: '' })); }
+        else if (a) await autoSchreiben(kidA, Object.assign({}, a, { an: false, laeuft: '', hinweis: (s.last_payment_error && s.last_payment_error.code) === 'authentication_required' ? 'bestaetigen' : 'abgelehnt' }));
+        return { status: 200, body: 'ok' };
+      } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
+    }
     const bezahlt = ev && s && ((ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded');
     if (!bezahlt) return { status: 200, body: 'ignoriert' };
     const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
@@ -811,7 +868,7 @@ function erstelleKern(deps) {
       // SEPA-Lastschrift (bestaetigt nach 2-3 Arbeitstagen)
       const iban = fpIban ? zahlRef('iban|' + fpIban) : '';
       const summe = await sepaSummen(kid, iban, ref);
-      const frei = Math.max(0, sepaLimit() - Math.max(summe.konto, summe.iban));
+      const frei = Math.max(0, sepaLimit(s.metadata && s.metadata.alpha === '1') - Math.max(summe.konto, summe.iban));
       // Wunsch 03.12.2026: ueber dem Limit (IBAN schon ueber ein anderes Konto ausgeschoepft) nicht vormerken, sondern
       // sofort erstatten -- wer Guthaben braucht, nimmt dann Karte oder PayPal (vorher laesst sich die IBAN nicht erkennen)
       if (betrag > frei) {
@@ -876,6 +933,88 @@ function erstelleKern(deps) {
     const r = await holeFetch()(STRIPE + '/v1/refunds', { method: 'POST', headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' }, body: formular({ payment_intent: pi, metadata: { grund: 'gesperrt' } }) });
     if (!r.ok) log('Stripe: Erstattung fehlgeschlagen (' + r.status + ')');
     return r.ok;
+  }
+
+  // ---------- automatisch aufladen (Wunsch 03.12.2026) ----------
+  // Partition 'auto', rowKey = Konto: Stripe-Kunde (anonym), hinterlegte Karte, Betrag, an/aus, Hinweis fuer die App.
+  // Ausgeloest, wenn das Guthaben fuer den naechsten Brief nicht reicht: Abbuchung ohne den Nutzer (off_session).
+  // Verlangt die Bank eine Bestaetigung (3-D Secure) oder lehnt ab -> aus, mit Hinweis in der App.
+  const autoMin = () => ganz(env.AUTO_AB_CENT, 2500);
+  async function stripeAnfrage(pfad, methode, inhalt) {
+    const r = await holeFetch()(STRIPE + pfad, { method: methode, headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' }, body: methode === 'GET' ? undefined : formular(inhalt || {}) });
+    const j = await r.json().catch(() => null);
+    return { ok: r.ok, status: r.status, j };
+  }
+  async function autoLesen(kid) {
+    const e = (await speicher().partition('auto')).find((x) => x.rowKey === kid);
+    if (!e) return null;
+    return { an: !!e.an, betrag: +e.betrag || 0, betragNeu: +e.betragNeu || 0, kunde: e.kunde || '', pm: e.pm || '', karte: e.karte || '', hinweis: e.hinweis || '', laeuft: e.laeuft || '' };
+  }
+  async function autoSchreiben(kid, a) {
+    await speicher().loeschen('auto', kid);
+    await speicher().anlegen({ partitionKey: 'auto', rowKey: kid, art: 'auto', betrag: +a.betrag || 0, betragNeu: +a.betragNeu || 0, an: !!a.an, kunde: a.kunde || '', pm: a.pm || '', karte: a.karte || '', hinweis: a.hinweis || '', laeuft: a.laeuft || '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+  }
+  const autoFuerApp = (a) => a ? { an: a.an, betrag: a.betrag, karte: a.karte, hinweis: a.hinweis } : { an: false, betrag: 0, karte: '', hinweis: '' };
+  // liefert true, wenn gutgeschrieben wurde
+  async function autoAufladen(kid, log, anlass) {
+    const a = await autoLesen(kid);
+    if (!a || !a.an || !a.pm || !a.kunde || !(a.betrag >= autoMin())) return false;
+    if (a.laeuft && jetzt() - Date.parse(a.laeuft) < 10 * 60000) return false;   // gerade schon versucht
+    if (await kontoGesperrt(kid)) return false;
+    await autoSchreiben(kid, Object.assign({}, a, { laeuft: new Date(jetzt()).toISOString() }));
+    const r = await stripeAnfrage('/v1/payment_intents', 'POST', {
+      amount: a.betrag, currency: 'eur', customer: a.kunde, payment_method: a.pm, off_session: 'true', confirm: 'true',
+      payment_method_types: ['card'], description: 'Guthaben Briefversand (automatisch)', metadata: { konto: kid, auto: '1', anlass: anlass || '' }
+    });
+    const pi = r.j && (r.j.id || (r.j.error && r.j.error.payment_intent && r.j.error.payment_intent.id));
+    if (r.ok && r.j && r.j.status === 'succeeded') {
+      if (await autoGutschreiben(kid, r.j.id, a.betrag, !r.j.livemode, log)) { await autoSchreiben(kid, Object.assign({}, a, { laeuft: '', hinweis: '' })); return true; }
+      await autoSchreiben(kid, Object.assign({}, a, { laeuft: '' }));
+      return false;
+    }
+    if (r.ok && r.j && r.j.status === 'processing') return false;   // kommt per Webhook
+    const code = r.j && r.j.error && (r.j.error.code || r.j.error.decline_code) || '';
+    log('Stripe: automatisches Aufladen fehlgeschlagen (' + r.status + ' ' + code + ')');
+    await autoSchreiben(kid, Object.assign({}, a, { an: false, laeuft: '', hinweis: code === 'authentication_required' ? 'bestaetigen' : 'abgelehnt' }));
+    return false;
+  }
+  async function autoGutschreiben(kid, pi, betrag, test, log) {
+    const ref = zahlRef(pi);
+    // Zahlungsmittel/Sperre wie bei jeder Zahlung pruefen
+    const p = await stripeAnfrage('/v1/payment_intents/' + encodeURIComponent(pi) + '?expand[]=payment_method', 'GET');
+    const fp = p.j && p.j.payment_method && p.j.payment_method.card && p.j.payment_method.card.fingerprint;
+    const pr = await zahlungPruefen(kid, 'karte', fp || '');
+    if (pr.erstatten) {
+      await stripeErstatten(pi, log);
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'z-' + ref, art: 'zahlung-erstattet', betrag: 0, gesperrt: betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test });
+      return false;
+    }
+    if (await speicher().anlegen({ partitionKey: kid, rowKey: 'a-' + ref, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test, auto: true })) await verrechnen(kid, pr.z, betrag, test);
+    return true;
+  }
+
+  async function autoEingerichtet(s, log) {
+    const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
+    if (!/^[0-9a-f]{64}$/.test(kid) || !s.setup_intent) return { status: 200, body: 'ohne Konto' };
+    try {
+      const si = await stripeAnfrage('/v1/setup_intents/' + encodeURIComponent(typeof s.setup_intent === 'string' ? s.setup_intent : s.setup_intent.id) + '?expand[]=payment_method', 'GET');
+      const pm = si.j && si.j.payment_method;
+      if (!si.ok || !pm || !pm.id) { log('Stripe: Einrichtung nicht abrufbar (' + si.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
+      const a = (await autoLesen(kid)) || {};
+      const pr = await zahlungPruefen(kid, 'karte', (pm.card && pm.card.fingerprint) || '');
+      if (pr.erstatten) {   // gesperrte Karte oder gesperrtes Konto: nicht einschalten
+        await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(pm.id) + '/detach', 'POST', {});
+        await autoSchreiben(kid, Object.assign({}, a, { an: false, pm: '', karte: '', hinweis: 'gesperrt' }));
+        return { status: 200, body: 'gesperrt' };
+      }
+      if (a.pm && a.pm !== pm.id) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {});   // alte Karte entfernen
+      const betrag = ganz(s.metadata && s.metadata.auto, 0) || a.betragNeu || a.betrag;
+      const karte = pm.card ? String(pm.card.brand || 'Karte').replace(/^./, (c) => c.toUpperCase()) + ' •••• ' + String(pm.card.last4 || '') : 'Karte';
+      await autoSchreiben(kid, Object.assign({}, a, { an: true, pm: pm.id, kunde: a.kunde || s.customer || '', karte, betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
+      // reicht das Guthaben schon jetzt nicht fuer einen Brief -> gleich aufladen
+      if (saldo(await buchungen(kid)) < preise().brief) await autoAufladen(kid, log, 'einrichtung');
+      return { status: 200, body: 'ok' };
+    } catch (_) { log('Stripe: Einrichtung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
   }
 
   // ---------- Rueckbuchungen (Wunsch 03.12.2026) ----------
@@ -1386,21 +1525,22 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   SK="$(einst STRIPE_GEHEIM)"; ART="$(echo "$SK" | cut -d_ -f1-2)"
   # Ereignisse: Zahlung bestaetigt (auch SEPA nach 2-3 Tagen), Ruecklastschrift/Reklamation (Streitfall) und Erstattung
   STRIPE_EREIGNISSE=(-d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=checkout.session.async_payment_succeeded"
-    -d "enabled_events[]=charge.dispute.created" -d "enabled_events[]=charge.dispute.closed" -d "enabled_events[]=charge.refunded")
+    -d "enabled_events[]=charge.dispute.created" -d "enabled_events[]=charge.dispute.closed" -d "enabled_events[]=charge.refunded"
+    -d "enabled_events[]=payment_intent.succeeded" -d "enabled_events[]=payment_intent.payment_failed")
   if [ -n "$SK" ] && { [ -z "$(einst STRIPE_WEBHOOK_GEHEIM)" ] || [ "$(einst STRIPE_WEBHOOK_FUER)" != "$ART" ]; }; then
     WH="$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" \
       --data-urlencode "url=https://${HOST}/api/stripe/webhook" "${STRIPE_EREIGNISSE[@]}" \
       -d "description=Rechnungs-App Guthaben" || true)"
     WHS="$(echo "$WH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("secret",""))' 2>/dev/null || true)"
-    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; setzen STRIPE_WEBHOOK_STAND 2; echo "   Stripe-Webhook angelegt."
+    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; setzen STRIPE_WEBHOOK_STAND 3; echo "   Stripe-Webhook angelegt."
     else echo "   Stripe-Webhook konnte nicht angelegt werden (Schluessel pruefen):"; echo "$WH" | head -c 300; echo; fi
-  elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "2" ]; then
+  elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "3" ]; then
     # bestehender Webhook (vor 03.12.2026): Rueckbuchungs-Ereignisse ergaenzen, Geheimnis bleibt gleich
     WHID="$(curl -s "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | WHURL="https://${HOST}/api/stripe/webhook" python3 -c 'import sys,json,os
 d=json.load(sys.stdin).get("data",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["WHURL"]),""))' 2>/dev/null || true)"
     if [ -n "$WHID" ] && curl -s -o /dev/null -w '%{http_code}' "https://api.stripe.com/v1/webhook_endpoints/$WHID" -u "$SK:" "${STRIPE_EREIGNISSE[@]}" | grep -q 200; then
-      setzen STRIPE_WEBHOOK_STAND 2; echo "   Stripe-Webhook: Ruecklastschriften und Erstattungen ergaenzt."
-    else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed und charge.refunded hinzufuegen."; fi
+      setzen STRIPE_WEBHOOK_STAND 3; echo "   Stripe-Webhook: Ruecklastschriften, Erstattungen und automatisches Aufladen ergaenzt."
+    else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed, charge.refunded, payment_intent.succeeded und payment_intent.payment_failed hinzufuegen."; fi
   fi
   # PayPal-Webhook: Konflikte, Rueckbuchungen und Erstattungen (Webhook-ID wird zum Pruefen der Echtheit gebraucht)
   PPMODUS="$(einst PAYPAL_MODUS)"; [ -z "$PPMODUS" ] && PPMODUS=sandbox
