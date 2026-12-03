@@ -323,7 +323,8 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.waitForTimeout(800);
     pr('Statistik: Notiz je Konto wird gespeichert', (await speicher.partition('notiz')).some((e)=> e.rowKey === kid && e.text === 'Testnotiz: Rücklastschrift'));
     const fin = await p.evaluate(()=> app.textContent);
-    pr('Statistik: Umsatz, verbraucht, noch offen, LetterXpress-Kosten, Gewinn; Suche nach Kundennummer', /Umsatz und Gewinn/.test(fin) && /verbraucht/.test(fin) && /noch offen/.test(fin) && /Kosten bei LetterXpress/.test(fin) && /Gewinn/.test(fin), fin.slice(0, 200));
+    pr('Statistik: Umsatz, verbraucht, noch offen, LetterXpress-Kosten, Gewinn; Suche nach Kundennummer', /Umsatz und Gewinn/.test(fin) && /verbraucht/.test(fin) && /noch offen/.test(fin) && /Kosten bei LetterXpress/.test(fin) && /Gewinn brutto/.test(fin), fin.slice(0, 200));
+    pr('Statistik: Gewinn netto (ohne 19 % USt)', /Gewinn netto \(ohne 19 % USt\)/.test(fin), fin.slice(0, 400));
     await p.evaluate(()=>{ const su = document.getElementById('bsSuche'); su.value = 'zzzz0000'; su.dispatchEvent(new Event('input')); });
     pr('Suche blendet nicht passende Konten aus', await p.evaluate(()=> [...document.querySelectorAll('.bs-tab tbody tr')].some(tr=> tr.querySelector('[data-sperre]') && tr.style.display === 'none')));
     await p.evaluate(()=>{ const su = document.getElementById('bsSuche'); su.value = ''; su.dispatchEvent(new Event('input')); });

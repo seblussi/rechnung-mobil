@@ -1363,6 +1363,11 @@ function erstelleKern(deps) {
     for (const b of briefeOk) { if (+b.einkauf > 0) einkauf += +b.einkauf; else { const g = einkaufGeschaetzt(b.seiten); if (g) { einkauf += g; geschaetzt++; } else unbekannt++; } }
     const finanzen = { eingezahlt, zurueckgebucht: zurueck, umsatz: eingezahlt - zurueck, verbraucht, offen: eingezahlt - zurueck - verbraucht,
       briefe: briefeOk.length, einkauf, einkaufGeschaetzt: geschaetzt, einkaufUnbekannt: unbekannt, gewinn: unbekannt ? null : verbraucht - einkauf };
+    // Netto (Wunsch 03.12.2026): Gewinn ohne Umsatzsteuer mit UST_SATZ; Kleinunternehmer: netto = brutto (keine USt, kein Vorsteuerabzug)
+    { const fi = firma(), satz = fi.kleinunternehmer ? 0 : fi.ustSatz;
+      finanzen.ustSatz = satz; finanzen.kleinunternehmer = fi.kleinunternehmer;
+      finanzen.gewinnNetto = finanzen.gewinn == null ? null : Math.round(finanzen.gewinn * 100 / (100 + satz));
+      finanzen.ustAusVerbraucht = Math.round(verbraucht - verbraucht * 100 / (100 + satz)); }
     for (const e of alle) if (e.partitionKey === 'notiz' && konten[e.rowKey]) konten[e.rowKey].notiz = e.text || '';
     let lxpGuthaben = null;
     try {
