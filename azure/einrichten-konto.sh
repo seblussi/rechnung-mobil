@@ -1567,8 +1567,12 @@ basis_upload() { for P in scm ftp; do az resource update --ids "/subscriptions/$
 basis_upload true
 az functionapp deployment source config-zip -g "$RG" -n "$APP" --src "$TMP/paket.zip" --build-remote true -o none
 basis_upload false
-az functionapp cors add -g "$RG" -n "$APP" --allowed-origins "$HERKUNFT" -o none 2>/dev/null || true
+# erlaubte App-Adressen ergaenzen, nie ersetzen (04.12.2026: sonst sperrt ein Lauf fuer die Launch die Alpha aus)
+ALT_HERKUNFT="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ERLAUBTE_HERKUNFT'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
+HERKUNFT="$(printf '%s,%s' "$HERKUNFT" "$ALT_HERKUNFT" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep '^https://' | awk '!x[$0]++' | paste -sd, -)"
+for H in ${HERKUNFT//,/ }; do az functionapp cors add -g "$RG" -n "$APP" --allowed-origins "$H" -o none 2>/dev/null || true; done
 az functionapp config appsettings set -g "$RG" -n "$APP" --settings "ERLAUBTE_HERKUNFT=$HERKUNFT" -o none
+echo "   Erlaubte App-Adressen: $HERKUNFT"
 # nur verschluesselte Verbindungen (HTTPS), TLS 1.2+
 az functionapp update -g "$RG" -n "$APP" --set httpsOnly=true -o none 2>/dev/null || true
 az functionapp config set -g "$RG" -n "$APP" --min-tls-version 1.2 -o none 2>/dev/null || true
@@ -1635,14 +1639,14 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   # Schluessel gleich bei Stripe bzw. PayPal pruefen; bei Ablehnung erneut fragen (Enter = Zahlart weglassen)
   lxp_ok() { # wie der Verbindungstest der App: Testauftrag ohne Brief -> 401 = Zugang falsch
     local body; body="$(LXPU="$1" LXPK="$2" python3 -c 'import os,json; print(json.dumps({"auth":{"username":os.environ["LXPU"],"apikey":os.environ["LXPK"],"mode":"test"}}))')"
-    local aus; aus="$(curl -s -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d "$body" https://api.letterxpress.de/v3/printjobs)"
+    local aus; aus="$(curl -s -m 30 -w '\n%{http_code}' -X POST -H 'Content-Type: application/json' -d "$body" https://api.letterxpress.de/v3/printjobs)"
     local code="${aus##*$'\n'}"
     [ "$code" != "401" ] && [ "$code" != "000" ] && ! printf '%s' "$aus" | grep -qiE 'unauthori|invalid.{0,20}(api|key|user|credential)'
   }
-  stripe_ok() { [ "$(curl -s -o /dev/null -w '%{http_code}' -u "$1:" https://api.stripe.com/v1/balance)" = "200" ]; }
+  stripe_ok() { [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -u "$1:" https://api.stripe.com/v1/balance)" = "200" ]; }
   paypal_ok() {
     local basis="https://api-m.sandbox.paypal.com"; [ "$(einst PAYPAL_MODUS)" = "live" ] && basis="https://api-m.paypal.com"
-    [ "$(curl -s -o /dev/null -w '%{http_code}' -u "$1:$2" -d grant_type=client_credentials "$basis/v1/oauth2/token")" = "200" ]
+    [ "$(curl -s -m 30 -o /dev/null -w '%{http_code}' -u "$1:$2" -d grant_type=client_credentials "$basis/v1/oauth2/token")" = "200" ]
   }
   frage LXP_BENUTZER "LetterXpress-Benutzername" 0
   frage LXP_APIKEY "LetterXpress-API-Key" 1
@@ -1693,7 +1697,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     -d "enabled_events[]=charge.dispute.created" -d "enabled_events[]=charge.dispute.closed" -d "enabled_events[]=charge.refunded"
     -d "enabled_events[]=payment_intent.succeeded" -d "enabled_events[]=payment_intent.payment_failed")
   if [ -n "$SK" ] && { [ -z "$(einst STRIPE_WEBHOOK_GEHEIM)" ] || [ "$(einst STRIPE_WEBHOOK_FUER)" != "$ART" ]; }; then
-    WH="$(curl -s https://api.stripe.com/v1/webhook_endpoints -u "$SK:" \
+    WH="$(curl -s -m 30 https://api.stripe.com/v1/webhook_endpoints -u "$SK:" \
       --data-urlencode "url=https://${HOST}/api/stripe/webhook" "${STRIPE_EREIGNISSE[@]}" \
       -d "description=Rechnungs-App Guthaben" || true)"
     WHS="$(echo "$WH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("secret",""))' 2>/dev/null || true)"
@@ -1701,9 +1705,9 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     else echo "   Stripe-Webhook konnte nicht angelegt werden (Schluessel pruefen):"; echo "$WH" | head -c 300; echo; fi
   elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "3" ]; then
     # bestehender Webhook (vor 03.12.2026): Rueckbuchungs-Ereignisse ergaenzen, Geheimnis bleibt gleich
-    WHID="$(curl -s "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | WHURL="https://${HOST}/api/stripe/webhook" python3 -c 'import sys,json,os
+    WHID="$(curl -s -m 30 "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | WHURL="https://${HOST}/api/stripe/webhook" python3 -c 'import sys,json,os
 d=json.load(sys.stdin).get("data",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["WHURL"]),""))' 2>/dev/null || true)"
-    if [ -n "$WHID" ] && curl -s -o /dev/null -w '%{http_code}' "https://api.stripe.com/v1/webhook_endpoints/$WHID" -u "$SK:" "${STRIPE_EREIGNISSE[@]}" | grep -q 200; then
+    if [ -n "$WHID" ] && curl -s -m 30 -o /dev/null -w '%{http_code}' "https://api.stripe.com/v1/webhook_endpoints/$WHID" -u "$SK:" "${STRIPE_EREIGNISSE[@]}" | grep -q 200; then
       setzen STRIPE_WEBHOOK_STAND 3; echo "   Stripe-Webhook: Ruecklastschriften, Erstattungen und automatisches Aufladen ergaenzt."
     else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed, charge.refunded, payment_intent.succeeded und payment_intent.payment_failed hinzufuegen."; fi
   fi
@@ -1711,13 +1715,13 @@ d=json.load(sys.stdin).get("data",[]); print(next((w["id"] for w in d if w.get("
   PPMODUS="$(einst PAYPAL_MODUS)"; [ -z "$PPMODUS" ] && PPMODUS=sandbox
   if [ -n "$(einst PAYPAL_CLIENT_ID)" ] && { [ -z "$(einst PAYPAL_WEBHOOK_ID)" ] || [ "$(einst PAYPAL_WEBHOOK_FUER)" != "$PPMODUS" ]; }; then
     PPB="https://api-m.sandbox.paypal.com"; [ "$PPMODUS" = "live" ] && PPB="https://api-m.paypal.com"
-    PPT="$(curl -s -u "$(einst PAYPAL_CLIENT_ID):$(einst PAYPAL_GEHEIM)" -d grant_type=client_credentials "$PPB/v1/oauth2/token" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
+    PPT="$(curl -s -m 30 -u "$(einst PAYPAL_CLIENT_ID):$(einst PAYPAL_GEHEIM)" -d grant_type=client_credentials "$PPB/v1/oauth2/token" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)"
     PPURL="https://${HOST}/api/paypal/webhook"
-    PPWH="$(curl -s -X POST "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" -H 'Content-Type: application/json' \
+    PPWH="$(curl -s -m 30 -X POST "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" -H 'Content-Type: application/json' \
       -d "{\"url\":\"$PPURL\",\"event_types\":[{\"name\":\"CUSTOMER.DISPUTE.CREATED\"},{\"name\":\"CUSTOMER.DISPUTE.RESOLVED\"},{\"name\":\"PAYMENT.CAPTURE.REVERSED\"},{\"name\":\"PAYMENT.CAPTURE.REFUNDED\"}]}" || true)"
     PPWID="$(echo "$PPWH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
     if [ -z "$PPWID" ]; then   # schon vorhanden (WEBHOOK_URL_ALREADY_EXISTS): vorhandenen Webhook nehmen
-      PPWID="$(curl -s "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" | PPURL="$PPURL" python3 -c 'import sys,json,os
+      PPWID="$(curl -s -m 30 "$PPB/v1/notifications/webhooks" -H "Authorization: Bearer $PPT" | PPURL="$PPURL" python3 -c 'import sys,json,os
 d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["PPURL"]),""))' 2>/dev/null || true)"
     fi
     if [ -n "$PPWID" ]; then setzen PAYPAL_WEBHOOK_ID "$PPWID"; setzen PAYPAL_WEBHOOK_FUER "$PPMODUS"; echo "   PayPal-Webhook angelegt (Rueckbuchungen und Erstattungen)."
