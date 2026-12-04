@@ -450,6 +450,19 @@ function erstelleKern(deps) {
         const nutzer = String((daten.auth && daten.auth.username) || '').trim().toLowerCase();
         if (!erlaubt.includes(nutzer)) return json(403, cors, { status: 403, message: 'Dieser LetterXpress-Benutzer ist für die Weiterleitung nicht freigegeben.' });
       }
+      // Wunsch 04.12.2026: eigenes LetterXpress-Guthaben (Alpha ohne Guthabenkonto). LetterXpress will dafuer GET mit
+      // Inhalt, das kann der Browser nicht -- die Weiterleitung fragt mit den Zugangsdaten DES NUTZERS, nie mit den eigenen.
+      if (pfad === 'balance') {
+        const a = daten.auth || {};
+        if (!a.username || !a.apikey) return json(400, cors, { status: 400, message: 'LetterXpress-Zugangsdaten fehlen.' });
+        if (!deps.lxpGuthaben) return json(404, cors, { status: 404, message: 'Guthabenabfrage nicht verfügbar.' });
+        try {
+          const g = await deps.lxpGuthaben({ auth: { username: String(a.username), apikey: String(a.apikey), mode: 'live' } });
+          const wert = g && (g.balance != null ? g.balance : g.guthaben);
+          if (wert == null || isNaN(Number(wert))) return json(401, cors, { status: 401, message: 'LetterXpress hat kein Guthaben gemeldet (Zugangsdaten?).' });
+          return json(200, cors, { guthaben: Number(wert), waehrung: (g && g.currency) || 'EUR' });
+        } catch (err) { log('LetterXpress-Guthaben nicht abrufbar'); return json(502, cors, { status: 502, message: 'LetterXpress nicht erreichbar.' }); }
+      }
     }
     try {
       const antwort = await holeFetch()(ZIEL + '/v3/' + pfad, {

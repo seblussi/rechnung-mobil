@@ -111,7 +111,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="143d82dcd004"
+CODE_STAND="901690ff97c8"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -782,6 +782,19 @@ function erstelleKern(deps) {
       if (erlaubt.length) {
         const nutzer = String((daten.auth && daten.auth.username) || '').trim().toLowerCase();
         if (!erlaubt.includes(nutzer)) return json(403, cors, { status: 403, message: 'Dieser LetterXpress-Benutzer ist für die Weiterleitung nicht freigegeben.' });
+      }
+      // Wunsch 04.12.2026: eigenes LetterXpress-Guthaben (Alpha ohne Guthabenkonto). LetterXpress will dafuer GET mit
+      // Inhalt, das kann der Browser nicht -- die Weiterleitung fragt mit den Zugangsdaten DES NUTZERS, nie mit den eigenen.
+      if (pfad === 'balance') {
+        const a = daten.auth || {};
+        if (!a.username || !a.apikey) return json(400, cors, { status: 400, message: 'LetterXpress-Zugangsdaten fehlen.' });
+        if (!deps.lxpGuthaben) return json(404, cors, { status: 404, message: 'Guthabenabfrage nicht verfügbar.' });
+        try {
+          const g = await deps.lxpGuthaben({ auth: { username: String(a.username), apikey: String(a.apikey), mode: 'live' } });
+          const wert = g && (g.balance != null ? g.balance : g.guthaben);
+          if (wert == null || isNaN(Number(wert))) return json(401, cors, { status: 401, message: 'LetterXpress hat kein Guthaben gemeldet (Zugangsdaten?).' });
+          return json(200, cors, { guthaben: Number(wert), waehrung: (g && g.currency) || 'EUR' });
+        } catch (err) { log('LetterXpress-Guthaben nicht abrufbar'); return json(502, cors, { status: 502, message: 'LetterXpress nicht erreichbar.' }); }
       }
     }
     try {
@@ -1563,7 +1576,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '143d82dcd004' };
+module.exports = { code: '901690ff97c8' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
