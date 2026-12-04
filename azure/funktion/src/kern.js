@@ -22,6 +22,8 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 
 const VERSION = 7;
+// Code-Stand (vom Einrichtungsskript erzeugt, src/stand.js): zeigt der App, ob ein Azure-Update angekommen ist
+let CODE_STAND = ''; try { CODE_STAND = String(require('./stand').code || ''); } catch (_) { /* Tests / Entwicklung */ }
 const ZIEL = 'https://api.letterxpress.de';
 const STRIPE = 'https://api.stripe.com';
 const PAYPAL = { sandbox: 'https://api-m.sandbox.paypal.com', live: 'https://api-m.paypal.com' };
@@ -422,7 +424,7 @@ function erstelleKern(deps) {
       const herkunft = request.headers.get('origin') || '';
       if (herkunftListe().includes(herkunft) && !/^[a-z_]+(\/[0-9]+)?$/.test(pfad)) return { status: 404, headers: corsKopf(herkunft), body: 'Unbekannter Pfad' };
       if (herkunftListe().includes(herkunft) && pfad === '_version') {
-        return json(200, corsKopf(herkunft), { weiterleitung: VERSION, methoden: METHODEN, zugangscode: codes().length > 0, konto: kontoBereit() });
+        return json(200, corsKopf(herkunft), { weiterleitung: VERSION, code: CODE_STAND, methoden: METHODEN, zugangscode: codes().length > 0, konto: kontoBereit() });
       }
     }
     const e = await eingang(request, context, '_zugang', codes());

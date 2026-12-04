@@ -111,6 +111,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
+CODE_STAND="143d82dcd004"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -354,6 +355,8 @@ const crypto = require('crypto');
 const zlib = require('zlib');
 
 const VERSION = 7;
+// Code-Stand (vom Einrichtungsskript erzeugt, src/stand.js): zeigt der App, ob ein Azure-Update angekommen ist
+let CODE_STAND = ''; try { CODE_STAND = String(require('./stand').code || ''); } catch (_) { /* Tests / Entwicklung */ }
 const ZIEL = 'https://api.letterxpress.de';
 const STRIPE = 'https://api.stripe.com';
 const PAYPAL = { sandbox: 'https://api-m.sandbox.paypal.com', live: 'https://api-m.paypal.com' };
@@ -754,7 +757,7 @@ function erstelleKern(deps) {
       const herkunft = request.headers.get('origin') || '';
       if (herkunftListe().includes(herkunft) && !/^[a-z_]+(\/[0-9]+)?$/.test(pfad)) return { status: 404, headers: corsKopf(herkunft), body: 'Unbekannter Pfad' };
       if (herkunftListe().includes(herkunft) && pfad === '_version') {
-        return json(200, corsKopf(herkunft), { weiterleitung: VERSION, methoden: METHODEN, zugangscode: codes().length > 0, konto: kontoBereit() });
+        return json(200, corsKopf(herkunft), { weiterleitung: VERSION, code: CODE_STAND, methoden: METHODEN, zugangscode: codes().length > 0, konto: kontoBereit() });
       }
     }
     const e = await eingang(request, context, '_zugang', codes());
@@ -1558,6 +1561,10 @@ async function sichern(verbindung, buchungen, jetzt) {
 }
 module.exports.sichern = sichern;
 EOF_DATEI
+cat > "$TMP/src/stand.js" <<'EOF_DATEI'
+// erzeugt von werkzeuge/azure_skript.js
+module.exports = { code: '143d82dcd004' };
+EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
 # Hochladen mit Basis-Zugangsdaten nur waehrend dieses Skripts erlauben, danach wieder sperren: neuer Code kommt
@@ -1777,18 +1784,22 @@ echo "6/6 Selbsttest ..."
 OK=""
 for i in $(seq 1 20); do
   ANTWORT="$(curl -s -m 30 -X POST -H "Origin: ${HERKUNFT%%,*}" -H 'Content-Type: application/json' -d '{}' "$URL/v3/_version" || true)"
-  if echo "$ANTWORT" | grep -q '"weiterleitung":7'; then OK=1; break; fi
+  # erst fertig, wenn der NEUE Code laeuft (Code-Stand aus diesem Skript), nicht nur irgendeine Version 7
+  if echo "$ANTWORT" | grep -q '"weiterleitung":7' && echo "$ANTWORT" | grep -q "\"code\":\"$CODE_STAND\""; then OK=1; break; fi
+  if echo "$ANTWORT" | grep -q '"weiterleitung":7'; then OK=alt; fi
   sleep 10
 done
+if [ "$OK" = "alt" ]; then OK=""; fi
 
 echo
 echo "=================================================================="
 if [ -n "$OK" ]; then
-  echo " FERTIG - die Weiterleitung laeuft."
+  echo " FERTIG - die Weiterleitung laeuft mit dem neuen Stand ($CODE_STAND)."
+  echo " Das Update ist angekommen. In der App zeigt Einstellungen > Verbindungen pruefen dasselbe."
 else
-  echo " Eingerichtet, aber der Selbsttest hat noch nicht geantwortet."
+  echo " Eingerichtet, aber die Weiterleitung meldet den neuen Stand ($CODE_STAND) noch nicht."
   echo " (Manchmal braucht Azure ein paar Minuten - in der App spaeter unter"
-  echo "  Einstellungen > Briefversand (LetterXpress) auf 'Verbindung testen' klicken.)"
+  echo "  Einstellungen > Verbindungen pruefen nachsehen, ob \"Azure-Update angekommen\" erscheint.)"
 fi
 echo
 # eine Zeile fuer die App: Adresse mit Zugangscode (die App trennt beides selbst)
