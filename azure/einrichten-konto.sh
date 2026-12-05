@@ -72,7 +72,8 @@ if [ "$AENDERN" = "1" ]; then
   vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0
   vorab FIRMA_NAME "Firmenname fuer die Belege" 0
   vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
-  vorab UST_SATZ "Umsatzsteuersatz in Prozent" 0
+  vorab KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0
+  vorab UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0
   echo "Danke - das Skript laeuft jetzt ohne weitere Fragen durch."
 fi
 
@@ -1709,7 +1710,8 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
   frage FIRMA_NAME "Firmenname fuer die Belege" 0
   frage FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
-  frage UST_SATZ "Umsatzsteuersatz in Prozent" 0 19
+  frage KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0 nein
+  frage UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0 19
   # Stripe-Webhook (Zahlungsbestaetigung) automatisch anlegen -- neu, wenn der Schluessel von test auf live wechselt
   SK="$(einst STRIPE_GEHEIM)"; ART="$(echo "$SK" | cut -d_ -f1-2)"
   # Ereignisse: Zahlung bestaetigt (auch SEPA nach 2-3 Tagen), Ruecklastschrift/Reklamation (Streitfall) und Erstattung
