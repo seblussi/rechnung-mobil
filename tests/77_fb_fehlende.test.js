@@ -47,6 +47,14 @@ module.exports = async ({ browser, basis, pr })=>{
     fbBuchCache = null; const buch = await fbBuchLaden(); const vor = fbFehlendeFaelle(buch).length;
     LS.set('fb_fehlend_ignoriert', ['g:Tfehlt3']); return { vor, nach: fbFehlendeFaelle(buch).length }; });
   pr('„Nicht mehr fragen“ merkt sich die Fälle', r2.vor === 1 && r2.nach === 0, r2);
+  // LS/PT ohne gemerkten Betrag: Betrag aus der Rechnungsübersicht (Wunsch 05.12.2026)
+  const r3 = await p.evaluate(async ()=>{ const ue = await uebersichtLaden(await msGraphTokenHolen(), betaZiel().uebersicht);
+    const tt = (x)=> String(x == null ? '' : x).trim();
+    const z = ue.zeilen.find((z)=> z.nr >= 2 && tt(z.v[0]).toUpperCase() === 'L' && typeof z.v[15] === 'number' && z.v[15] > 0);
+    const d = xlDatumText(z.v[1]).split('.').reverse().join('-');
+    const o = { art: 'ls', datum: d, namen: [tt(z.v[6]) + ' ' + tt(z.v[5]), tt(z.v[5]) + ', ' + tt(z.v[6])] };
+    return { soll: z.v[15], ist: fbBetragAusUebersicht(ue, o), falsch: fbBetragAusUebersicht(ue, Object.assign({}, o, { art: 'pt' })), anderer: fbBetragAusUebersicht(ue, Object.assign({}, o, { namen: ['Niemand, Nora'] })) }; });
+  pr('LS/PT ohne gemerkten Betrag: Betrag aus der Rechnungsübersicht (Art, Datum, Name müssen passen)', r3.ist === r3.soll && r3.ist > 0 && r3.falsch === 0 && r3.anderer === 0, r3);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

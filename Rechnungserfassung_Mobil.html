@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-k1Ivkjbg7gR7lNLbjhZl2ansoAgKXsDxcfjaRg4P54Y=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-1LRWR9VekyPkaUDJpnc3x7/WXKIrPw9poY5tHQwn23k=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -5016,8 +5016,23 @@ function fbFehlendeFaelle(buch){
   }));
   return out.sort((a, b)=> (a.datum + a.zeit) < (b.datum + b.zeit) ? -1 : 1);
 }
+// Betrag einer LS/PT-Rechnung aus der Rechnungsübersicht (Spalte P) -- für Fälle, die den Betrag noch nicht selbst kennen
+// (vor dem 05.12.2026 eingetragen). Gesucht: gleiche Art (L/P), gleiches Datum, gleicher Name.
+function fbBetragAusUebersicht(ue, o){
+  const tt = (x)=> String(x == null ? '' : x).trim(), namen = o.namen.filter(Boolean).map((n)=> fbNameNorm(String(n)));
+  const art = o.art === 'ls' ? 'L' : 'P', datum = isoDe(o.datum);
+  const z = ((ue && ue.zeilen) || []).find((z)=> z && z.nr >= 2 && tt((z.v || [])[0]).toUpperCase() === art && xlDatumText((z.v || [])[1]) === datum &&
+    namen.includes(fbNameNorm(tt(z.v[5]) + ', ' + tt(z.v[6]))));
+  if(!z) return 0;
+  const v = z.v[15];
+  return typeof v === 'number' ? v : (parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')) || 0);
+}
 async function fbFehlendeNachtragen(liste, meldung){
   let n = 0; const fehler = [];
+  let ue = null;
+  if(liste.some((o)=> o.art !== 'gkv' && !(Number(o.euro) > 0))){
+    try{ meldung && meldung('Beträge werden in der Rechnungsübersicht gesucht …'); ue = await uebersichtLaden(await msGraphTokenHolen(), betaZiel().uebersicht); }catch(_){}
+  }
   for(const o of liste){
     try{
       meldung && meldung(o.name + ' wird eingetragen …');
@@ -5031,12 +5046,13 @@ async function fbFehlendeNachtragen(liste, meldung){
         n++;
       } else {
         const f = (ladeFaelle(o.art) || []).find(y=> y && String(y.zeitstempel) === String(o.zeitstempel)); if(!f) continue;
-        const euro = Number(o.euro) || 0;
+        const euro = Number(o.euro) || (ue ? fbBetragAusUebersicht(ue, o) : 0);
         const r = await fahrtenbuchEintragen({ kat: o.art === 'ls' ? 'LS' : 'P', name: o.name, namen: (f.fbEingetragen && f.fbEingetragen.namen) || [], datum, zeit: o.zeit, euro,
           dienst: (f.werte && f.werte.txtDienst) || '' }, meldung);
         if(r.uebersprungen){ fehler.push(o.name + ' (' + r.grund + ')'); continue; }
         n++;
-        if(!euro) fehler.push(o.name + ' (eingetragen – Betrag bitte im Fahrtenbuch ergänzen)');
+        if(!euro) fehler.push(o.name + ' (eingetragen – Betrag in der Rechnungsübersicht nicht gefunden, bitte im Fahrtenbuch ergänzen)');
+        else if(!(Number(f.fbEingetragen && f.fbEingetragen.euro) > 0)) betaFallAendern(o.art, f.zeitstempel, (x)=>{ if(x.fbEingetragen) x.fbEingetragen.euro = euro; });
       }
     }catch(e){ fehler.push(o.name + ': ' + (e.message || e)); }
   }
@@ -24847,7 +24863,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v554';
+const APP_VERSION = 'v555';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
