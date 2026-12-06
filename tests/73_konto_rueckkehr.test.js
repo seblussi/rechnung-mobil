@@ -26,17 +26,20 @@ module.exports = async ({ browser, basis, pr })=>{
   await q.setViewportSize({ width: 915, height: 412 });
   await oeffnen(q, basis); await appLaeuft(q);
   await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(700);
-  const k = await q.evaluate(()=>{ const l = document.querySelector('.kt-sp-l'), r = document.querySelector('.kt-sp-r'), h = document.querySelector('header'), n = document.querySelector('.kt-vorschau');
-    const lb = l.getBoundingClientRect(), rb = r.getBoundingClientRect();
-    return { nebeneinander: rb.left > lb.right - 1 && Math.abs(rb.top - lb.top) < 2, gut: !!l.querySelector('.kt-gut'), rechtsBew: /Bewegungen/.test(r.textContent),
-      eigenesScrollen: getComputedStyle(l).overflowY === 'auto' && l.scrollHeight > l.clientHeight, hinweisFrei: n.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1 };
-  });
-  pr('Konto quer: zwei Spalten (Guthaben links, Bewegungen rechts), eigenes Scrollen, Hinweis nicht unter der Kopfzeile', k.nebeneinander && k.gut && k.rechtsBew && k.eigenesScrollen && k.hinweisFrei, k);
+  // Wunsch 06.12.2026: Zeilen statt Spalten -- oben Guthaben | Abo, darunter Statistik, dann Bewegungen | Belege
+  const k = await q.evaluate(()=>{ const box = (sel)=> document.querySelector(sel).getBoundingClientRect(), t = (re)=> [...document.querySelectorAll('.kt-ueb .kt-k')].find(e=> re.test((e.querySelector('.kt-t') || {}).textContent || ''));
+    const g = box('.kt-gut'), a = box('.kt-pro'), s = t(/^Statistik/).getBoundingClientRect(), b = t(/Bewegungen/).getBoundingClientRect(), l = t(/^Belege/).getBoundingClientRect();
+    const h = document.querySelector('header'), n = document.querySelector('.kt-vorschau');
+    return { zahlung: a.left > g.right - 1 && Math.abs(a.top - g.top) < 2, stat: s.top >= g.bottom - 1 && s.top >= a.bottom - 1, listen: l.left > b.right - 1 && Math.abs(l.top - b.top) < 2 && b.top > s.bottom - 1,
+      hinweisFrei: n.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1 }; });
+  pr('Konto quer: Guthaben und Abo nebeneinander, darunter Statistik, dann Bewegungen und Belege nebeneinander', k.zahlung && k.stat && k.listen && k.hinweisFrei, k);
   await q.evaluate(()=> document.getElementById('ktAufladen').click()); await q.waitForTimeout(400);
   const a = await q.evaluate(()=>{ const b = document.getElementById('ktZahlen').getBoundingClientRect(); return { knopfSichtbar: b.bottom <= innerHeight && b.top >= 0, rechts: !!document.querySelector('.kt-sp-r #ktZahlen') }; });
   pr('Aufladen quer: Bezahlknopf rechts und ohne Scrollen sichtbar', a.knopfSichtbar && a.rechts, a);
   await q.setViewportSize({ width: 412, height: 915 }); await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(500);
-  const h = await q.evaluate(()=> [...document.querySelectorAll('.kt-quer .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top).map(e=> (e.querySelector('.kt-t') || {}).textContent || ''));
-  pr('Konto hochkant: Reihenfolge wie bisher', /Guthaben/.test(h[0]) && /Abo/.test(h[1]) && /Statistik/.test(h[2]) && /Bewegungen/.test(h[3]) && /Belege/.test(h[4]), h);
+  const h = await q.evaluate(()=>{ const g = document.querySelector('.kt-gut').getBoundingClientRect(), a = document.querySelector('.kt-pro').getBoundingClientRect();
+    const reihe = [...document.querySelectorAll('.kt-ueb .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left).map(e=> (e.querySelector('.kt-t') || {}).textContent || '');
+    return { nebeneinander: a.left > g.right - 1 && Math.abs(a.top - g.top) < 2, reihe }; });
+  pr('Konto hochkant: Guthaben und Abo nebeneinander, dann Statistik, Bewegungen, Belege untereinander', h.nebeneinander && /Guthaben/.test(h.reihe[0]) && /Abo/.test(h.reihe[1]) && /Statistik/.test(h.reihe[2]) && /Bewegungen/.test(h.reihe[3]) && /Belege/.test(h.reihe[4]), h);
   await q.context().close();
 };
