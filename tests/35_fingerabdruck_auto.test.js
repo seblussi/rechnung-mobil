@@ -13,6 +13,13 @@ module.exports = async ({ browser, basis, pr })=>{
   let ok = await laeuft().then(()=> true, ()=> false);
   pr('Neu laden: Fingerabdruck startet von selbst, App entsperrt ohne Klick', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
 
+  // Wunsch 06.12.2026: Rückkehr von Stripe -- der Browser meldet keinen Fokus und schickt kein focus-Ereignis
+  await p.evaluate(()=>{ sessionStorage.setItem('__ohneFokus', '1'); });
+  await p.addInitScript(()=>{ if(sessionStorage.getItem('__ohneFokus') !== '1') return; document.hasFocus = ()=> false; });
+  await p.reload();
+  ok = await laeuft().then(()=> true, ()=> false);
+  pr('ohne Fokus (Rückkehr von Stripe): Fingerabdruck startet trotzdem nach kurzer Zeit, App entsperrt ohne Klick', ok);
+  await p.evaluate(()=> sessionStorage.removeItem('__ohneFokus'));
   // Abbruch am Sensor
   await p.sensor.cdp.send('WebAuthn.setUserVerified', { authenticatorId: p.sensor.id, isUserVerified: false });
   await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(4000);

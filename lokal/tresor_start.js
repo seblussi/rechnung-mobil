@@ -393,8 +393,12 @@
     const versuch = ()=>{ if(!kn.isConnected || kn.disabled) return; los(true); };
     const bereit = ()=> document.visibilityState === 'visible' && document.hasFocus();
     if(bereit()) return setTimeout(versuch, 250);
-    const warten = ()=>{ if(!bereit()) return; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); setTimeout(versuch, 250); };
+    let fertig = false;
+    const warten = ()=>{ if(fertig || !bereit()) return; fertig = true; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); setTimeout(versuch, 250); };
     document.addEventListener('visibilitychange', warten); window.addEventListener('focus', warten);
+    // Wunsch 06.12.2026: nach der Rückkehr von Stripe/PayPal meldet der Browser manchmal keinen Fokus (und schickt auch kein
+    // focus-Ereignis) -- dann nach kurzer Zeit trotzdem versuchen, sobald die Seite sichtbar ist
+    setTimeout(()=>{ if(fertig || document.visibilityState !== 'visible') return; fertig = true; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); versuch(); }, 1200);
   }
   // ---------- Microsoft-Anmeldung VOR dem Entsperren (Wunsch 29.11.2026) ----------
   // Muss man sich bei Microsoft neu anmelden, kam das bisher erst nach dem Entsperren -- die Anmeldung laedt die Seite
@@ -483,11 +487,21 @@
     $('tsCodeWeg').onclick = ()=> mitCode();
     const pkKn = $('tsPasskey');
     if(pkKn){
-      const pkLos = async (auto)=>{
+      const pkLos = async (auto, nochmal)=>{
         pkKn.disabled = true;
+        const t0 = Date.now(), ohneFokus = !document.hasFocus();
         const r = await Tresor.passkeyEntsperren();
         if(r === true){ pkAutoAus = false; return nachEntsperren(null); }
         pkKn.disabled = false;
+        // Wunsch 06.12.2026: nach der Rückkehr von Stripe/PayPal lehnt der Browser die erste Anfrage oft sofort ab
+        // (Seite hatte noch keinen Fokus) -> einmal erneut, sobald sie ihn hat. Mit Fokus abgebrochen = Absicht, kein zweiter Versuch.
+        if(auto && !nochmal && ohneFokus && r === 'abbruch' && Date.now() - t0 < 1500){
+          const erneut = ()=>{ if(pkKn.isConnected && !pkKn.disabled) pkLos(true, true); };
+          if(document.visibilityState === 'visible' && document.hasFocus()) setTimeout(erneut, 700);
+          else { const w = ()=>{ if(document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', w); window.removeEventListener('focus', w); setTimeout(erneut, 400); };
+            document.addEventListener('visibilitychange', w); window.addEventListener('focus', w); }
+          return;
+        }
         const f = $('tsFehler'); if(f) f.textContent = r === 'abbruch' || auto ? '' : String(r);
       };
       pkKn.onclick = ()=> pkLos(false);
