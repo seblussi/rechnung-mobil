@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="011f7bde09a9"
+CODE_STAND="9eb1f7ff483e"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -600,10 +600,12 @@ function erstelleKern(deps) {
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
+  const freibriefeBis = (b) => Date.parse(b.zeit) + ganz(env.FREIBRIEF_TAGE, 365) * 864e5;
   // offene Freibriefe (Liste aus buchungen()); stornierte Briefe geben ihren Freibrief zurueck
   function freibriefe(liste_, roh) {
     const b = liste_.find((x) => x.art === 'bonus');
     if (!b || liste_.some((x) => x.art === 'bonus-entfallen')) return 0;
+    if (jetzt() > freibriefeBis(b)) return 0;   // Wunsch 06.12.2026: Freibriefe gelten ein Jahr
     const storniert = new Set(liste_.filter((x) => x.art === 'storno').map((x) => x.ref));
     const n = b.briefe - liste_.filter((x) => x.art === 'brief' && x.frei && !(x.ref && storniert.has(x.ref))).length;
     return roh ? n : Math.max(0, n);
@@ -888,7 +890,8 @@ function erstelleKern(deps) {
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') })
+          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+            b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {})
         });
       }
       if (aktion === 'aufladen') {
@@ -1661,7 +1664,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '011f7bde09a9' };
+module.exports = { code: '9eb1f7ff483e' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

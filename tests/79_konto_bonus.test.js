@@ -89,7 +89,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForFunction(()=> /20,00/.test((document.querySelector('.kt-gross') || {}).textContent || ''), null, { timeout: 8000 }).catch(()=>{});
   await p.waitForTimeout(1200);
   k = await p.evaluate(()=> ({ banner: !!document.querySelector('.kt-bonus'), frei: (document.querySelector('.kt-frei') || {}).textContent || '', text: app.textContent, hinweis: (document.querySelector('.beta-overlay.aktiv') || {}).textContent || '' }));
-  pr('nach 20 €: Banner weg, „+ 3 Freibriefe“ beim Guthaben, Bewegung „Willkommensbonus: 3 Freibriefe“ mit „+3 Briefe“', !k.banner && /\+ 3 Freibriefe/.test(k.frei) && /Willkommensbonus: 3 Freibriefe/.test(k.text) && /\+3 Briefe/.test(k.text), { banner: k.banner, frei: k.frei });
+  pr('nach 20 €: Banner weg, „+ 3 Freibriefe“ beim Guthaben, Bewegung „Willkommensbonus: 3 Freibriefe“ mit „+3 Briefe“', !k.banner && /\+ 3 Freibriefe/.test(k.frei) && /einlösbar bis \d/.test(k.text) && /Willkommensbonus: 3 Freibriefe/.test(k.text) && /\+3 Briefe/.test(k.text), { banner: k.banner, frei: k.frei });
   if(B) await p.screenshot({ path: B + '/bonus_3_freibriefe.png' });
   await p.evaluate(()=>{ try{ betaOverlay.schliessen(); }catch(_){} });
   const kost = await p.evaluate(async ()=> kontoKostenText([1]));

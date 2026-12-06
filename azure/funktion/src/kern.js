@@ -266,10 +266,12 @@ function erstelleKern(deps) {
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
+  const freibriefeBis = (b) => Date.parse(b.zeit) + ganz(env.FREIBRIEF_TAGE, 365) * 864e5;
   // offene Freibriefe (Liste aus buchungen()); stornierte Briefe geben ihren Freibrief zurueck
   function freibriefe(liste_, roh) {
     const b = liste_.find((x) => x.art === 'bonus');
     if (!b || liste_.some((x) => x.art === 'bonus-entfallen')) return 0;
+    if (jetzt() > freibriefeBis(b)) return 0;   // Wunsch 06.12.2026: Freibriefe gelten ein Jahr
     const storniert = new Set(liste_.filter((x) => x.art === 'storno').map((x) => x.ref));
     const n = b.briefe - liste_.filter((x) => x.art === 'brief' && x.frei && !(x.ref && storniert.has(x.ref))).length;
     return roh ? n : Math.max(0, n);
@@ -554,7 +556,8 @@ function erstelleKern(deps) {
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') })
+          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+            b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {})
         });
       }
       if (aktion === 'aufladen') {
