@@ -45,5 +45,12 @@ module.exports = async ({ browser, basis, pr })=>{
   // Wunsch 06.12.2026: automatische Aufladung als solche benannt
   const auto = await p.evaluate(()=> [...document.querySelectorAll('.kt-r')].map((r)=> r.textContent).find((t)=> /\+25,00/.test(t)) || '');
   pr('Bewegungen: „Automatische Aufladung (Test)“', /^Automatische Aufladung \(Test\)/.test(auto), auto);
+  // Wunsch 06.12.2026: nach echtem Versand Briefkasten-Animation „Brief ist unterwegs“ (statt Geld-Animation)
+  await p.evaluate(()=>{ LS.set('seitenhilfe', false); ansichtStart(); try{ betaOverlay.schliessen(); }catch(_){} briefEingeworfenZeigen(); }); await p.waitForTimeout(1500);
+  const ein = await p.evaluate(()=>{ const z = document.querySelector('.brief-ein'); return z ? { t: z.textContent, sichtbar: getComputedStyle(z.querySelector('b')).opacity > 0.9, geld: !!document.querySelector('.konto-abbuchung') } : null; });
+  if(B) await p.screenshot({ path: B + '/brief_unterwegs.png' });
+  await p.waitForTimeout(1500);
+  const weg = await p.evaluate(()=> !document.querySelector('.brief-ein'));
+  pr('Briefkasten-Animation „Brief ist unterwegs“, verschwindet von selbst', ein && ein.t === 'Brief ist unterwegs' && ein.sichtbar && !ein.geld && weg, { ein, weg });
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
 };
