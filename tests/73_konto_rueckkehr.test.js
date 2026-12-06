@@ -42,5 +42,11 @@ module.exports = async ({ browser, basis, pr })=>{
     const knr = document.querySelector('.kt-gut .kt-knr').getBoundingClientRect(), link = document.getElementById('ktProInfo').getBoundingClientRect(), verw = (document.getElementById('ktAboVerwalten') || document.getElementById('ktProInfo')).getBoundingClientRect();
     return { eingebettet: !!document.querySelector('.kt-gut > .kt-pro-ecke') && a.right <= g.right && a.top - g.top < 20 && a.left > g.left + g.width / 3 && knr.top >= a.bottom - 1 && link.bottom <= a.bottom && Math.abs(verw.top - link.top) < 4 && a.width < g.width * 0.5, reihe }; });
   pr('Konto hochkant: Abo als Box oben rechts in der Guthaben-Karte (ganzer Inhalt), dann Statistik, Bewegungen, Belege untereinander', h.eingebettet && /Guthaben/.test(h.reihe[0]) && /Abo/.test(h.reihe[1]) && /Statistik/.test(h.reihe[2]) && /Bewegungen/.test(h.reihe[3]) && /Belege/.test(h.reihe[4]), h);
+  // breitere Systemschrift (z. B. andere Geräte): Links bleiben trotzdem in einer Zeile
+  const breit = await q.evaluate(async ()=>{ const st = document.createElement('style'); st.textContent = '.kt-pro-ecke .kt-link{letter-spacing:.9px;}'; document.head.appendChild(st);
+    kontoAboPlatzieren(); await new Promise((r)=> requestAnimationFrame(r));
+    const v = document.getElementById('ktAboVerwalten') || document.getElementById('ktProInfo'), i = document.getElementById('ktProInfo');
+    const r = { gleich: Math.abs(v.getBoundingClientRect().top - i.getBoundingClientRect().top) < 4, groesse: getComputedStyle(i).fontSize }; st.remove(); return r; });
+  pr('Abo-Box: Links auch bei breiterer Schrift in einer Zeile', breit.gleich, breit);
   await q.context().close();
 };
