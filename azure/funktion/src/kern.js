@@ -233,10 +233,23 @@ function erstelleKern(deps) {
     let neu = false;
     if (!hatBonus && bo.briefe > 0 && !rueck) {
       const q = alle.filter((e) => e.art === 'aufladung' && (+e.betrag || 0) >= bo.ab).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
-      if (q) { await speicher().anlegen({ partitionKey: kid, rowKey: 'g-bonus', art: 'bonus', betrag: 0, briefe: bo.briefe, quelle: q.rowKey, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test }); neu = true; }
+      // Wunsch 06.12.2026: der Bonus gilt je Zahlungsmittel (Karte, IBAN, PayPal-Konto), nicht nur je Konto -- ein neues
+      // Konto (App neu eingerichtet oder exportiert) mit derselben Karte bekommt keinen zweiten Bonus
+      const zms = q ? (await speicher().partition('zm')).filter((z) => zmKonten(z).includes(kid)) : [];
+      if (q && !zms.some((z) => z.bonus && z.bonus !== kid)) {
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'g-bonus', art: 'bonus', betrag: 0, briefe: bo.briefe, quelle: q.rowKey, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test }); neu = true;
+        for (const z of zms) await speicher().aendern({ partitionKey: 'zm', rowKey: z.rowKey, bonus: kid });
+      }
     }
     if (hatBonus && rueck && !alle.some((e) => e.rowKey === 'g-weg')) {
-      await speicher().anlegen({ partitionKey: kid, rowKey: 'g-weg', art: 'bonus-entfallen', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test }); neu = true;
+      // offene Freibriefe entfallen; schon verbrauchte werden zum Grundpreis nachberechnet -- das Minus haengt dann am
+      // Zahlungsmittel und wird mit der naechsten Zahlung derselben Karte bzw. desselben PayPal-Kontos verrechnet
+      const storniert = new Set(alle.filter((e) => e.art === 'storno').map((e) => e.ref));
+      const genutzt = alle.filter((e) => e.art === 'brief' && e.frei && e.status !== 'vorgemerkt' && !(e.ref && storniert.has(e.ref))).length;
+      const zeit = new Date(jetzt()).toISOString();
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'g-weg', art: 'bonus-entfallen', betrag: 0, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
+      if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise().brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
+      neu = true;
     }
     if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
     const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
@@ -249,7 +262,7 @@ function erstelleKern(deps) {
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
       e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
-      e.art === 'bonus' ? { briefe: +e.briefe || 0 } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
+      e.art === 'bonus' || e.art === 'bonus-nachberechnet' ? { briefe: +e.briefe || 0 } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
