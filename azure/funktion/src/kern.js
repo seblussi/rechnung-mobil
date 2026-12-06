@@ -115,6 +115,10 @@ function erstelleKern(deps) {
   const sepaLimit = (alpha) => alpha ? ganz(env.SEPA_LIMIT_ALPHA_CENT, 5000) : ganz(env.SEPA_LIMIT_CENT, 2500);
   const istAlpha = (request) => liste(env.ALPHA_HERKUNFT || 'https://seblussi.github.io').includes(String((request && request.headers && request.headers.get('origin')) || ''));
   const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
+  // Wunsch 06.12.2026: Willkommensbonus -- einmal je Konto ab der ersten Aufladung von BONUS_AB_CENT (15 EUR) drei
+  // Freibriefe (je Grundpreis eines Briefs; Zusatzseiten zahlt das Guthaben). Erst nach Zahlungseingang (eine
+  // Aufladung wird erst gebucht, wenn das Geld da ist); nach einer Ruecklastschrift entfallen die offenen Freibriefe.
+  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3) });
   async function sepaSummen(kid, iban, ohne) {
     const grenze = jetzt() - SEPA_FENSTER_MS;
     let konto = 0, ib = 0;
@@ -225,6 +229,16 @@ function erstelleKern(deps) {
       await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
     }
     if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    const bo = bonus(), hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
+    let neu = false;
+    if (!hatBonus && bo.briefe > 0 && !rueck) {
+      const q = alle.filter((e) => e.art === 'aufladung' && (+e.betrag || 0) >= bo.ab).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
+      if (q) { await speicher().anlegen({ partitionKey: kid, rowKey: 'g-bonus', art: 'bonus', betrag: 0, briefe: bo.briefe, quelle: q.rowKey, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test }); neu = true; }
+    }
+    if (hatBonus && rueck && !alle.some((e) => e.rowKey === 'g-weg')) {
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'g-weg', art: 'bonus-entfallen', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test }); neu = true;
+    }
+    if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
     const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
     // SEPA „unterwegs“: nur solange weder gutgeschrieben noch erstattet; „fehlgeschlagen“ bleibt als Hinweis stehen
     const angekommen = new Set(alle.filter((e) => /^[az]-/.test(e.rowKey)).map((e) => e.rowKey.slice(2)));
@@ -234,10 +248,19 @@ function erstelleKern(deps) {
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
-      e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {}))
+      e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
+      e.art === 'bonus' ? { briefe: +e.briefe || 0 } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
+  // offene Freibriefe (Liste aus buchungen()); stornierte Briefe geben ihren Freibrief zurueck
+  function freibriefe(liste_, roh) {
+    const b = liste_.find((x) => x.art === 'bonus');
+    if (!b || liste_.some((x) => x.art === 'bonus-entfallen')) return 0;
+    const storniert = new Set(liste_.filter((x) => x.art === 'storno').map((x) => x.ref));
+    const n = b.briefe - liste_.filter((x) => x.art === 'brief' && x.frei && !(x.ref && storniert.has(x.ref))).length;
+    return roh ? n : Math.max(0, n);
+  }
   function briefPreis(seiten, test) {
     if (test) return 0;
     const p = preise();
@@ -271,7 +294,7 @@ function erstelleKern(deps) {
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
       if (l.base64_file.length > MAX_PDF_BASE64) return json(413, cors, { status: 413, message: 'Brief zu groß.' });
       const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
-      const preis = briefPreis(seiten, test);
+      let preis = briefPreis(seiten, test);
       const letter = {
         base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: 'brief.pdf',   // immer neutral (Rechnungsnummer enthaelt Initialen und Datum)
         specification: { color: '1', mode: 'simplex', shipping: 'national' }
@@ -279,9 +302,14 @@ function erstelleKern(deps) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(String(l.dispatch_date || ''))) letter.dispatch_date = l.dispatch_date;
       // Preis vormerken, dann Guthaben pruefen (zwei gleichzeitige Briefe koennen so nie ueberziehen)
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
-      const vormerkung = { partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test };
+      let frei = false;
+      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise().brief); }
+      const vormerkung = Object.assign({ partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test }, frei ? { frei: true } : {});
       await speicher().anlegen(vormerkung);
-      let stand = saldo(await buchungen(kid));
+      let liste0 = await buchungen(kid);
+      // zwei Briefe gleichzeitig um den letzten Freibrief: der zweite zahlt normal
+      if (frei && freibriefe(liste0, true) < 0) { frei = false; preis = briefPreis(seiten, test); await speicher().aendern({ partitionKey: kid, rowKey: rk, betrag: -preis, frei: false }); liste0 = await buchungen(kid); }
+      let stand = saldo(liste0);
       // Wunsch 03.12.2026: reicht das Guthaben nicht und ist automatisches Aufladen an -> erst aufladen, dann senden
       if (preis > 0 && stand < 0 && !test && await autoAufladen(kid, log, 'brief')) stand = saldo(await buchungen(kid));
       if (preis > 0 && stand < 0) {
@@ -297,7 +325,7 @@ function erstelleKern(deps) {
       await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
       // reicht es danach nicht mehr fuer einen weiteren Brief -> jetzt schon automatisch aufladen
       if (!test && stand < preise().brief) { try { if (await autoAufladen(kid, log, 'schwelle')) stand = saldo(await buchungen(kid)); } catch (_) {} }
-      return mitKonto(r, cors, { preis, seiten, guthaben: stand });
+      return mitKonto(r, cors, Object.assign({ preis, seiten, guthaben: stand }, frei ? { frei: true, freibriefe: freibriefe(await buchungen(kid)) } : {}));
     }
     const m = /^printjobs\/([0-9]+)$/.exec(pfad);
     if (m && (methode === 'PUT' || methode === 'DELETE')) {
@@ -512,7 +540,8 @@ function erstelleKern(deps) {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
-          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin()
+          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
+          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') })
         });
       }
       if (aktion === 'aufladen') {
