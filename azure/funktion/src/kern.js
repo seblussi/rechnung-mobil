@@ -116,9 +116,9 @@ function erstelleKern(deps) {
   const istAlpha = (request) => liste(env.ALPHA_HERKUNFT || 'https://seblussi.github.io').includes(String((request && request.headers && request.headers.get('origin')) || ''));
   const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
   // Wunsch 06.12.2026: Willkommensbonus -- einmal je Konto ab der ersten Aufladung von BONUS_AB_CENT (15 EUR) drei
-  // Freibriefe (je Grundpreis eines Briefs; Zusatzseiten zahlt das Guthaben). Erst nach Zahlungseingang (eine
+  // Freibriefe (je ein Brief bis 3 Seiten ganz frei; laengere Briefe zahlen normal und verbrauchen keinen Freibrief). Erst nach Zahlungseingang (eine
   // Aufladung wird erst gebucht, wenn das Geld da ist); nach einer Ruecklastschrift entfallen die offenen Freibriefe.
-  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3) });
+  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3), seiten: ganz(env.FREIBRIEF_SEITEN, 3) });
   async function sepaSummen(kid, iban, ohne) {
     const grenze = jetzt() - SEPA_FENSTER_MS;
     let konto = 0, ib = 0;
@@ -303,7 +303,8 @@ function erstelleKern(deps) {
       // Preis vormerken, dann Guthaben pruefen (zwei gleichzeitige Briefe koennen so nie ueberziehen)
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
       let frei = false;
-      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise().brief); }
+      // Wunsch 06.12.2026: Freibrief nur fuer Briefe bis FREIBRIEF_SEITEN (3) Seiten, dann ganz frei; laengere zahlen normal
+      if (preis > 0 && seiten <= bonus().seiten && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = 0; }
       const vormerkung = Object.assign({ partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test }, frei ? { frei: true } : {});
       await speicher().anlegen(vormerkung);
       let liste0 = await buchungen(kid);
