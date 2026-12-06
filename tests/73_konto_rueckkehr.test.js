@@ -39,8 +39,8 @@ module.exports = async ({ browser, basis, pr })=>{
   await q.setViewportSize({ width: 412, height: 915 }); await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(500);
   const h = await q.evaluate(()=>{ const g = document.querySelector('.kt-gut').getBoundingClientRect(), a = document.querySelector('.kt-pro').getBoundingClientRect();
     const reihe = [...document.querySelectorAll('.kt-ueb .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left).map(e=> (e.querySelector(':scope > .kt-t, :scope > div > .kt-t') || {}).textContent || '');
-    const knr = document.querySelector('.kt-gut .kt-knr').getBoundingClientRect(), link = document.getElementById('ktProInfo').getBoundingClientRect();
-    return { eingebettet: !!document.querySelector('.kt-gut > .kt-pro-ecke') && a.right <= g.right && a.top - g.top < 20 && a.left > g.left + g.width / 3 && knr.top >= a.bottom - 1 && link.bottom <= a.bottom, reihe }; });
+    const knr = document.querySelector('.kt-gut .kt-knr').getBoundingClientRect(), link = document.getElementById('ktProInfo').getBoundingClientRect(), verw = (document.getElementById('ktAboVerwalten') || document.getElementById('ktProInfo')).getBoundingClientRect();
+    return { eingebettet: !!document.querySelector('.kt-gut > .kt-pro-ecke') && a.right <= g.right && a.top - g.top < 20 && a.left > g.left + g.width / 3 && knr.top >= a.bottom - 1 && link.bottom <= a.bottom && Math.abs(verw.top - link.top) < 4 && a.width < g.width * 0.5, reihe }; });
   pr('Konto hochkant: Abo als Box oben rechts in der Guthaben-Karte (ganzer Inhalt), dann Statistik, Bewegungen, Belege untereinander', h.eingebettet && /Guthaben/.test(h.reihe[0]) && /Abo/.test(h.reihe[1]) && /Statistik/.test(h.reihe[2]) && /Bewegungen/.test(h.reihe[3]) && /Belege/.test(h.reihe[4]), h);
   await q.context().close();
 };

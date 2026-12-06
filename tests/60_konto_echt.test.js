@@ -111,10 +111,14 @@ module.exports = async ({ browser, basis, pr })=>{
   const an = lxpAnfragen[0] && JSON.parse(lxpAnfragen[0].opt.body);
   pr('Brief: über das Betreiberkonto, 1,60 € abgebucht', brief.ok && brief.j.konto.preis === 160 && brief.j.konto.guthaben === 1840 && an && an.auth.username === 'betreiber' && an.auth.mode === 'live', brief);
   // Wunsch 29.11.2026: Abbuchung sichtbar, Kosten im Sende-Dialog, Guthaben in der Rechnungsverwaltung
-  const anim = await p.waitForSelector('.konto-abbuchung', { timeout: 2500 }).then(()=> p.evaluate(()=> document.querySelector('.konto-abbuchung').textContent)).catch(()=> '');
-  pr('Nach dem Brief: Abbuchung „−1,60 €“ wird kurz eingeblendet', /−1,60 €/.test(anim) && /18,40/.test(anim), anim);
+  // Wunsch 06.12.2026: keine Abbuchungs-Animation mehr, Preis stattdessen auf dem Sende-Knopf
+  await p.waitForTimeout(700);
+  const still = await p.evaluate(()=> ({ anim: !!document.querySelector('.konto-abbuchung'), knopf: kontoSendeKnopf('Echt verschicken', [2]), zwei: kontoSendeKnopf('Alle senden', [1, 2]),
+    auto: kontoBuchungText({ art: 'aufladung', auto: true, betrag: 2500 }), normal: kontoBuchungText({ art: 'aufladung', betrag: 2500 }) }));
+  pr('Nach dem Brief: keine Abbuchungs-Einblendung; Sende-Knopf nennt den Preis in Klammern', !still.anim && still.knopf === 'Echt verschicken (1,60 €)' && /^Alle senden \(\d/.test(still.zwei), still);
+  pr('Bewegungen: automatische Aufladung heißt „Automatische Aufladung“', still.auto === 'Automatische Aufladung' && still.normal === 'Aufladung', still);
   const kost = await p.evaluate(()=> kontoKostenText([2]));
-  pr('Sende-Dialog nennt Kosten und Guthaben', /Kosten: 1,60 €/.test(kost) && /Guthaben: 18,40 €/.test(kost), kost);
+  pr('Sende-Dialog nennt das Guthaben (Preis steht auf dem Knopf)', !/Kosten/.test(kost) && /Guthaben: 18,40 €/.test(kost), kost);
   await p.evaluate(()=>{ ansichtRechnungenGesamt(); }); await p.waitForTimeout(800);
   const chip = await p.evaluate(()=> (document.getElementById('kontoChip') || {}).textContent || '');
   if(B) await p.screenshot({ path: B + '/kecht_chip.png', clip: { x: 0, y: 0, width: 412, height: 260 } });
