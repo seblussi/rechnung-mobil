@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-3xI7bXd1ztY8+ngNWC1kXi2/epKaGs1rNbWiZ5Dtvp8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-GHfeG3LNgU2p0Ur4ehB8Mw6mbdaH3+iXsMQ1j4lRE7M=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -209,7 +209,9 @@ try{
   .konto-chip.kc-puls{animation:kcPuls 1.1s ease;} @keyframes kcPuls{0%{box-shadow:0 0 0 0 rgba(217,134,26,.55);} 100%{box-shadow:0 0 0 14px rgba(217,134,26,0);}}
   @media (prefers-reduced-motion: reduce){ .konto-chip.kc-puls{animation:none;} }
   /* Wunsch 06.12.2026: nach echtem Versand Brief in den Briefkasten, Faehnchen hoch („Brief ist unterwegs“) */
-  .brief-ein{position:fixed; left:50%; top:calc(26% + env(safe-area-inset-top, 0px)); width:160px; height:190px; margin-left:-80px; z-index:100000; pointer-events:none; animation:beWeg 2.6s ease forwards;}
+  /* Wunsch 06.12.2026: Hintergrund dabei weich verschwommen */
+  .brief-ein{position:fixed; inset:0; z-index:100000; pointer-events:none; background:rgba(15, 22, 34, .16); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); animation:beWeg 2.6s ease forwards;}
+  .brief-ein .be-mitte{position:absolute; left:50%; top:calc(30% + env(safe-area-inset-top, 0px)); width:160px; height:190px; margin-left:-80px;}
   .brief-ein svg{position:absolute; overflow:visible;}
   .brief-ein .be-brief{left:58px; top:0; width:44px; height:30px; opacity:0; animation:beFall .8s cubic-bezier(.5,0,.8,.6) forwards .1s;}
   .brief-ein .be-kasten{left:45px; top:70px; width:70px; height:80px; filter:drop-shadow(0 3px 8px rgba(0,0,0,.25));}
@@ -218,7 +220,7 @@ try{
   @keyframes beFall{0%{opacity:0; transform:translateY(-10px);} 15%{opacity:1;} 80%{opacity:1; transform:translateY(80px) scaleY(.9);} 100%{opacity:0; transform:translateY(88px) scaleY(.3);}}
   @keyframes beFahne{to{transform:rotate(0);}}
   @keyframes beText{from{opacity:0; transform:translate(-50%, 8px);} to{opacity:1; transform:translate(-50%, 0);}}
-  @keyframes beWeg{0%, 85%{opacity:1;} 100%{opacity:0;}}
+  @keyframes beWeg{0%{opacity:0;} 8%, 85%{opacity:1;} 100%{opacity:0;}}
   @media (prefers-reduced-motion: reduce){ .brief-ein .be-brief{display:none;} .brief-ein .be-fahne{animation:none; transform:none;} .brief-ein b{animation:none; opacity:1;} }
   .gesamt-knoepfe{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 6px;}
   .gesamt-knoepfe button{width:auto; padding:8px 12px; font-size:13.5px; border-radius:8px; border:1px solid var(--rand); background:var(--karte); color:var(--text);}
@@ -24894,7 +24896,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v567';
+const APP_VERSION = 'v568';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26744,10 +26746,10 @@ function briefEingeworfenZeigen(text){
   try{
     document.querySelectorAll('.brief-ein').forEach(e=> e.remove());
     const z = document.createElement('div'); z.className = 'brief-ein'; z.setAttribute('role', 'status');
-    z.innerHTML = '<svg class="be-brief" viewBox="0 0 44 30" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="3" fill="#fff" stroke="#1f4e79" stroke-width="2.2"/><path d="M2 2 L22 17 L42 2" fill="none" stroke="#1f4e79" stroke-width="2.2"/></svg>' +
+    z.innerHTML = '<div class="be-mitte"><svg class="be-brief" viewBox="0 0 44 30" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="3" fill="#fff" stroke="#1f4e79" stroke-width="2.2"/><path d="M2 2 L22 17 L42 2" fill="none" stroke="#1f4e79" stroke-width="2.2"/></svg>' +
       '<svg class="be-kasten" viewBox="0 0 70 80" aria-hidden="true"><rect x="6" y="20" width="58" height="56" rx="10" fill="#f2b632" stroke="#8a5a00" stroke-width="2.5"/><rect x="18" y="30" width="34" height="6" rx="3" fill="#5c3c00"/>' +
       '<path d="M20 50 l8 6 l8 -6 M20 50 h16 v12 h-16 z" fill="none" stroke="#8a5a00" stroke-width="2"/><g class="be-fahne"><rect x="58" y="10" width="4" height="30" rx="2" fill="#a01e1e"/><rect x="58" y="10" width="12" height="9" rx="2" fill="#d93636"/></g></svg>' +
-      '<b>' + htmlEsc(text || 'Brief ist unterwegs') + '</b>';
+      '<b>' + htmlEsc(text || 'Brief ist unterwegs') + '</b></div>';
     document.body.appendChild(z); setTimeout(()=> z.remove(), 2700);
   }catch(_){}
 }
