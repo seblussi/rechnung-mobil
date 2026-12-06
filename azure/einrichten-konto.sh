@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="901690ff97c8"
+CODE_STAND="0c97f8d9b271"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -558,11 +558,15 @@ function erstelleKern(deps) {
     }
     if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
     const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
+    // SEPA „unterwegs“: nur solange weder gutgeschrieben noch erstattet; „fehlgeschlagen“ bleibt als Hinweis stehen
+    const angekommen = new Set(alle.filter((e) => /^[az]-/.test(e.rowKey)).map((e) => e.rowKey.slice(2)));
+    alle = alle.filter((e) => e.art !== 'sepa-unterwegs' || e.status === 'fehlgeschlagen' || !angekommen.has(e.sref));
     return alle.map((e) => Object.assign({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
-      e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {}))
+      e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
+      e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
@@ -1000,7 +1004,18 @@ function erstelleKern(deps) {
     if (ev && s && /^charge\.(dispute\.(created|closed)|refunded)$/.test(ev.type)) return stripeRueckbuchung(ev, s, log);
     if (ev && s && ev.type === 'checkout.session.completed' && s.mode === 'setup') return autoEingerichtet(s, log);
     if (ev && s && /^payment_intent\.(succeeded|payment_failed)$/.test(ev.type)) {
-      if (!s.metadata || s.metadata.auto !== '1') return { status: 200, body: 'ignoriert' };   // normale Aufladungen kommen ueber checkout.session
+      if (!s.metadata || s.metadata.auto !== '1') {
+        // Wunsch 05.12.2026: gescheiterte SEPA-Lastschrift einer normalen Aufladung -> die Anzeige „unterwegs“ wird „fehlgeschlagen“
+        // (nur wenn es eine solche gibt; abgelehnte Karten im Bezahlfenster erzeugen ebenfalls payment_failed)
+        const kidF = String((s.metadata && s.metadata.konto) || '');
+        if (ev.type === 'payment_intent.payment_failed' && /^[0-9a-f]{64}$/.test(kidF)) {
+          try {
+            const u = (await speicher().partition(kidF)).find((e) => e.rowKey === 'u-' + zahlRef(s.id));
+            if (u && u.status === 'unterwegs') await speicher().aendern({ partitionKey: kidF, rowKey: u.rowKey, status: 'fehlgeschlagen', zeit: new Date(jetzt()).toISOString() });
+          } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
+        }
+        return { status: 200, body: 'ignoriert' };   // normale Aufladungen kommen ueber checkout.session
+      }
       const kidA = String(s.metadata.konto || '');
       if (!/^[0-9a-f]{64}$/.test(kidA)) return { status: 200, body: 'ohne Konto' };
       try {
@@ -1011,6 +1026,18 @@ function erstelleKern(deps) {
       } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
     }
     const bezahlt = ev && s && ((ev.type === 'checkout.session.completed' && s.payment_status === 'paid') || ev.type === 'checkout.session.async_payment_succeeded');
+    // Wunsch 05.12.2026: SEPA-Lastschrift erteilt, Geld aber noch nicht da -> in den Bewegungen „unterwegs“ zeigen (kein Guthaben)
+    if (ev && s && ev.type === 'checkout.session.completed' && s.payment_status === 'unpaid' && s.mode !== 'setup') {
+      const kidU = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
+      const piU = typeof s.payment_intent === 'string' ? s.payment_intent : (s.payment_intent && s.payment_intent.id);
+      if (/^[0-9a-f]{64}$/.test(kidU) && piU) {
+        try {
+          await speicher().anlegen({ partitionKey: kidU, rowKey: 'u-' + zahlRef(piU), art: 'sepa-unterwegs', betrag: 0, gesperrt: ganz(s.amount_total, 0),
+            zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'unterwegs', test: !s.livemode, sref: zahlRef(s.id) });
+        } catch (_) { return { status: 500, body: 'spaeter erneut' }; }
+      }
+      return { status: 200, body: 'unterwegs' };
+    }
     if (!bezahlt) return { status: 200, body: 'ignoriert' };
     const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
     const betrag = ganz(s.amount_total, 0);
@@ -1577,7 +1604,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '901690ff97c8' };
+module.exports = { code: '0c97f8d9b271' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
