@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-3gtbO/JxZ3I6V1M7PF7w2Vl2YUTQv2DZljggcCUU5w4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TwASFKoSh0J4FbKAS2Fhnh9ZcxDE6wDkE/qaLXOsrwI=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11867,8 +11867,6 @@ async function betaBriefeVersenden(liste, frage, opts){
   // Guthabenkonto (Wunsch 29.11.2026): Kosten und Guthaben gleich in derselben Maske -- kein zusaetzlicher Klick
   const kontoTxt = (typeof kontoBriefe === 'function' && kontoBriefe()) ? await kontoKostenText(offen.map(o=> o.seiten || 1)) : '';
   const mehrseitig = !kontoTxt && offen.some(o=> o.seiten > 1);
-  // Wunsch 06.12.2026: Preis in Klammern auf dem Sende-Knopf (nur mit Guthabenkonto, dort ist der Preis bekannt)
-  const echtLabel = (l)=> kontoTxt ? kontoSendeKnopf(l, offen.map(o=> o.seiten || 1)) : l;
   const listeTxt = offen.map(o=> '• ' + o.e.name + (o.seiten ? ' (' + o.seiten + (o.seiten === 1 ? ' Seite)' : ' Seiten)') : '')).join('\n');
   const text = (offen.length === 1 ? 'Diesen Brief' : 'Diese ' + offen.length + ' Briefe') + ' per LetterXpress verschicken?\n\n' + listeTxt + '\n' +
     (schon.length ? '\n' + schon.length + ' bereits verschickte werden übersprungen.' : '') + terminTxt + '\n' + (kontoTxt || modusTxt) +
@@ -11883,7 +11881,7 @@ async function betaBriefeVersenden(liste, frage, opts){
       const pr = betaOverlay.ergebnis('Brief senden', htmlEsc(text).replace(/\n/g, '<br>') +
         '<div class="beta-form brief-termin"><label><input type="radio" name="briefWann" value="sofort" checked><span>Sofort verschicken</span></label>' +
         '<label><input type="radio" name="briefWann" value="plan"><span>Am</span><input type="date" id="briefTermin" min="' + min + '" value="' + min + '"></label></div>',
-        [{ label: 'Abbrechen', akt: 'nein' }].concat(waehlbar ? [{ label: 'Testbrief', akt: 'test' }] : []).concat([{ label: echtLabel(waehlbar ? 'Echt verschicken' : (offen.length === 1 ? 'Senden' : 'Alle senden')), akt: 'echt', primaer: true }]));
+        [{ label: 'Abbrechen', akt: 'nein' }].concat(waehlbar ? [{ label: 'Testbrief', akt: 'test' }] : []).concat([{ label: waehlbar ? 'Echt verschicken' : (offen.length === 1 ? 'Senden' : 'Alle senden'), akt: 'echt', primaer: true }]));
       { const dt = document.getElementById('briefTermin'), rp = document.querySelector('input[name="briefWann"][value="plan"]');
         if(dt && rp) ['focus', 'input', 'click'].forEach(ev=> dt.addEventListener(ev, ()=>{ rp.checked = true; })); }   // Datum anfassen = "Am" waehlen
       const akt = await pr;
@@ -11896,7 +11894,7 @@ async function betaBriefeVersenden(liste, frage, opts){
       betaOverlay.zeigen('Brief'); betaOverlay.fortschritt(null);
       break;
     }
-  } else antwortWahl = await frage(text, echtLabel(waehlbar ? 'Echt verschicken' : (offen.length === 1 ? 'Senden' : 'Alle senden')), 'Abbrechen', waehlbar ? 'Testbrief' : undefined);
+  } else antwortWahl = await frage(text, waehlbar ? 'Echt verschicken' : (offen.length === 1 ? 'Senden' : 'Alle senden'), 'Abbrechen', waehlbar ? 'Testbrief' : undefined);
   if(!antwortWahl) return { abgebrochen: true, test };
   if(waehlbar) test = antwortWahl === 'extra';
   // Testbriefe ohne Termin nicht in der Uebersicht vermerken (sonst waere der echte Versand danach gesperrt);
@@ -14135,7 +14133,7 @@ async function betaPdfAnzeigen(opt){
     el.innerHTML = '<div class="beta-pdf-kopf"><button type="button" data-a="zu" title="Zurück" aria-label="Zurück">←</button><div class="beta-pdf-titel"></div>' +
       // Wunsch 25.11.2026: bekannte Symbole fuer Herunterladen und Teilen; Zoom unten rechts in der Anzeige wie bei der Karte
       '<button type="button" data-a="laden" title="Herunterladen" aria-label="Herunterladen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 16.5v3h15v-3"/></svg></button>' +
-      '<button type="button" data-a="teilen" title="Teilen" aria-label="Teilen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.8 10.7l6.4-3.9M8.8 13.3l6.4 3.9"/></svg></button><button type="button" data-a="senden" class="beta-pdf-senden" title="Als Brief senden" hidden>✉ Senden</button></div><div class="beta-pdf-seiten"></div>' +
+      '<button type="button" data-a="teilen" title="Teilen" aria-label="Teilen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/><path d="M8.8 10.7l6.4-3.9M8.8 13.3l6.4 3.9"/></svg></button><button type="button" data-a="senden" class="beta-pdf-senden" title="Als Brief senden" hidden>Senden</button></div><div class="beta-pdf-seiten"></div>' +
       '<div class="beta-pdf-zoom"><button type="button" data-a="gross" title="Vergrößern" aria-label="Vergrößern">+</button><button type="button" data-a="klein" title="Verkleinern" aria-label="Verkleinern">−</button>' +
       '<button type="button" data-a="ganz" title="Ganze Seite" aria-label="Ganze Seite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>';
     document.body.appendChild(el);
@@ -14196,7 +14194,8 @@ async function betaPdfAnzeigen(opt){
   const sk = el.querySelector('[data-a="senden"]');
   sk.hidden = !opt.senden || typeof betaBriefeVersenden !== 'function';
   // die Anzeige wird wiederverwendet: Knopf jedes Mal frisch (Wunsch 25.11.2026 -- nach der Rechnung stand bei der Erinnerung noch „Gesendet“)
-  sk.textContent = '✉ Senden'; sk.disabled = false; sk.title = 'Als Brief senden';
+  sk.textContent = 'Senden';   // Wunsch 06.12.2026: nur Text, kein Briefsymbol
+  sk.disabled = false; sk.title = 'Als Brief senden';
   sk.onclick = async ()=>{ if(!opt.senden) return;
     // PDF schon da, Ablegen/Eintragen laeuft noch: kurz warten (der Versand braucht die Zeile in der Uebersicht)
     if(opt.senden.bereit){
@@ -14205,7 +14204,7 @@ async function betaPdfAnzeigen(opt){
       sk.disabled = false; sk.textContent = alt;
     }
     const e = Object.assign({}, opt.senden); delete e.bereit; if(blob && !e.pdfBlob && !e.pdfItemId) e.pdfBlob = blob;
-    const r = await briefSendenDialog(e); if(r && r.gesendet && r.gesendet.length){ if(r.test){ try{ appToastAnzeigen('Testbrief angenommen – nichts wurde verschickt. Du kannst jetzt echt senden.', 4000); }catch(_){} } else { sk.textContent = '✉ Erneut senden'; sk.title = 'Gesendet – noch einmal als Brief senden';
+    const r = await briefSendenDialog(e); if(r && r.gesendet && r.gesendet.length){ if(r.test){ try{ appToastAnzeigen('Testbrief angenommen – nichts wurde verschickt. Du kannst jetzt echt senden.', 4000); }catch(_){} } else { sk.textContent = 'Erneut senden'; sk.title = 'Gesendet – noch einmal als Brief senden';
       // Wunsch 29.11.2026: nach dem Versand die PDF-Ansicht schliessen
       try{ appToastAnzeigen('✉ Brief gesendet.', 2500); }catch(_){} schliessen(); } } };
   // Herunterladen (Wunsch 25.11.2026: Teilen klappt unter Windows schlecht)
@@ -24881,7 +24880,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v564';
+const APP_VERSION = 'v565';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26673,8 +26672,7 @@ async function kontoKostenText(seitenListe){
   const preise = seitenListe.map(n=> kontoPreisFuer(n));
   if(preise.some(x=> x == null)) return 'Bezahlt wird mit deinem Guthaben (Preis siehe „Konto“).';
   const summe = preise.reduce((a, b)=> a + b, 0), g = Number(LS.get('konto_guthaben', 0)) || 0;
-  // Wunsch 06.12.2026: der Preis steht auf dem Sende-Knopf (kontoSendeKnopf), hier nur das Guthaben
-  return 'Guthaben: ' + kontoCent(g) +
+  return 'Kosten: ' + kontoCent(summe) + (seitenListe.some(n=> n > 1) ? ' (inkl. weiterer Seiten)' : '') + ' · Guthaben: ' + kontoCent(g) +
     (g < summe ? '\nDas Guthaben reicht nicht – bitte vorher unter „Konto“ aufladen.' : '');
 }
 // Wunsch 04.12.2026: Alpha ohne Guthabenkonto -- das eigene Guthaben bei LetterXpress zeigen (ueber die Weiterleitung,
@@ -26721,13 +26719,9 @@ function kontoChipVerdrahten(){
   if(LS.get('konto_guthaben', null) == null) kontoAnfrage('stand').then(s=>{ LS.set('konto_guthaben', s.guthaben); if(s.preise) LS.set('konto_preise', s.preise); const b = c.querySelector('b'); if(b) b.textContent = kontoCent(s.guthaben); }).catch(()=>{});
 }
 // nach einem echten Brief: Guthaben in der Anzeige still aktualisieren -- keine Abbuchungs-Animation (Wunsch 06.12.2026:
-// „zu negativ“); der Preis steht stattdessen vorher auf dem Sende-Knopf (kontoSendeKnopf)
+// „zu negativ“); die Kosten stehen vorher im Sende-Dialog
 function kontoAbbuchungZeigen(preis, guthabenNeu){
   try{ const b = document.querySelector('#kontoChip:not([data-lxp]) b'); if(b) b.textContent = kontoCent(guthabenNeu); }catch(_){}
-}
-function kontoSendeKnopf(label, seitenListe){
-  try{ const preise = seitenListe.map(n=> kontoPreisFuer(n)); if(!preise.length || preise.some(x=> x == null)) return label;
-    return label + ' (' + kontoCent(preise.reduce((a, b)=> a + b, 0)) + ')'; }catch(_){ return label; }
 }
 // ---------- Belege (Kleinbetragsrechnung, § 33 UStDV: bis 250 EUR) ----------
 async function kontoPdf(titel, kopfZeilen, zeilen, summen, fuss){

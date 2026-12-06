@@ -66,7 +66,7 @@ module.exports = async ({ browser, basis, pr })=>{
       return { nach, aus, neu };
     } finally { briefSendenDialog = altD; }
   });
-  pr('PDF: nach dem Senden „Erneut senden“ (nicht gesperrt), Erinnerung danach wieder „Senden“', /Erneut senden/.test(pdf.nach) && !pdf.aus && /^✉ Senden$/.test(pdf.neu), pdf);
+  pr('PDF: nach dem Senden „Erneut senden“ (nicht gesperrt), Erinnerung danach wieder „Senden“', /^Erneut senden$/.test(pdf.nach) && !pdf.aus && /^Senden$/.test(pdf.neu), pdf);   // Wunsch 06.12.2026: ohne Briefsymbol
 
   // 6. Versand sofort in der geladenen Übersicht + offene Rechnung mit Erinnerungen
   const li = await p.evaluate(async ()=>{
