@@ -339,6 +339,15 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].find(b=> b.textContent === 'Entsperren').click());
     await p.waitForTimeout(1500);
     pr('Entsperren in der Statistik', !(await speicher.partition('sperre')).some((e)=> e.rowKey === kid));
+    // Wunsch 06.12.2026: im Testmodus Guthaben eines Kontos setzen
+    await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> !!document.querySelector('[data-guthaben]'), null, { timeout: 8000 }).catch(()=>{});
+    const hatKnopf = await p.evaluate((k)=> !!document.querySelector('[data-guthaben="' + k + '"]'), kid.slice(0, 12));
+    await p.evaluate(()=>{ window.betaEingabe = async ()=> '-3,50'; });
+    await p.evaluate((k)=> document.querySelector('[data-guthaben="' + k + '"]').click(), kid.slice(0, 12)); await p.waitForTimeout(1500);
+    const summe = (await speicher.partition(kid)).reduce((x, e)=> x + (e.art === 'kontakt' ? 0 : (+e.betrag || 0)), 0);
+    const zelle = await p.evaluate((k)=> { const b = document.querySelector('[data-guthaben="' + k + '"]'); return b && b.parentElement.textContent; }, kid.slice(0, 12));
+    pr('Statistik (Testmodus): Guthaben „ändern“ setzt das Guthaben, hier −3,50 €', hatKnopf && summe === -350 && /−?-?3,50/.test(zelle), { hatKnopf, summe, zelle });
+    if(B){ await p.evaluate((k)=>{ const b = document.querySelector('[data-guthaben="' + k + '"]'); b.scrollIntoView({ block: 'center', inline: 'center' }); }, kid.slice(0, 12)); await p.waitForTimeout(200); await p.screenshot({ path: B + '/kecht_guthaben_aendern.png' }); }
   }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();

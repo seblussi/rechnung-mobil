@@ -132,6 +132,8 @@ function erstelleKern(deps) {
   // Zahlarten bei Stripe, die die App einzeln anbietet (Wunsch 03.12.2026); muessen im Stripe-Dashboard aktiv sein
   const stripeArten = () => liste(env.STRIPE_ARTEN || 'card,sepa_debit').filter((a) => ['card', 'sepa_debit'].includes(a));
   const zahlarten = () => [].concat(paypalAn() ? ['paypal'] : [], stripeAn() ? ['stripe'] : []);
+  // kein einziger Live-Zahlweg (für Betreiber-Testfunktionen wie „Guthaben ändern“)
+  const nurTest = () => (stripeAn() || paypalAn()) && !(stripeAn() && !/^sk_test_/.test(String(env.STRIPE_GEHEIM))) && !(paypalAn() && env.PAYPAL_MODUS === 'live');
   const testmodus = () => (stripeAn() && /^sk_test_/.test(String(env.STRIPE_GEHEIM))) || (paypalAn() && env.PAYPAL_MODUS !== 'live');
   const kontoBereit = () => !!(env.LXP_BENUTZER && env.LXP_APIKEY && (stripeAn() || paypalAn()) && env.KONTO_SPEICHER);
   const firma = () => ({
@@ -485,7 +487,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -493,6 +495,7 @@ function erstelleKern(deps) {
     try {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
+      if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -998,6 +1001,17 @@ function erstelleKern(deps) {
     if (text) await speicher().anlegen({ partitionKey: 'notiz', rowKey: t.kid, art: 'notiz', betrag: 0, text, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
     return { ok: true, kennung: t.kid.slice(0, 12), text };
   }
+  // Wunsch 06.12.2026: Guthaben eines Kontos zum Testen setzen -- nur im Testmodus (Stripe-Testschlüssel), als Testbuchung
+  async function betreiberGuthaben(d) {
+    if (!nurTest()) return { ok: false, message: 'Guthaben ändern geht nur im Testmodus (alle Zahlarten mit Testschlüsseln).' };
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const ziel = Math.round(Number(d.guthaben));
+    if (!isFinite(ziel) || Math.abs(ziel) > 100000) return { ok: false, message: 'Bitte einen Betrag zwischen −1000 € und 1000 € angeben.' };
+    const jetzt_ = saldo(await buchungen(t.kid)), diff = ziel - jetzt_;
+    if (diff) await speicher().anlegen({ partitionKey: t.kid, rowKey: 'korr-' + jetzt() + '-' + Math.random().toString(36).slice(2, 8), art: 'korrektur', betrag: diff, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: true });
+    return { ok: true, kennung: t.kid.slice(0, 12), guthaben: ziel, geaendert: diff };
+  }
   async function betreiberSperren(d) {
     const t = await kontoZurKennung(d.kennung);
     if (t.fehler) return { ok: false, message: t.fehler };
@@ -1086,6 +1100,7 @@ function erstelleKern(deps) {
     const liste_ = Object.values(konten).sort((a, b) => String(b.zuletzt).localeCompare(String(a.zuletzt)));
     return {
       stand: new Date(jetzt()).toISOString(),
+      testmodus: nurTest(),
       konten: liste_.length,
       guthabenSumme: liste_.reduce((x, k) => x + k.guthaben, 0),   // offenes Guthaben aller Nutzer (Verbindlichkeit)
       finanzen,
