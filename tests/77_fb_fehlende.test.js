@@ -55,6 +55,33 @@ module.exports = async ({ browser, basis, pr })=>{
     const o = { art: 'ls', datum: d, namen: [tt(z.v[6]) + ' ' + tt(z.v[5]), tt(z.v[5]) + ', ' + tt(z.v[6])] };
     return { soll: z.v[15], ist: fbBetragAusUebersicht(ue, o), falsch: fbBetragAusUebersicht(ue, Object.assign({}, o, { art: 'pt' })), anderer: fbBetragAusUebersicht(ue, Object.assign({}, o, { namen: ['Niemand, Nora'] })) }; });
   pr('LS/PT ohne gemerkten Betrag: Betrag aus der Rechnungsübersicht (Art, Datum, Name müssen passen)', r3.ist === r3.soll && r3.ist > 0 && r3.falsch === 0 && r3.anderer === 0, r3);
+  // Wunsch 06.12.2026: LS/PT aus der Rechnungsübersicht (z. B. am PC erstellt), die im Fahrtenbuch fehlen
+  const r4 = await p.evaluate(async ()=>{
+    LS.set('fb_fehlend_ignoriert', []); gkvFaelleSpeichern(gkvFaelleLaden().filter((x)=> !/^Tfehlt/.test(x.id)));
+    fbBuchCache = null; const buch = await fbBuchLaden(); const ue = await uebersichtLaden(await msGraphTokenHolen(), betaZiel().uebersicht);
+    const basis = fbFehlendeFaelle(buch, ue).map((o)=> o.name);
+    const d = buch.dienste.filter(x=> !x.lokal && x.zeileStart && x.faelle.length && x.tag <= new Date()).sort((a, b)=> b.tag - a.tag)[0];
+    const z = fbBlockZeitraum(d), dat = zz2(d.tag.getDate()) + '.' + zz2(d.tag.getMonth() + 1) + '.' + d.tag.getFullYear(), zeit = zz2((z.von.getHours() + 1) % 24) + ':20';
+    const zeile = (nr, name, vor, betrag, u)=> { const v = new Array(21).fill(''); v[0] = 'L'; v[1] = dat; v[2] = zeit; v[5] = name; v[6] = vor; v[15] = betrag; v[16] = 'T-' + nr; v[20] = u || ''; return { nr, v }; };
+    const ue2 = Object.assign({}, ue, { zeilen: ue.zeilen.concat([zeile(9001, 'Pc', 'Paul', 120.5), zeile(9002, 'Ohne', 'Olaf', 80, 'OHNEFB'), zeile(9003, 'Storno', 'Sven', -80)]) });
+    const neu = fbFehlendeFaelle(buch, ue2).filter((o)=> !basis.includes(o.name));
+    const e = await fbFehlendeNachtragen(neu, null, ue2);
+    fbBuchCache = null; const buch2 = await fbBuchLaden();
+    const da = buch2.dienste.some((dd)=> dd.faelle.some((f)=> /Pc/.test(f.name) && !f.offen && f.zeile));
+    return { basis, neu: neu.map((o)=> o.name + '|' + o.quelle + '|' + o.euro + '|' + o.zeit), e, da, danach: fbFehlendeFaelle(buch2, ue2).filter((o)=> !basis.includes(o.name)).map((o)=> o.name) };
+  });
+  pr('Rechnungsübersicht: fehlende LS/PT werden gemeldet (ohne „nicht zugeordnet“ und Storno)', !r4.basis.length && r4.neu.length === 1 && /^Pc, Paul\|ue\|120\.5\|\d\d:20$/.test(r4.neu[0]), r4);
+  pr('Rechnungsübersicht: „Erneut eintragen“ trägt den Fall mit Betrag ein, danach keine Meldung mehr', r4.e.n === 1 && r4.da && !r4.danach.length, r4);
+  // Ansicht: Hinweis nennt die Rechnungsübersicht
+  await p.evaluate(async ()=>{ const ue = await uebersichtLaden(await msGraphTokenHolen(), betaZiel().uebersicht); const buch = await fbBuchLaden();
+    const d = buch.dienste.filter(x=> !x.lokal && x.zeileStart && x.faelle.length && x.tag <= new Date()).sort((a, b)=> b.tag - a.tag)[0];
+    const v = new Array(21).fill(''); v[0] = 'P'; v[1] = zz2(d.tag.getDate()) + '.' + zz2(d.tag.getMonth() + 1) + '.' + d.tag.getFullYear(); v[2] = '21:05'; v[5] = 'Ambulant'; v[6] = 'Anton'; v[15] = 64.3; v[16] = 'T-9100';
+    fbUeZw = { zielKey: betaZielKey(betaZiel()), ue: Object.assign({}, ue, { zeilen: ue.zeilen.concat([{ nr: 9100, v }]) }), zeit: Date.now() };
+    fbBuchCache = null; ansichtFahrtenbuch(); });
+  await p.waitForSelector('#fbxFehltLos', { timeout: 15000 }).catch(()=>{});
+  const box2 = await p.evaluate(()=> (document.getElementById('fbxFehlt') || {}).textContent || '');
+  pr('Fahrtenbuch-Hinweis: „… obwohl die Rechnung in der Rechnungsübersicht steht“, Knopf „Eintragen“', /1 Fall fehlt im Fahrtenbuch/.test(box2) && /in der Rechnungsübersicht steht/.test(box2) && /Eintragen/.test(box2) && /Ambulant, Anton/.test(box2), box2);
+  if(B) await p.screenshot({ path: B + '/fb_fehlende_uebersicht.png', clip: { x: 0, y: 0, width: 412, height: 420 } });
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);
   await p.context().close();
 };

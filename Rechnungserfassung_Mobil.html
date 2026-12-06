@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-GHfeG3LNgU2p0Ur4ehB8Mw6mbdaH3+iXsMQ1j4lRE7M=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Vc99FR5/opPqIgzbVnLYosaJFvuMp23muJl2YzdFW4Y=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -4756,28 +4756,9 @@ async function ansichtFahrtenbuch(blatt){
       };
     }
   }catch(_){}
-  try{
-    const fehlt = fbFehlendeFaelle(buch), box = document.getElementById('fbxFehlt');
-    if(fehlt.length && box){
-      const bsp = fehlt.slice(0, 4).map(o=> o.name + ' (' + isoDe(o.datum) + (o.zeit ? ', ' + o.zeit : '') + ')').join(', ');
-      box.innerHTML = '<div class="gkv-warn fbx-umzug"><b>' + fehlt.length + (fehlt.length === 1 ? ' Fall fehlt' : ' Fälle fehlen') + ' im Fahrtenbuch</b>, obwohl die App sie eingetragen hatte – vielleicht hat Excel am PC die Datei offen gehabt und seinen alten Stand darüber gespeichert: ' + htmlEsc(bsp) + (fehlt.length > 4 ? ' …' : '') +
-        '<div class="fbx-knoepfe"><button type="button" class="btn-primaer" id="fbxFehltLos">Erneut eintragen</button><button type="button" class="btn-sekundaer" id="fbxFehltNein">Nicht mehr fragen</button></div></div>';
-      document.getElementById('fbxFehltLos').onclick = async ()=>{
-        betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
-        const e = await fbFehlendeNachtragen(fehlt, (t)=> betaOverlay.schritt(t));
-        betaOverlay.schliessen();
-        fbBuchCache = null; try{ await ZwSpeicher.setzen('fahrtenbuch', null); }catch(_){}   // sicher frisch lesen
-        if(e.fehler.length) await betaOverlay.meldung(e.n + ' eingetragen.\n\n' + e.fehler.join('\n'), 'Fahrtenbuch');
-        else appToastAnzeigen(e.n + (e.n === 1 ? ' Fall' : ' Fälle') + ' wieder eingetragen.', 2600);
-        ansichtFahrtenbuch(blatt);
-      };
-      document.getElementById('fbxFehltNein').onclick = async ()=>{
-        if(!await betaFrage('Diese ' + (fehlt.length === 1 ? 'Meldung' : fehlt.length + ' Fälle') + ' nicht mehr melden? (Z. B. wenn du sie im Fahrtenbuch absichtlich gelöscht hast.)', 'Nicht mehr fragen', 'Abbrechen')) return;
-        LS.set('fb_fehlend_ignoriert', (LS.get('fb_fehlend_ignoriert', []) || []).concat(fehlt.map(o=> o.schluessel)).slice(-500));
-        box.innerHTML = '';
-      };
-    } else if(box) box.innerHTML = '';
-  }catch(_){}
+  // Wunsch 06.12.2026: auch LS/PT aus der Rechnungsübersicht melden, die im Fahrtenbuch fehlen
+  fbFehltBoxZeigen(buch, blatt, fbUebersichtAusCache());
+  if(!fbUebersichtAusCache() && !buch.demo){ fbUebersichtImHintergrund().then((ue)=>{ if(ue && fbBuchCache === buch && document.getElementById('fbxFehlt')) fbFehltBoxZeigen(buch, blatt, ue); }); }
   const sel = document.getElementById('fbxJahr');
   sel.innerHTML = buch.blaetter.slice().reverse().map(b=> '<option value="' + htmlEsc(b) + '"' + (b === buch.blatt ? ' selected' : '') + '>' + htmlEsc(b) + '</option>').join('') +
     '<option value="__alle"' + (alleJahre ? ' selected' : '') + '>Alle Jahre</option><option value="__eigen">Zeitraum …</option>';
@@ -5018,10 +4999,50 @@ function fbFalschZugeordnet(buch){
   });
   return out;
 }
+// Rechnungsübersicht ohne neues Lesen: aus der Rechnungsverwaltung (Speicher oder verschlüsselter Zwischenspeicher)
+let fbUeZw = null;
+function fbUebersichtAusCache(){
+  try{ const zk = betaZielKey(betaZiel());
+    if(betaGesamtCache && betaGesamtCache.zielKey === zk && betaGesamtCache.ue) return betaGesamtCache.ue;
+    if(fbUeZw && fbUeZw.zielKey === zk && Date.now() - fbUeZw.zeit < 10 * 60e3) return fbUeZw.ue; }catch(_){}
+  return null;
+}
+async function fbUebersichtImHintergrund(){
+  try{ const ziel = betaZiel(), zk = betaZielKey(ziel); if(!ziel || !ziel.uebersicht) return null;
+    let ue = null; try{ const alt = await ZwSpeicher.holen('rechnungsliste'); if(alt && alt.zielKey === zk && alt.ue) ue = alt.ue; }catch(_){}
+    if(!ue){ const token = await msGraphTokenHolen(); if(!token) return null; ue = await uebersichtLaden(token, ziel.uebersicht); }
+    fbUeZw = { zielKey: zk, ue, zeit: Date.now() }; return ue;
+  }catch(_){ return null; }
+}
+function fbFehltBoxZeigen(buch, blatt, ue){
+  try{
+    const fehlt = fbFehlendeFaelle(buch, ue), box = document.getElementById('fbxFehlt');
+    if(fehlt.length && box){
+      const bsp = fehlt.slice(0, 4).map(o=> o.name + ' (' + isoDe(o.datum) + (o.zeit ? ', ' + o.zeit : '') + ')').join(', ');
+      box.innerHTML = '<div class="gkv-warn fbx-umzug"><b>' + fehlt.length + (fehlt.length === 1 ? ' Fall fehlt' : ' Fälle fehlen') + ' im Fahrtenbuch</b>, ' + (fehlt.every((o)=> o.quelle === 'ue') ? (fehlt.length === 1 ? 'obwohl die Rechnung in der Rechnungsübersicht steht: ' : 'obwohl die Rechnungen in der Rechnungsübersicht stehen: ')
+        : 'obwohl die App sie eingetragen hatte' + (fehlt.some((o)=> o.quelle === 'ue') ? ' bzw. die Rechnungen in der Rechnungsübersicht stehen' : '') + ' – vielleicht hat Excel am PC die Datei offen gehabt und seinen alten Stand darüber gespeichert: ') + htmlEsc(bsp) + (fehlt.length > 4 ? ' …' : '') +
+        '<div class="fbx-knoepfe"><button type="button" class="btn-primaer" id="fbxFehltLos">' + (fehlt.every((o)=> o.quelle === 'ue') ? 'Eintragen' : 'Erneut eintragen') + '</button><button type="button" class="btn-sekundaer" id="fbxFehltNein">Nicht mehr fragen</button></div></div>';
+      document.getElementById('fbxFehltLos').onclick = async ()=>{
+        betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
+        const e = await fbFehlendeNachtragen(fehlt, (t)=> betaOverlay.schritt(t), ue);
+        betaOverlay.schliessen();
+        fbBuchCache = null; try{ await ZwSpeicher.setzen('fahrtenbuch', null); }catch(_){}   // sicher frisch lesen
+        if(e.fehler.length) await betaOverlay.meldung(e.n + ' eingetragen.\n\n' + e.fehler.join('\n'), 'Fahrtenbuch');
+        else appToastAnzeigen(e.n + (e.n === 1 ? ' Fall' : ' Fälle') + ' wieder eingetragen.', 2600);
+        ansichtFahrtenbuch(blatt);
+      };
+      document.getElementById('fbxFehltNein').onclick = async ()=>{
+        if(!await betaFrage('Diese ' + (fehlt.length === 1 ? 'Meldung' : fehlt.length + ' Fälle') + ' nicht mehr melden? (Z. B. wenn du sie im Fahrtenbuch absichtlich gelöscht hast.)', 'Nicht mehr fragen', 'Abbrechen')) return;
+        LS.set('fb_fehlend_ignoriert', (LS.get('fb_fehlend_ignoriert', []) || []).concat(fehlt.map(o=> o.schluessel)).slice(-500));
+        box.innerHTML = '';
+      };
+    } else if(box) box.innerHTML = '';
+  }catch(_){}
+}
 // Faelle, die die App als eingetragen kennt, die im Fahrtenbuch aber fehlen -- z. B. weil Excel am PC die Datei
 // offen hatte und beim Speichern seinen alten Stand darueber geschrieben hat (Wunsch 04.12.2026). Nur Faelle der
 // letzten 180 Tage, deren Datum das gelesene Blatt abdeckt; gesucht wird der Name in Diensten +-2 Tage.
-function fbFehlendeFaelle(buch){
+function fbFehlendeFaelle(buch, ue){
   const out = [];
   if(!buch || !Array.isArray(buch.dienste)) return out;
   const zr = buch.dienste.filter(d=> !d.lokal && d.zeileStart).map(d=> ({ d, z: fbBlockZeitraum(d) })).filter(x=> x.z);
@@ -5044,6 +5065,20 @@ function fbFehlendeFaelle(buch){
     const fe = f && f.fbEingetragen; if(!fe || !fe.name || f.fahrtenbuch === 'nein') return;
     pruefe({ art, zeitstempel: f.zeitstempel, name: fe.name, namen: [fe.name].concat(fe.namen || []), datum: fe.datum, zeit: fe.zeit || '', euro: fe.euro, schluessel: art + ':' + f.zeitstempel });
   }));
+  // Wunsch 06.12.2026: LS/PT-Rechnungen aus der Rechnungsübersicht (auch am PC erstellte), die im Fahrtenbuch fehlen.
+  // Nicht gemeldet: „nicht zugeordnet“ (OHNEFB in Spalte U), Gutschriften/Storno (Betrag < 0), schon oben gemeldete.
+  ((ue && ue.zeilen) || []).forEach((z)=>{
+    try{
+      const v = (z && z.v) || [], tt = (x)=> String(x == null ? '' : x).trim(), a = tt(v[0]).toUpperCase();
+      if(!z || z.nr < 2 || (a !== 'L' && a !== 'P') || !tt(v[5]) || lxpFlagVorhanden(tt(v[20]), OHNE_FB_FLAG)) return;
+      const euro = typeof v[15] === 'number' ? v[15] : (parseFloat(tt(v[15]).replace(/\./g, '').replace(',', '.')) || 0);
+      if(euro < 0) return;
+      const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(xlDatumText(v[1]) || ''); if(!m) return;
+      const datum = m[3] + '-' + m[2] + '-' + m[1], name = tt(v[5]) + ', ' + tt(v[6]), art = a === 'L' ? 'ls' : 'pt', renu = tt(v[16]);
+      if(out.some((o)=> o.art === art && o.datum === datum && fbNameNorm(o.name) === fbNameNorm(name))) return;
+      pruefe({ art, quelle: 'ue', name, namen: [name], datum, zeit: fbZeitAusZelle(v[2]) || '', euro, renu, schluessel: 'u:' + art + ':' + (renu || datum + ':' + fbNameNorm(name)) });
+    }catch(_){}
+  });
   return out.sort((a, b)=> (a.datum + a.zeit) < (b.datum + b.zeit) ? -1 : 1);
 }
 // Betrag einer LS/PT-Rechnung aus der Rechnungsübersicht (Spalte P) -- für Fälle, die den Betrag noch nicht selbst kennen
@@ -5057,10 +5092,10 @@ function fbBetragAusUebersicht(ue, o){
   const v = z.v[15];
   return typeof v === 'number' ? v : (parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')) || 0);
 }
-async function fbFehlendeNachtragen(liste, meldung){
+async function fbFehlendeNachtragen(liste, meldung, ueSchon){
   let n = 0; const fehler = [];
-  let ue = null;
-  if(liste.some((o)=> o.art !== 'gkv' && !(Number(o.euro) > 0))){
+  let ue = ueSchon || null;
+  if(!ue && liste.some((o)=> o.art !== 'gkv' && o.quelle !== 'ue' && !(Number(o.euro) > 0))){
     try{ meldung && meldung('Beträge werden in der Rechnungsübersicht gesucht …'); ue = await uebersichtLaden(await msGraphTokenHolen(), betaZiel().uebersicht); }catch(_){}
   }
   for(const o of liste){
@@ -5073,6 +5108,11 @@ async function fbFehlendeNachtragen(liste, meldung){
           adresse: x.adresse || '', geo: x.geo || null, dienst: x.dienst || '' }, meldung);
         if(r.uebersprungen){ fehler.push(o.name + ' (' + r.grund + ')'); continue; }
         const a = gkvFaelleLaden(), y = a.find(z=> z.id === o.id); if(y){ y.zeile = r.zeile; y.blatt = r.blatt || ''; gkvFaelleSpeichern(a); }
+        n++;
+      } else if(o.quelle === 'ue'){
+        // nur in der Rechnungsübersicht (z. B. am PC erstellt): mit Datum, Uhrzeit und Betrag von dort eintragen
+        const r = await fahrtenbuchEintragen({ kat: o.art === 'ls' ? 'LS' : 'P', name: o.name, namen: [], datum, zeit: o.zeit, euro: Number(o.euro) || 0, dienst: '' }, meldung);
+        if(r.uebersprungen){ fehler.push(o.name + ' (' + r.grund + ')'); continue; }
         n++;
       } else {
         const f = (ladeFaelle(o.art) || []).find(y=> y && String(y.zeitstempel) === String(o.zeitstempel)); if(!f) continue;
@@ -24896,7 +24936,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v568';
+const APP_VERSION = 'v569';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
