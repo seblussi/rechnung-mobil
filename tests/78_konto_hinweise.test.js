@@ -39,7 +39,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForSelector('.kt-unterwegs', { timeout: 8000 }).catch(()=>{});
   const f = await p.evaluate(()=>{ const u = document.querySelector('.kt-unterwegs'), x = document.querySelector('.kt-fehl');
     return { u: u && u.textContent, uf: u && getComputedStyle(u).color, x: x && x.textContent, xf: x && getComputedStyle(x).color, zeile: x && x.closest('.kt-r').textContent }; });
-  pr('Bewegungen: „unterwegs“ orange und „fehlgeschlagen“ rot in der Betragsspalte', f.u === 'unterwegs' && f.uf === 'rgb(138, 90, 0)' && f.x === 'fehlgeschlagen' && f.xf === 'rgb(198, 40, 40)' && /nichts gutgeschrieben, nichts abgebucht/.test(f.zeile), f);
+  pr('Bewegungen: „unterwegs“ orange und „fehlgeschlagen“ rot in der Betragsspalte', f.u === 'unterwegs' && f.uf === 'rgb(138, 90, 0)' && f.x === 'fehlgeschlagen' && f.xf === 'rgb(160, 30, 30)' && /nichts gutgeschrieben, nichts abgebucht/.test(f.zeile), f);
   if(B){ await p.evaluate(()=>{ const k = [...document.querySelectorAll('.kt-t')].find((x)=> /Bewegungen/.test(x.textContent)); if(k){ k.scrollIntoView(); window.scrollBy(0, -120); } }); await p.waitForTimeout(200); await p.screenshot({ path: B + '/konto_unterwegs_farben.png' }); await p.evaluate(()=> document.body.classList.add('dunkel')); await p.waitForTimeout(150); await p.screenshot({ path: B + '/konto_unterwegs_dunkel.png' }); await p.evaluate(()=> document.body.classList.remove('dunkel')); }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
 };
