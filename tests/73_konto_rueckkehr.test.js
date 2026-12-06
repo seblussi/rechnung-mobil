@@ -30,7 +30,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const k = await q.evaluate(()=>{ const box = (sel)=> document.querySelector(sel).getBoundingClientRect(), t = (re)=> [...document.querySelectorAll('.kt-ueb .kt-k')].find(e=> re.test((e.querySelector('.kt-t') || {}).textContent || ''));
     const g = box('.kt-gut'), a = box('.kt-pro'), s = t(/^Statistik/).getBoundingClientRect(), b = t(/Bewegungen/).getBoundingClientRect(), l = t(/^Belege/).getBoundingClientRect();
     const h = document.querySelector('header'), n = document.querySelector('.kt-vorschau');
-    return { zahlung: a.left > g.right - 1 && Math.abs(a.top - g.top) < 2, stat: s.top >= g.bottom - 1 && s.top >= a.bottom - 1, listen: l.left > b.right - 1 && Math.abs(l.top - b.top) < 2 && b.top > s.bottom - 1,
+    return { zahlung: a.left > g.right - 1 && Math.abs(a.top - g.top) < 2 && a.width < g.width / 2 && !document.querySelector('.kt-gut .kt-pro'), stat: s.top >= g.bottom - 1 && s.top >= a.bottom - 1, listen: l.left > b.right - 1 && Math.abs(l.top - b.top) < 2 && b.top > s.bottom - 1,
       hinweisFrei: n.getBoundingClientRect().top >= h.getBoundingClientRect().bottom - 1 }; });
   pr('Konto quer: Guthaben und Abo nebeneinander, darunter Statistik, dann Bewegungen und Belege nebeneinander', k.zahlung && k.stat && k.listen && k.hinweisFrei, k);
   await q.evaluate(()=> document.getElementById('ktAufladen').click()); await q.waitForTimeout(400);
@@ -38,8 +38,9 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Aufladen quer: Bezahlknopf rechts und ohne Scrollen sichtbar', a.knopfSichtbar && a.rechts, a);
   await q.setViewportSize({ width: 412, height: 915 }); await q.evaluate(()=> designNavAktion('konto')); await q.waitForTimeout(500);
   const h = await q.evaluate(()=>{ const g = document.querySelector('.kt-gut').getBoundingClientRect(), a = document.querySelector('.kt-pro').getBoundingClientRect();
-    const reihe = [...document.querySelectorAll('.kt-ueb .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left).map(e=> (e.querySelector('.kt-t') || {}).textContent || '');
-    return { nebeneinander: a.left > g.right - 1 && Math.abs(a.top - g.top) < 2, reihe }; });
-  pr('Konto hochkant: Guthaben und Abo nebeneinander, dann Statistik, Bewegungen, Belege untereinander', h.nebeneinander && /Guthaben/.test(h.reihe[0]) && /Abo/.test(h.reihe[1]) && /Statistik/.test(h.reihe[2]) && /Bewegungen/.test(h.reihe[3]) && /Belege/.test(h.reihe[4]), h);
+    const reihe = [...document.querySelectorAll('.kt-ueb .kt-k')].sort((x, y)=> x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left).map(e=> (e.querySelector(':scope > .kt-t, :scope > div > .kt-t') || {}).textContent || '');
+    const knr = document.querySelector('.kt-gut .kt-knr').getBoundingClientRect(), link = document.getElementById('ktProInfo').getBoundingClientRect();
+    return { eingebettet: !!document.querySelector('.kt-gut > .kt-pro-ecke') && a.right <= g.right && a.top - g.top < 20 && a.left > g.left + g.width / 3 && knr.top >= a.bottom - 1 && link.bottom <= a.bottom, reihe }; });
+  pr('Konto hochkant: Abo als Box oben rechts in der Guthaben-Karte (ganzer Inhalt), dann Statistik, Bewegungen, Belege untereinander', h.eingebettet && /Guthaben/.test(h.reihe[0]) && /Abo/.test(h.reihe[1]) && /Statistik/.test(h.reihe[2]) && /Bewegungen/.test(h.reihe[3]) && /Belege/.test(h.reihe[4]), h);
   await q.context().close();
 };
