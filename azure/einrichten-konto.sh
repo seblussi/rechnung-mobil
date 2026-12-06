@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="2e22d53e0854"
+CODE_STAND="8fffc2683ddc"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -450,9 +450,9 @@ function erstelleKern(deps) {
   const istAlpha = (request) => liste(env.ALPHA_HERKUNFT || 'https://seblussi.github.io').includes(String((request && request.headers && request.headers.get('origin')) || ''));
   const paypalAb = () => ganz(env.PAYPAL_AB_CENT, 2500);
   // Wunsch 06.12.2026: Willkommensbonus -- einmal je Konto ab der ersten Aufladung von BONUS_AB_CENT (15 EUR) drei
-  // Freibriefe (je ein Brief bis 3 Seiten ganz frei; laengere Briefe zahlen normal und verbrauchen keinen Freibrief). Erst nach Zahlungseingang (eine
+  // Freibriefe (je Grundpreis eines Briefs; Zusatzseiten zahlt das Guthaben). Erst nach Zahlungseingang (eine
   // Aufladung wird erst gebucht, wenn das Geld da ist); nach einer Ruecklastschrift entfallen die offenen Freibriefe.
-  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3), seiten: ganz(env.FREIBRIEF_SEITEN, 3) });
+  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3) });
   async function sepaSummen(kid, iban, ohne) {
     const grenze = jetzt() - SEPA_FENSTER_MS;
     let konto = 0, ib = 0;
@@ -637,8 +637,7 @@ function erstelleKern(deps) {
       // Preis vormerken, dann Guthaben pruefen (zwei gleichzeitige Briefe koennen so nie ueberziehen)
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
       let frei = false;
-      // Wunsch 06.12.2026: Freibrief nur fuer Briefe bis FREIBRIEF_SEITEN (3) Seiten, dann ganz frei; laengere zahlen normal
-      if (preis > 0 && seiten <= bonus().seiten && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = 0; }
+      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise().brief); }
       const vormerkung = Object.assign({ partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test }, frei ? { frei: true } : {});
       await speicher().anlegen(vormerkung);
       let liste0 = await buchungen(kid);
@@ -1649,7 +1648,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '2e22d53e0854' };
+module.exports = { code: '8fffc2683ddc' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
