@@ -28,5 +28,18 @@ module.exports = async ({ browser, basis, pr })=>{
   const m = await p.evaluate(()=> (document.querySelector('.beta-overlay.aktiv') || {}).textContent || '');
   pr('abgelehnte Lastschrift erscheint als Meldung „Guthabenkonto“', /Guthabenkonto/.test(m) && /25,00 € wurde von der Bank abgelehnt/.test(m), m.slice(0, 300));
   if(B) await p.screenshot({ path: B + '/konto_hinweis_abgelehnt.png' });
+  // Wunsch 06.12.2026: „unterwegs“ orange, „fehlgeschlagen“ rot rechts in der Betragsspalte
+  await p.evaluate(()=>{ try{ betaOverlay.schliessen(); }catch(_){} LS.set('konto_gesehen', null);
+    const s = { guthaben: 7205, testmodus: true, zahlarten: ['stripe'], preise: { brief: 295, seite: 20, inklusiveSeiten: 1 }, auto: { an: false }, betraege: [1500, 2500, 5000],
+      buchungen: [ { id: 'u-3', art: 'sepa-unterwegs', betrag: 0, gesperrt: 1500, zeit: '2026-12-06T09:00:00Z', status: 'unterwegs', test: true },
+        { id: 'u-2', art: 'sepa-unterwegs', betrag: 0, gesperrt: 1500, zeit: '2026-12-06T08:00:00Z', status: 'fehlgeschlagen', test: true },
+        { id: 'a-1', art: 'aufladung', betrag: 1500, zeit: '2026-12-05T08:00:00Z', status: 'ok', test: true } ] };
+    window.kontoAnfrage = async ()=> JSON.parse(JSON.stringify(s)); LS.set('konto_vorschau', false); LS.set('konto_server', true);
+    ansichtKontoEcht({}); });
+  await p.waitForSelector('.kt-unterwegs', { timeout: 8000 }).catch(()=>{});
+  const f = await p.evaluate(()=>{ const u = document.querySelector('.kt-unterwegs'), x = document.querySelector('.kt-fehl');
+    return { u: u && u.textContent, uf: u && getComputedStyle(u).color, x: x && x.textContent, xf: x && getComputedStyle(x).color, zeile: x && x.closest('.kt-r').textContent }; });
+  pr('Bewegungen: „unterwegs“ orange und „fehlgeschlagen“ rot in der Betragsspalte', f.u === 'unterwegs' && f.uf === 'rgb(217, 119, 6)' && f.x === 'fehlgeschlagen' && f.xf === 'rgb(198, 40, 40)' && /nichts gutgeschrieben, nichts abgebucht/.test(f.zeile), f);
+  if(B){ await p.evaluate(()=>{ const k = [...document.querySelectorAll('.kt-t')].find((x)=> /Bewegungen/.test(x.textContent)); if(k){ k.scrollIntoView(); window.scrollBy(0, -120); } }); await p.waitForTimeout(200); await p.screenshot({ path: B + '/konto_unterwegs_farben.png' }); }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
 };
