@@ -1427,6 +1427,8 @@ function erstelleKern(deps) {
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
         .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
+      // Wunsch 09.12.2026: anonyme Monatssummen aus geloeschten Einzeldaten (inaktiv seit 24 Monaten)
+      archiv: alle.filter((e) => e.partitionKey === 'summe').map(({ partitionKey, etag, timestamp, art, betrag, seiten, ref, status, test, ...x }) => x).sort((a, b) => String(b.rowKey).localeCompare(String(a.rowKey))),
       zugriffe: await zugriffeAuswerten(log)
     };
   }
@@ -1532,7 +1534,82 @@ function erstelleKern(deps) {
   }
   async function zugriffeAufraeumen() {
     const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
-    // Statistik (Nutzung, Brief-Statistik) wird bewusst NICHT geloescht (Wunsch 29.11.2026); nur das IP-Protokoll nach 7 Tagen.
+  }
+  // ---------- Speicherdauer der Statistik (Wunsch 09.12.2026) ----------
+  // Aktive Pseudonyme: Einzeldaten ohne Frist. 24 Monate ohne Kontakt: Einzeldaten loeschen, vorher in anonyme
+  // Monatssummen (Partition 'summe') uebernehmen, die fuer immer bleiben. Buchungen bleiben (Aufbewahrungspflicht),
+  // ebenso der Pro-/Abo-Stand (Vertrag) und ein eingetragener Widerspruch.
+  const INAKTIV_TAGE = () => ganz(env.STATISTIK_INAKTIV_TAGE, 730);
+  async function summeDazu(rk, felder) {
+    const alt = (await speicher().partition('summe')).find((x) => x.rowKey === rk);
+    if (!alt) { await speicher().anlegen(Object.assign({ partitionKey: 'summe', rowKey: rk, art: 'summe', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false }, felder)); return; }
+    const neu = { partitionKey: 'summe', rowKey: rk, zeit: heute() };
+    for (const [k, v] of Object.entries(felder)) neu[k] = (+alt[k] || 0) + v;
+    await speicher().aendern(neu);
+  }
+  async function statistikAufraeumen(log) {
+    if (!speicherAn()) return { geloescht: 0 };
+    const grenze = new Date(jetzt() - INAKTIV_TAGE() * 864e5).toISOString();
+    const alle = await speicher().alle();
+    let geloescht = 0;
+    const weg = async (e) => { await speicher().loeschen(e.partitionKey, e.rowKey); geloescht++; };
+    // 1) Konten: letzter Kontakt = juengster Eintrag der Partition (Kontakt oder Buchung)
+    const konten = {};
+    for (const e of alle) if (/^[0-9a-f]{64}$/.test(e.partitionKey)) { const k = konten[e.partitionKey] = konten[e.partitionKey] || { zuletzt: '', zeilen: [] }; k.zeilen.push(e); if (String(e.zeit) > k.zuletzt) k.zuletzt = String(e.zeit); }
+    const inaktiv = new Set(Object.keys(konten).filter((kid) => konten[kid].zuletzt && konten[kid].zuletzt < grenze));
+    for (const kid of inaktiv) {
+      for (const e of konten[kid].zeilen) {
+        if (e.art !== 'kontakt') continue;   // Buchungen bleiben
+        if (e.rowKey === 'k-zuletzt') {
+          let tage = {}; try { tage = JSON.parse(e.tage || '{}'); } catch (_) {}
+          for (const [mo, n] of Object.entries(tage)) if (/^\d{4}-\d{2}$/.test(mo) && +n > 0) await summeDazu('aktiv-' + mo, { konten: 1, tage: +n });
+          if (e.widerspruch) { if (e.version || e.geraet || (e.tage && e.tage !== '{}')) { await speicher().aendern({ partitionKey: kid, rowKey: 'k-zuletzt', tage: '{}', version: '', geraet: '', stufe: '' }); geloescht++; } continue; }
+        }
+        await weg(e);
+      }
+      const n = alle.find((x) => x.partitionKey === 'notiz' && x.rowKey === kid); if (n) await weg(n);
+    }
+    // Abo-Verlauf: Ereignisse inaktiver Konten in Monatssummen
+    for (const e of alle) if (e.partitionKey === 'aboverlauf' && inaktiv.has(String(e.konto || ''))) {
+      await summeDazu('abo-' + String(e.zeit).slice(0, 7), { [String(e.was || 'ereignis').replace(/[^a-zäöü]/gi, '')]: 1 }); await weg(e);
+    }
+    // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
+    const ps = {};
+    for (const e of alle) if (e.partitionKey === 'briefstat') { const p = String(e.rowKey).split('-')[3] || '?'; const x = ps[p] = ps[p] || { zuletzt: '', zeilen: [] }; x.zeilen.push(e); if (String(e.rowKey).slice(0, 10) > x.zuletzt) x.zuletzt = String(e.rowKey).slice(0, 10); }
+    for (const [p, x] of Object.entries(ps)) {
+      if (x.zuletzt >= grenze.slice(0, 10)) continue;
+      // auch ein aktives Konto mit diesem Kuerzel haelt die Daten
+      if (Object.keys(konten).some((kid) => kid.startsWith(p) && !inaktiv.has(kid))) continue;
+      for (const e of x.zeilen) {
+        if (!e.test && !/-t$/.test(String(e.rowKey))) { let i = {}; try { i = JSON.parse(e.inhalt || '{}'); } catch (_) {}
+          await summeDazu('briefe-' + String(e.rowKey).slice(0, 7), { [STAT_ARTEN.includes(i.art) ? i.art : 'andere']: 1, seiten: +e.seiten || 1 }); }
+        await weg(e);
+      }
+    }
+    // 3) Installationen und durchgereichte Briefe je Zugangscode: Code seit 24 Monaten ungenutzt
+    const codeZuletzt = {};
+    for (const e of alle) {
+      if (e.partitionKey === 'installation') { let i = {}; try { i = JSON.parse(e.inhalt || '{}'); } catch (_) {} const z = String(i.zuletzt || e.zeit); if (z > (codeZuletzt[e.rowKey] || '')) codeZuletzt[e.rowKey] = z; }
+      if (e.partitionKey === 'durchleitung') { const c = String(e.rowKey).split('-')[2]; const z = String(e.zeit || ''); if (c && z > (codeZuletzt[c] || '')) codeZuletzt[c] = z; }
+    }
+    for (const e of alle) {
+      if (e.partitionKey === 'installation' && (codeZuletzt[e.rowKey] || '') < grenze) {
+        let i = {}; try { i = JSON.parse(e.inhalt || '{}'); } catch (_) {}
+        await summeDazu('installationen-' + String(i.erst || e.zeit).slice(0, 7), { anzahl: 1, tage: +e.betrag || 1 }); await weg(e);
+      }
+      if (e.partitionKey === 'durchleitung') {
+        const [j, m, c, t] = String(e.rowKey).split('-');
+        if (c && c !== 'alt' && (codeZuletzt[c] || '') < grenze) {
+          const rk = j + '-' + m + '-alt' + (t === 't' ? '-t' : '');
+          const alt = alle.find((x) => x.partitionKey === 'durchleitung' && x.rowKey === rk) || (await speicher().partition('durchleitung')).find((x) => x.rowKey === rk);
+          if (alt) await speicher().aendern({ partitionKey: 'durchleitung', rowKey: rk, betrag: (+alt.betrag || 0) + (+e.betrag || 0), seiten: (+alt.seiten || 0) + (+e.seiten || 0) });
+          else await speicher().anlegen({ partitionKey: 'durchleitung', rowKey: rk, art: 'durchleitung', betrag: +e.betrag || 0, seiten: +e.seiten || 0, zeit: e.zeit, ref: '', status: 'ok', test: t === 't' });
+          await weg(e);
+        }
+      }
+    }
+    if (geloescht) log('Statistik: ' + geloescht + ' Einzeldaten inaktiver Pseudonyme in Monatssummen ueberfuehrt');
+    return { geloescht };
   }
   const mitProtokoll = (bereich, fn) => async (request, context) => {
     const r = await fn(request, context);
@@ -1540,7 +1617,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
