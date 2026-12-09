@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="ec5e24ec9e67"
+CODE_STAND="c422edf8a6fc"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -578,8 +578,7 @@ function erstelleKern(deps) {
     if (hatBonus && rueck && !alle.some((e) => e.rowKey === 'g-weg')) {
       // offene Freibriefe entfallen; schon verbrauchte werden zum Grundpreis nachberechnet -- das Minus haengt dann am
       // Zahlungsmittel und wird mit der naechsten Zahlung derselben Karte bzw. desselben PayPal-Kontos verrechnet
-      const storniert = new Set(alle.filter((e) => e.art === 'storno').map((e) => e.ref));
-      const genutzt = alle.filter((e) => e.art === 'brief' && e.frei && e.status !== 'vorgemerkt' && !(e.ref && storniert.has(e.ref))).length;
+      const genutzt = (freibriefKontingente(alle).k.find((q) => q.art === 'bonus') || { genutzt: 0 }).genutzt;
       const zeit = new Date(jetzt()).toISOString();
       await speicher().anlegen({ partitionKey: kid, rowKey: 'g-weg', art: 'bonus-entfallen', betrag: 0, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
       if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise().brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
@@ -596,19 +595,36 @@ function erstelleKern(deps) {
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
       e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
-      e.art === 'bonus' || e.art === 'bonus-nachberechnet' ? { briefe: +e.briefe || 0 } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
+      e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' ? { briefe: +e.briefe || 0 } : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
   const freibriefeBis = (b) => Date.parse(b.zeit) + ganz(env.FREIBRIEF_TAGE, 365) * 864e5;
   // offene Freibriefe (Liste aus buchungen()); stornierte Briefe geben ihren Freibrief zurueck
-  function freibriefe(liste_, roh) {
-    const b = liste_.find((x) => x.art === 'bonus');
-    if (!b || liste_.some((x) => x.art === 'bonus-entfallen')) return 0;
-    if (jetzt() > freibriefeBis(b)) return 0;   // Wunsch 06.12.2026: Freibriefe gelten ein Jahr
+  // Wunsch 08.12.2026: Freibriefe aus dem Bonus (1 Jahr) und aus dem Jahresabo (3 je Abo-Jahr, bis Ende des Abo-Jahres).
+  // Genutzte Freibriefe verbrauchen zuerst das Kontingent, das am fruehesten verfaellt (und zum Zeitpunkt galt).
+  function freibriefKontingente(liste_) {
+    const weg = liste_.some((x) => x.art === 'bonus-entfallen');
+    const k = liste_.filter((x) => (x.art === 'bonus' && !weg) || x.art === 'abo-frei')
+      .map((x) => ({ art: x.art, von: Date.parse(x.zeit), bis: x.art === 'abo-frei' ? Date.parse(x.bis) : freibriefeBis(x), rest: +x.briefe || 0, genutzt: 0 }))
+      .sort((a, b) => a.bis - b.bis);
     const storniert = new Set(liste_.filter((x) => x.art === 'storno').map((x) => x.ref));
-    const n = b.briefe - liste_.filter((x) => x.art === 'brief' && x.frei && !(x.ref && storniert.has(x.ref))).length;
+    let ohne = 0;
+    liste_.filter((x) => x.art === 'brief' && x.frei && x.status !== 'vorgemerkt' && !(x.ref && storniert.has(x.ref))).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))).forEach((x) => {
+      const t = Date.parse(x.zeit);
+      const g = k.find((q) => q.rest > 0 && t >= q.von - 6e4 && t < q.bis) || k.find((q) => q.rest > 0);
+      if (g) { g.rest--; g.genutzt++; } else ohne++;
+    });
+    return { k, ohne };
+  }
+  function freibriefe(liste_, roh) {
+    const { k, ohne } = freibriefKontingente(liste_);
+    const n = k.filter((q) => jetzt() < q.bis).reduce((a, q) => a + q.rest, 0) - ohne;
     return roh ? n : Math.max(0, n);
+  }
+  function freibriefeFrist(liste_) {
+    const g = freibriefKontingente(liste_).k.filter((q) => q.rest > 0 && jetzt() < q.bis)[0];
+    return g ? new Date(g.bis).toISOString() : '';
   }
   function briefPreis(seiten, test) {
     if (test) return 0;
@@ -708,6 +724,8 @@ function erstelleKern(deps) {
       const iso = heute(); info = info || {};
       if (!alle.some((x) => x.rowKey === 'k-erst')) await speicher().anlegen({ partitionKey: kid, rowKey: 'k-erst', art: 'kontakt', betrag: 0, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false });
       const z = alle.find((x) => x.rowKey === 'k-zuletzt');
+      // Widerspruch (per E-Mail, vom Betreiber in der Statistik eingetragen): nur noch der letzte Kontakt, keine Auswertung
+      if (z && z.widerspruch) { if (String(z.zeit).slice(0, 10) !== iso.slice(0, 10)) await speicher().aendern({ partitionKey: kid, rowKey: 'k-zuletzt', zeit: iso }); return; }
       const neuerTag = !z || String(z.zeit).slice(0, 10) !== iso.slice(0, 10);
       let tage = {}; try { tage = JSON.parse((z && z.tage) || '{}') || {}; } catch (_) {}
       if (neuerTag) tage[iso.slice(0, 7)] = (+tage[iso.slice(0, 7)] || 0) + 1;
@@ -873,7 +891,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -883,6 +901,7 @@ function erstelleKern(deps) {
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
+      if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -901,7 +920,7 @@ function erstelleKern(deps) {
           preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: await proStand(kid)
         });
@@ -913,6 +932,39 @@ function erstelleKern(deps) {
         if (z.testStart) return json(409, cors, Object.assign({ status: 409, message: 'Der kostenlose Test wurde für dieses Konto schon genutzt.' }, { pro: await proStand(kid) }));
         await proSchreiben(kid, { testStart: new Date(jetzt()).toISOString() });
         return json(200, cors, { ok: true, pro: await proStand(kid) });
+      }
+      if (aktion === 'abo-start') {
+        if (!stripeAn()) return json(400, cors, { status: 400, message: 'Das Abo ist hier nicht eingerichtet.' });
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
+        const takt = String(daten.takt || '');
+        if (!ABO_TAKTE[takt]) return json(400, cors, { status: 400, message: 'Laufzeit nicht erlaubt.' });
+        const zurueck = String(daten.zurueck || '').split('#')[0];
+        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        const z = await proLesen(kid);
+        if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
+        const t = ABO_TAKTE[takt], preis = aboPreise()[takt];
+        const kunde = z.aboKunde || ((await autoLesen(kid)) || {}).kunde || '';
+        const sx = await stripeAnfrage('/v1/checkout/sessions', 'POST', Object.assign({
+          mode: 'subscription', locale: 'de', client_reference_id: kid,
+          success_url: zurueck + '#konto-abo', cancel_url: zurueck + '#konto-abgebrochen',
+          line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: preis, recurring: { interval: t.interval, interval_count: t.anzahl },
+            product_data: { name: 'Pro (' + t.name + ')' + (takt === 'jahr' && aboPreise().freibriefeJahr ? ' inkl. ' + aboPreise().freibriefeJahr + ' Freibriefe je Abo-Jahr' : '') } } }],
+          metadata: Object.assign({ konto: kid, takt, abo: '1' }, alpha ? { alpha: '1' } : {}),
+          // laufender 30-Tage-Test: erste Zahlung erst nach dessen Ende (Stripe verlangt mind. 48 h Vorlauf)
+          subscription_data: Object.assign({ metadata: { konto: kid, takt } }, (() => { const tb = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0; return tb - jetzt() > 2 * 864e5 ? { trial_end: Math.floor(tb / 1000) } : {}; })()),
+          custom_text: { submit: { message: 'Das Abo verlängert sich automatisch und ist jederzeit zum Ende der Laufzeit kündbar (in der App unter „Abo verwalten“).' } }
+        }, kunde ? { customer: kunde } : {}));
+        if (!sx.ok || !sx.j || !sx.j.url) { log('Stripe: Abo-Checkout nicht angelegt (' + sx.status + ')'); return json(502, cors, { status: 502, message: 'Zahlungsseite gerade nicht erreichbar.' }); }
+        return json(200, cors, { url: sx.j.url });
+      }
+      if (aktion === 'abo-verwalten') {
+        const z = await proLesen(kid);
+        if (!z.aboKunde) return json(409, cors, { status: 409, message: 'Für dieses Konto gibt es kein Abo.' });
+        const zurueck = String(daten.zurueck || '').split('#')[0];
+        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        const ps = await stripeAnfrage('/v1/billing_portal/sessions', 'POST', Object.assign({ customer: z.aboKunde, locale: 'de', return_url: zurueck + '#konto-abo' }, env.STRIPE_PORTAL_KONFIG ? { configuration: env.STRIPE_PORTAL_KONFIG } : {}));
+        if (!ps.ok || !ps.j || !ps.j.url) { log('Stripe: Kundenportal nicht angelegt (' + ps.status + ')'); return json(502, cors, { status: 502, message: 'Abo-Verwaltung gerade nicht erreichbar.' }); }
+        return json(200, cors, { url: ps.j.url });
       }
       if (aktion === 'aufladen') {
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
@@ -1071,6 +1123,7 @@ function erstelleKern(deps) {
     const s = ev && ev.data && ev.data.object;
     if (ev && s && /^charge\.(dispute\.(created|closed)|refunded)$/.test(ev.type)) return stripeRueckbuchung(ev, s, log);
     if (ev && s && ev.type === 'checkout.session.completed' && s.mode === 'setup') return autoEingerichtet(s, log);
+    if (ev && s && ((ev.type === 'checkout.session.completed' && s.mode === 'subscription') || /^customer\.subscription\.(created|updated|deleted)$/.test(ev.type) || ev.type === 'invoice.paid')) return aboWebhook(ev, s, log);
     if (ev && s && /^payment_intent\.(succeeded|payment_failed)$/.test(ev.type)) {
       if (!s.metadata || s.metadata.auto !== '1') {
         // Wunsch 05.12.2026: gescheiterte SEPA-Lastschrift einer normalen Aufladung -> die Anzeige „unterwegs“ wird „fehlgeschlagen“
@@ -1397,7 +1450,87 @@ function erstelleKern(deps) {
     const testBis = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
     const test = !!testBis && jetzt() < testBis;
     const vorgabe = z.vorgabe === 'pro' || z.vorgabe === 'basis' ? z.vorgabe : '';
-    return { stufe: vorgabe || (test ? 'test' : 'basis'), vorgabe, testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE() };
+    const abo = aboAktiv(z);
+    return { stufe: vorgabe || (abo ? 'pro' : test ? 'test' : 'basis'), vorgabe, testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE(),
+      abo: z.aboSub ? { takt: z.aboTakt || '', status: z.aboStatus || '', bis: z.aboBis || '', kuendigt: !!z.aboKuendigt, aktiv: abo } : null };
+  }
+  // ---------- Pro-Abo ueber Stripe (Wunsch 08.12.2026): Monat 5 EUR, Quartal 13,50 EUR, Jahr 50 EUR (+3 Freibriefe je Abo-Jahr) ----------
+  const ABO_TAKTE = { monat: { interval: 'month', anzahl: 1, name: 'monatlich' }, quartal: { interval: 'month', anzahl: 3, name: 'vierteljährlich' }, jahr: { interval: 'year', anzahl: 1, name: 'jährlich' } };
+  const aboPreise = () => ({ monat: ganz(env.ABO_CENT_MONAT, 500), quartal: ganz(env.ABO_CENT_QUARTAL, 1350), jahr: ganz(env.ABO_CENT_JAHR, 5000), freibriefeJahr: ganz(env.ABO_FREIBRIEFE_JAHR, 3) });
+  // aktiv: laufend (auch gekuendigt bis Laufzeitende); bei Zahlungsproblem (past_due) noch 3 Tage Kulanz nach Laufzeitende
+  function aboAktiv(z) {
+    if (!z || !z.aboSub) return false;
+    const bis = z.aboBis ? Date.parse(z.aboBis) : 0;
+    if (z.aboStatus === 'active' || z.aboStatus === 'trialing') return !bis || jetzt() < bis + 864e5;
+    if (z.aboStatus === 'past_due') return !!bis && jetzt() < bis + 3 * 864e5;
+    return false;
+  }
+  async function aboVerlauf(kid, was, z) {
+    try { await speicher().anlegen({ partitionKey: 'aboverlauf', rowKey: kid.slice(0, 24) + '-' + jetzt() + '-' + Math.floor(Math.random() * 1e6), art: 'abo', konto: kid, was, takt: z.takt || '', bis: z.bis || '', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!z.test }); } catch (_) {}
+  }
+  async function aboKontoVonSub(subId, meta) {
+    const kid = String((meta && meta.konto) || '');
+    if (/^[0-9a-f]{64}$/.test(kid)) return kid;
+    const e = (await speicher().partition('pro')).find((x) => x.aboSub === subId);
+    return e ? e.rowKey : '';
+  }
+  async function aboWebhook(ev, s, log) {
+    try {
+      if (ev.type === 'checkout.session.completed') {
+        const kid = String((s.metadata && s.metadata.konto) || s.client_reference_id || '');
+        if (!/^[0-9a-f]{64}$/.test(kid) || !s.subscription) return { status: 200, body: 'ohne Konto' };
+        const takt = ABO_TAKTE[s.metadata && s.metadata.takt] ? s.metadata.takt : 'monat';
+        const alt = await proLesen(kid);
+        await proSchreiben(kid, { aboSub: String(s.subscription), aboKunde: String(s.customer || alt.aboKunde || ''), aboTakt: takt, aboStatus: alt.aboSub === String(s.subscription) && alt.aboStatus ? alt.aboStatus : 'active' });
+        await aboVerlauf(kid, 'abgeschlossen', { takt, test: !s.livemode });
+        return { status: 200, body: 'ok' };
+      }
+      if (/^customer\.subscription\./.test(ev.type)) {
+        const kid = await aboKontoVonSub(s.id, s.metadata);
+        if (!kid) return { status: 200, body: 'ohne Konto' };
+        const takt = ABO_TAKTE[s.metadata && s.metadata.takt] ? s.metadata.takt : ((await proLesen(kid)).aboTakt || 'monat');
+        const ende = s.current_period_end || (s.items && s.items.data && s.items.data[0] && s.items.data[0].current_period_end) || 0;
+        const status = ev.type === 'customer.subscription.deleted' ? 'canceled' : String(s.status || '');
+        const bis = ende ? new Date(ende * 1000).toISOString() : '';
+        await proSchreiben(kid, { aboSub: String(s.id), aboKunde: String(s.customer || ''), aboTakt: takt, aboStatus: status, aboBis: bis, aboKuendigt: !!s.cancel_at_period_end });
+        await aboVerlauf(kid, ev.type === 'customer.subscription.deleted' ? 'beendet' : s.cancel_at_period_end ? 'gekündigt' : status, { takt, bis, test: !s.livemode });
+        return { status: 200, body: 'ok' };
+      }
+      if (ev.type === 'invoice.paid') {
+        const subId = typeof s.subscription === 'string' ? s.subscription : (s.subscription && s.subscription.id) || (s.parent && s.parent.subscription_details && s.parent.subscription_details.subscription) || '';
+        const meta = (s.subscription_details && s.subscription_details.metadata) || (s.parent && s.parent.subscription_details && s.parent.subscription_details.metadata) || {};
+        if (!subId) return { status: 200, body: 'ignoriert' };
+        const kid = await aboKontoVonSub(subId, meta);
+        if (!kid) return { status: 200, body: 'ohne Konto' };
+        const takt = ABO_TAKTE[meta.takt] ? meta.takt : ((await proLesen(kid)).aboTakt || '');
+        const zeile = ((s.lines && s.lines.data) || [])[0] || {};
+        const ende = (zeile.period && zeile.period.end) || s.period_end || 0;
+        if (ende) {
+          const z = await proLesen(kid);
+          if (!z.aboBis || Date.parse(z.aboBis) < ende * 1000) await proSchreiben(kid, { aboBis: new Date(ende * 1000).toISOString(), aboStatus: z.aboStatus === 'past_due' || !z.aboStatus ? 'active' : z.aboStatus });
+        }
+        await aboVerlauf(kid, 'bezahlt', { takt, bis: ende ? new Date(ende * 1000).toISOString() : '', test: !s.livemode });
+        const n = aboPreise().freibriefeJahr;
+        if (takt === 'jahr' && n > 0 && ende && s.id) {
+          await speicher().anlegen({ partitionKey: kid, rowKey: 'g-abo-' + zahlRef(s.id), art: 'abo-frei', betrag: 0, briefe: n, bis: new Date(ende * 1000).toISOString(),
+            zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !s.livemode });
+        }
+        return { status: 200, body: 'ok' };
+      }
+      return { status: 200, body: 'ignoriert' };
+    } catch (_) { log('Abo: Speicher nicht erreichbar'); return { status: 500, body: 'spaeter erneut' }; }
+  }
+  // Wunsch 08.12.2026: Widerspruch gegen die Auswertung (berechtigtes Interesse) -- per E-Mail, der Betreiber traegt ihn ein.
+  // Danach: aktive Tage, Version, Geraet und Stufe geloescht und nicht mehr erhoben.
+  async function betreiberWiderspruch(d) {
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const an = d.an !== false;
+    const z = (await speicher().partition(t.kid)).find((x) => x.rowKey === 'k-zuletzt');
+    const felder = an ? { widerspruch: new Date(jetzt()).toISOString(), tage: '{}', version: '', geraet: '', stufe: '' } : { widerspruch: '' };
+    if (z) await speicher().aendern(Object.assign({ partitionKey: t.kid, rowKey: 'k-zuletzt' }, felder));
+    else await speicher().anlegen(Object.assign({ partitionKey: t.kid, rowKey: 'k-zuletzt', art: 'kontakt', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }, felder));
+    return { ok: true, kennung: t.kid.slice(0, 12), widerspruch: an };
   }
   async function betreiberStufe(d) {
     const t = await kontoZurKennung(d.kennung);
@@ -1483,7 +1616,7 @@ function erstelleKern(deps) {
       const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
       if (e.art === 'kontakt') {
         if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit;
-        else { k.zuletztAktiv = e.zeit; k.version = e.version || ''; k.geraet = e.geraet || ''; try { k.aktiveTage = JSON.parse(e.tage || '{}'); } catch (_) { k.aktiveTage = {}; } }
+        else { k.zuletztAktiv = e.zeit; k.version = e.version || ''; k.geraet = e.geraet || ''; k.widerspruch = e.widerspruch || ''; try { k.aktiveTage = JSON.parse(e.tage || '{}'); } catch (_) { k.aktiveTage = {}; } }
         if (String(e.zeit) < String(k.seit)) k.seit = e.zeit; continue;
       }
       k.guthaben += b;
@@ -1506,7 +1639,8 @@ function erstelleKern(deps) {
     // Wunsch 07.12.2026: Pro-Stand je Konto (Vorgabe des Betreibers, Test)
     for (const e of alle) if (e.partitionKey === 'pro' && konten[e.rowKey]) {
       const k = konten[e.rowKey], bis = e.testStart ? Date.parse(e.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
-      k.proVorgabe = e.vorgabe || ''; k.proTestStart = e.testStart || ''; k.proStufe = k.proVorgabe || (bis && jetzt() < bis ? 'test' : 'basis');
+      k.proVorgabe = e.vorgabe || ''; k.proTestStart = e.testStart || ''; k.proStufe = k.proVorgabe || (aboAktiv(e) ? 'pro' : bis && jetzt() < bis ? 'test' : 'basis');
+      k.aboTakt = e.aboSub ? e.aboTakt || '' : ''; k.aboStatus = e.aboSub ? (e.aboKuendigt && aboAktiv(e) ? 'gekündigt' : e.aboStatus || '') : ''; k.aboBis = e.aboSub ? e.aboBis || '' : '';
     }
     // Wunsch 03.12.2026: Umsatz, verbraucht, offen, Kosten bei LetterXpress, Gewinn (ohne Testbuchungen)
     const echt = alle.filter((e) => /^[0-9a-f]{64}$/.test(e.partitionKey) && !e.test && e.status !== 'vorgemerkt');
@@ -1540,6 +1674,12 @@ function erstelleKern(deps) {
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_,
+      // Wunsch 08.12.2026: Abos (aktiv je Laufzeit, gekuendigt, beendet) und Verlauf der letzten Ereignisse
+      abos: (()=>{ const o = { monat: 0, quartal: 0, jahr: 0, gekuendigt: 0, beendet: 0 };
+        alle.filter((e) => e.partitionKey === 'pro' && e.aboSub).forEach((e) => { if (aboAktiv(e)) { o[e.aboTakt] = (o[e.aboTakt] || 0) + 1; if (e.aboKuendigt) o.gekuendigt++; } else o.beendet++; });
+        o.verlauf = alle.filter((e) => e.partitionKey === 'aboverlauf').sort((x, y) => String(y.zeit).localeCompare(String(x.zeit))).slice(0, 100)
+          .map((e) => ({ zeit: e.zeit, kennung: String(e.konto || '').slice(0, 12), was: e.was, takt: e.takt || '', bis: e.bis || '', test: !!e.test }));
+        return o; })(),
       durchleitung: durchleitungAuswerten(durch),
       briefe: briefstatAuswerten(briefstat),
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
@@ -1718,7 +1858,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'ec5e24ec9e67' };
+module.exports = { code: 'c422edf8a6fc' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -1858,21 +1998,31 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   # Ereignisse: Zahlung bestaetigt (auch SEPA nach 2-3 Tagen), Ruecklastschrift/Reklamation (Streitfall) und Erstattung
   STRIPE_EREIGNISSE=(-d "enabled_events[]=checkout.session.completed" -d "enabled_events[]=checkout.session.async_payment_succeeded"
     -d "enabled_events[]=charge.dispute.created" -d "enabled_events[]=charge.dispute.closed" -d "enabled_events[]=charge.refunded"
-    -d "enabled_events[]=payment_intent.succeeded" -d "enabled_events[]=payment_intent.payment_failed")
+    -d "enabled_events[]=payment_intent.succeeded" -d "enabled_events[]=payment_intent.payment_failed"
+    -d "enabled_events[]=customer.subscription.created" -d "enabled_events[]=customer.subscription.updated" -d "enabled_events[]=customer.subscription.deleted" -d "enabled_events[]=invoice.paid")
   if [ -n "$SK" ] && { [ -z "$(einst STRIPE_WEBHOOK_GEHEIM)" ] || [ "$(einst STRIPE_WEBHOOK_FUER)" != "$ART" ]; }; then
     WH="$(curl -s -m 30 https://api.stripe.com/v1/webhook_endpoints -u "$SK:" \
       --data-urlencode "url=https://${HOST}/api/stripe/webhook" "${STRIPE_EREIGNISSE[@]}" \
       -d "description=Rechnungs-App Guthaben" || true)"
     WHS="$(echo "$WH" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("secret",""))' 2>/dev/null || true)"
-    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; setzen STRIPE_WEBHOOK_STAND 3; echo "   Stripe-Webhook angelegt."
+    if [ -n "$WHS" ]; then setzen STRIPE_WEBHOOK_GEHEIM "$WHS"; setzen STRIPE_WEBHOOK_FUER "$ART"; setzen STRIPE_WEBHOOK_STAND 4; echo "   Stripe-Webhook angelegt."
     else echo "   Stripe-Webhook konnte nicht angelegt werden (Schluessel pruefen):"; echo "$WH" | head -c 300; echo; fi
-  elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "3" ]; then
+  elif [ -n "$SK" ] && [ "$(einst STRIPE_WEBHOOK_STAND)" != "4" ]; then
     # bestehender Webhook (vor 03.12.2026): Rueckbuchungs-Ereignisse ergaenzen, Geheimnis bleibt gleich
     WHID="$(curl -s -m 30 "https://api.stripe.com/v1/webhook_endpoints?limit=100" -u "$SK:" | WHURL="https://${HOST}/api/stripe/webhook" python3 -c 'import sys,json,os
 d=json.load(sys.stdin).get("data",[]); print(next((w["id"] for w in d if w.get("url")==os.environ["WHURL"]),""))' 2>/dev/null || true)"
     if [ -n "$WHID" ] && curl -s -m 30 -o /dev/null -w '%{http_code}' "https://api.stripe.com/v1/webhook_endpoints/$WHID" -u "$SK:" "${STRIPE_EREIGNISSE[@]}" | grep -q 200; then
-      setzen STRIPE_WEBHOOK_STAND 3; echo "   Stripe-Webhook: Ruecklastschriften, Erstattungen und automatisches Aufladen ergaenzt."
-    else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed, charge.refunded, payment_intent.succeeded und payment_intent.payment_failed hinzufuegen."; fi
+      setzen STRIPE_WEBHOOK_STAND 4; echo "   Stripe-Webhook: Ruecklastschriften, Erstattungen, automatisches Aufladen und Pro-Abo ergaenzt."
+    else echo "   Stripe-Webhook konnte nicht ergaenzt werden -- im Stripe-Dashboard unter Webhooks die Ereignisse charge.dispute.created, charge.dispute.closed, charge.refunded, payment_intent.succeeded, payment_intent.payment_failed, customer.subscription.created/updated/deleted und invoice.paid hinzufuegen."; fi
+  fi
+  # Pro-Abo (Wunsch 08.12.2026): Stripe-Kundenportal zum Kuendigen (zum Laufzeitende), Zahlungsmittel aendern, Rechnungen
+  if [ -n "$SK" ] && { [ -z "$(einst STRIPE_PORTAL_KONFIG)" ] || [ "$(einst STRIPE_PORTAL_FUER)" != "$ART" ]; }; then
+    PK="$(curl -s -m 30 https://api.stripe.com/v1/billing_portal/configurations -u "$SK:" \
+      -d "features[subscription_cancel][enabled]=true" -d "features[subscription_cancel][mode]=at_period_end" \
+      -d "features[payment_method_update][enabled]=true" -d "features[invoice_history][enabled]=true" \
+      -d "business_profile[headline]=Pro-Abo verwalten" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)"
+    if [ -n "$PK" ]; then setzen STRIPE_PORTAL_KONFIG "$PK"; setzen STRIPE_PORTAL_FUER "$ART"; echo "   Stripe-Kundenportal fuer das Abo eingerichtet."
+    else echo "   Stripe-Kundenportal konnte nicht eingerichtet werden -- im Dashboard unter Einstellungen > Kundenportal aktivieren."; fi
   fi
   # PayPal-Webhook: Konflikte, Rueckbuchungen und Erstattungen (Webhook-ID wird zum Pruefen der Echtheit gebraucht)
   PPMODUS="$(einst PAYPAL_MODUS)"; [ -z "$PPMODUS" ] && PPMODUS=sandbox
