@@ -366,13 +366,22 @@ function erstelleKern(deps) {
   //    Konto-Pseudonym; durchgereichte Briefe (eigene LetterXpress-Zugaenge) je Monat und Zugangscode-Pseudonym.
   // b) nur mit Einwilligung in der App: woechentliche Meldung OHNE Kennung (Partition "nutzung", wird nicht geloescht).
   const heute = () => new Date(jetzt()).toISOString();
-  async function kontaktMerken(kid, alle) {
+  // Wunsch 07.12.2026 (Auswertung ueber berechtigtes Interesse, nur was ohnehin ankommt): aktive Tage je Monat,
+  // App-Version, Geraetetyp (aus dem User-Agent, nur grob), Basis/Test/Pro -- je Pseudonym, ohne IP-Adresse
+  function geraetAus(ua) { ua = String(ua || ''); return /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Android/i.test(ua) ? 'Android' : /Windows|Macintosh|Linux|CrOS/i.test(ua) ? 'PC' : ''; }
+  async function kontaktMerken(kid, alle, info) {
     try {
-      const iso = heute();
+      const iso = heute(); info = info || {};
       if (!alle.some((x) => x.rowKey === 'k-erst')) await speicher().anlegen({ partitionKey: kid, rowKey: 'k-erst', art: 'kontakt', betrag: 0, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false });
       const z = alle.find((x) => x.rowKey === 'k-zuletzt');
-      if (!z) await speicher().anlegen({ partitionKey: kid, rowKey: 'k-zuletzt', art: 'kontakt', betrag: 0, zeit: iso, seiten: 0, ref: '', status: 'ok', test: false });
-      else if (String(z.zeit).slice(0, 10) !== iso.slice(0, 10)) await speicher().aendern({ partitionKey: kid, rowKey: 'k-zuletzt', zeit: iso });
+      const neuerTag = !z || String(z.zeit).slice(0, 10) !== iso.slice(0, 10);
+      let tage = {}; try { tage = JSON.parse((z && z.tage) || '{}') || {}; } catch (_) {}
+      if (neuerTag) tage[iso.slice(0, 7)] = (+tage[iso.slice(0, 7)] || 0) + 1;
+      const felder = { zeit: iso, tage: JSON.stringify(tage) };
+      const v = String(info.version || '').slice(0, 12), g = geraetAus(info.ua), st = String(info.stufe || '').slice(0, 8);
+      if (v) felder.version = v; if (g) felder.geraet = g; if (st) felder.stufe = st;
+      if (!z) await speicher().anlegen(Object.assign({ partitionKey: kid, rowKey: 'k-zuletzt', art: 'kontakt', betrag: 0, seiten: 0, ref: '', status: 'ok', test: false }, felder));
+      else if (neuerTag || (v && z.version !== v) || (g && z.geraet !== g) || (st && z.stufe !== st)) await speicher().aendern(Object.assign({ partitionKey: kid, rowKey: 'k-zuletzt' }, felder));
     } catch (_) { /* Statistik darf den Betrieb nie stoeren */ }
   }
   async function durchleitungZaehlen(codePs, daten, status, stat) {
@@ -550,7 +559,8 @@ function erstelleKern(deps) {
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
       const alpha = istAlpha(request);
       if (aktion === 'stand') {
-        await kontaktMerken(kid, await speicher().partition(kid));
+        const proJetzt = await proStand(kid);
+        await kontaktMerken(kid, await speicher().partition(kid), { version: daten && daten.app, ua: (request.headers && request.headers.get('user-agent')) || '', stufe: proJetzt.stufe });
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
@@ -1137,7 +1147,11 @@ function erstelleKern(deps) {
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
       const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
-      if (e.art === 'kontakt') { if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit; else k.zuletztAktiv = e.zeit; if (String(e.zeit) < String(k.seit)) k.seit = e.zeit; continue; }
+      if (e.art === 'kontakt') {
+        if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit;
+        else { k.zuletztAktiv = e.zeit; k.version = e.version || ''; k.geraet = e.geraet || ''; try { k.aktiveTage = JSON.parse(e.tage || '{}'); } catch (_) { k.aktiveTage = {}; } }
+        if (String(e.zeit) < String(k.seit)) k.seit = e.zeit; continue;
+      }
       k.guthaben += b;
       if (!k.ersteAufladung && e.art === 'aufladung' && !e.test) k.ersteAufladung = e.zeit; else if (e.art === 'aufladung' && !e.test && String(e.zeit) < String(k.ersteAufladung)) k.ersteAufladung = e.zeit;
       if (String(e.zeit) < String(k.seit)) k.seit = e.zeit;
