@@ -530,7 +530,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -539,6 +539,7 @@ function erstelleKern(deps) {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
+      if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -557,8 +558,17 @@ function erstelleKern(deps) {
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
-            b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {})
+            b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
+          pro: await proStand(kid)
         });
+      }
+      // Wunsch 07.12.2026: Pro 30 Tage testen -- einmal je Konto, ohne Zahlungsdaten, endet von selbst
+      if (aktion === 'pro-test') {
+        const z = await proLesen(kid);
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.' });
+        if (z.testStart) return json(409, cors, Object.assign({ status: 409, message: 'Der kostenlose Test wurde für dieses Konto schon genutzt.' }, { pro: await proStand(kid) }));
+        await proSchreiben(kid, { testStart: new Date(jetzt()).toISOString() });
+        return json(200, cors, { ok: true, pro: await proStand(kid) });
       }
       if (aktion === 'aufladen') {
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
@@ -1028,6 +1038,31 @@ function erstelleKern(deps) {
     } catch (_) { log('PayPal: Rueckbuchung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
   }
 
+  // ---------- Pro (Wunsch 07.12.2026) ----------
+  // Je Konto ein Eintrag in der Partition 'pro': Teststart, Vorgabe des Betreibers (pro/basis, z. B. zum Testen der
+  // Basisversion in der Alpha) und spaeter das Abo. Stufe: Vorgabe > Abo > Test > Basis.
+  const PRO_TEST_TAGE = () => ganz(env.PRO_TEST_TAGE, 30);
+  async function proLesen(kid) { return (await speicher().partition('pro')).find((e) => e.rowKey === kid) || {}; }
+  async function proSchreiben(kid, felder) {
+    const alt = await proLesen(kid);
+    if (alt.rowKey) await speicher().aendern(Object.assign({ partitionKey: 'pro', rowKey: kid }, felder));
+    else await speicher().anlegen(Object.assign({ partitionKey: 'pro', rowKey: kid, art: 'pro', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, vorgabe: '', testStart: '' }, felder));
+  }
+  async function proStand(kid) {
+    const z = await proLesen(kid);
+    const testBis = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
+    const test = !!testBis && jetzt() < testBis;
+    const vorgabe = z.vorgabe === 'pro' || z.vorgabe === 'basis' ? z.vorgabe : '';
+    return { stufe: vorgabe || (test ? 'test' : 'basis'), vorgabe, testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE() };
+  }
+  async function betreiberStufe(d) {
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const v = d.stufe === 'pro' || d.stufe === 'basis' ? d.stufe : '';
+    await proSchreiben(t.kid, { vorgabe: v });
+    return { ok: true, kennung: t.kid.slice(0, 12), pro: await proStand(t.kid) };
+  }
+
   // Betreiber sperrt ein Konto (Kennung = Anfang des Konto-Hashes aus der Statistik) und alle Zahlungsmittel, mit denen
   // es je bezahlt hat; zahlt jemand spaeter mit einem davon ueber ein neues Konto, wird erstattet und mitgesperrt.
   async function kontoZurKennung(k) {
@@ -1120,6 +1155,11 @@ function erstelleKern(deps) {
       else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
     for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) konten[e.rowKey].gesperrt = true;
+    // Wunsch 07.12.2026: Pro-Stand je Konto (Vorgabe des Betreibers, Test)
+    for (const e of alle) if (e.partitionKey === 'pro' && konten[e.rowKey]) {
+      const k = konten[e.rowKey], bis = e.testStart ? Date.parse(e.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
+      k.proVorgabe = e.vorgabe || ''; k.proTestStart = e.testStart || ''; k.proStufe = k.proVorgabe || (bis && jetzt() < bis ? 'test' : 'basis');
+    }
     // Wunsch 03.12.2026: Umsatz, verbraucht, offen, Kosten bei LetterXpress, Gewinn (ohne Testbuchungen)
     const echt = alle.filter((e) => /^[0-9a-f]{64}$/.test(e.partitionKey) && !e.test && e.status !== 'vorgemerkt');
     const storniert = new Set(echt.filter((e) => e.art === 'storno').map((e) => e.partitionKey + '|' + e.ref));
