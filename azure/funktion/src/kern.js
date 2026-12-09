@@ -261,7 +261,7 @@ function erstelleKern(deps) {
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
       e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
-      e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' ? { briefe: +e.briefe || 0 } : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}))
+      e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' ? { briefe: +e.briefe || 0 } : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}, e.art === 'aufladung' && e.auto ? { auto: true } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
@@ -682,13 +682,27 @@ function erstelleKern(deps) {
       }
       // ---------- automatisch aufladen (Wunsch 03.12.2026): Karte bei Stripe hinterlegen, ab 25 EUR ----------
       if (aktion === 'auto-einrichten') {
-        if (!stripeAn()) return json(400, cors, { status: 400, message: 'Automatisches Aufladen ist hier nicht eingerichtet.' });
+        const mitPaypal = daten.zahlart === 'paypal';
+        if (mitPaypal ? !paypalAn() : !stripeAn()) return json(400, cors, { status: 400, message: 'Automatisches Aufladen ist hier nicht eingerichtet.' });
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
         const betrag = ganz(daten.betrag, 0);
         if (!betraege().includes(betrag) || betrag < autoMin()) return json(400, cors, { status: 400, message: 'Automatisch aufladen geht ab ' + (autoMin() / 100).toFixed(2).replace('.', ',') + ' €.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
         if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const alt = await autoLesen(kid);
+        if (mitPaypal) {
+          // PayPal-Tresor: Einverstaendnis einholen (Setup-Token), nach der Rueckkehr -> paypal-auto-abschluss
+          const basis = zurueck.split('?')[0];
+          const st = await paypalAnfrage('/v3/vault/setup-tokens', 'POST', { payment_source: { paypal: {
+            description: 'Automatisches Aufladen des Guthabens für den Briefversand', usage_type: 'MERCHANT', customer_type: 'CONSUMER', permit_multiple_payment_tokens: false,
+            usage_pattern: 'UNSCHEDULED_POSTPAID',
+            experience_context: { return_url: basis + '?konto=paypal-auto', cancel_url: basis + '#konto-abgebrochen', locale: 'de-DE', shipping_preference: 'NO_SHIPPING', brand_name: (firma().name || 'Briefversand').slice(0, 127) }
+          } } }, 'tresor-' + kid.slice(0, 16) + '-' + jetzt());
+          const link = st.j && Array.isArray(st.j.links) && st.j.links.find((l) => l.rel === 'approve');
+          if (!st.ok || !st.j || !st.j.id || !link) { log('PayPal: Tresor-Einrichtung nicht angelegt (' + st.status + ')'); return json(502, cors, { status: 502, message: 'PayPal gerade nicht erreichbar.' }); }
+          await autoSchreiben(kid, Object.assign({}, alt || {}, { betragNeu: betrag, ppSetup: st.j.id }));
+          return json(200, cors, { url: link.href });
+        }
         let kunde = alt && alt.kunde;
         if (!kunde) {
           const c = await stripeAnfrage('/v1/customers', 'POST', { description: 'Rechnungs-App (anonym)', metadata: { konto: kid } });
@@ -712,10 +726,34 @@ function erstelleKern(deps) {
         await autoSchreiben(kid, Object.assign({}, a, { betrag }));
         return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
       }
+      if (aktion === 'paypal-auto-abschluss') {
+        if (!paypalAn()) return json(400, cors, { status: 400, message: 'PayPal ist nicht eingerichtet.' });
+        const a = (await autoLesen(kid)) || {};
+        if (!a.ppSetup) return json(409, cors, { status: 409, message: 'Keine PayPal-Einrichtung offen.' });
+        if (daten.setup && String(daten.setup) !== a.ppSetup) return json(403, cors, { status: 403, message: 'Diese Einrichtung gehört nicht zu diesem Konto.' });
+        const t = await paypalAnfrage('/v3/vault/payment-tokens', 'POST', { payment_source: { token: { id: a.ppSetup, type: 'SETUP_TOKEN' } } }, 'token-' + a.ppSetup);
+        const pp = t.j && t.j.payment_source && t.j.payment_source.paypal;
+        if (!t.ok || !t.j || !t.j.id) { log('PayPal: Tresor-Abschluss fehlgeschlagen (' + t.status + ')'); return json(409, cors, { status: 409, message: 'PayPal hat die Einrichtung nicht bestätigt.' }); }
+        const payer = String((pp && pp.payer_id) || '');
+        const pr = await zahlungPruefen(kid, 'paypal', payer);
+        if (pr.erstatten) {
+          await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(t.j.id), 'DELETE');
+          await autoSchreiben(kid, Object.assign({}, a, { an: false, ppSetup: '', hinweis: 'gesperrt' }));
+          return json(403, cors, { status: 403, message: 'Dieses Konto bzw. PayPal-Konto ist gesperrt.' });
+        }
+        if (a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {});   // vorher hinterlegte Karte entfernen
+        if (a.vault && a.vault !== t.j.id) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE');
+        const mail = String((pp && pp.email_address) || '');
+        const karte = 'PayPal' + (mail ? ' ' + mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '');
+        await autoSchreiben(kid, Object.assign({}, a, { an: true, art: 'paypal', vault: t.j.id, payer, ppSetup: '', pm: '', karte, betrag: a.betragNeu || a.betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
+        if (saldo(await buchungen(kid)) < preise().brief) await autoAufladen(kid, log, 'einrichtung');
+        return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
+      }
       if (aktion === 'auto-aus') {
         const a = await autoLesen(kid);
         if (a && a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {});   // Karte bei Stripe entfernen
-        if (a) await autoSchreiben(kid, Object.assign({}, a, { an: false, pm: '', karte: '', hinweis: '' }));
+        if (a && a.vault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE');   // PayPal-Freigabe entfernen
+        if (a) await autoSchreiben(kid, Object.assign({}, a, { an: false, pm: '', vault: '', karte: '', hinweis: '' }));
         return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
       }
       if (aktion === 'paypal-abschluss') {
@@ -939,20 +977,57 @@ function erstelleKern(deps) {
   async function autoLesen(kid) {
     const e = (await speicher().partition('auto')).find((x) => x.rowKey === kid);
     if (!e) return null;
-    return { an: !!e.an, betrag: +e.betrag || 0, betragNeu: +e.betragNeu || 0, kunde: e.kunde || '', pm: e.pm || '', karte: e.karte || '', hinweis: e.hinweis || '', laeuft: e.laeuft || '' };
+    return { an: !!e.an, betrag: +e.betrag || 0, betragNeu: +e.betragNeu || 0, kunde: e.kunde || '', pm: e.pm || '', karte: e.karte || '', hinweis: e.hinweis || '', laeuft: e.laeuft || '',
+      art: e.art2 || (e.vault ? 'paypal' : 'karte'), vault: e.vault || '', ppSetup: e.ppSetup || '', payer: e.payer || '' };
   }
   async function autoSchreiben(kid, a) {
     await speicher().loeschen('auto', kid);
-    await speicher().anlegen({ partitionKey: 'auto', rowKey: kid, art: 'auto', betrag: +a.betrag || 0, betragNeu: +a.betragNeu || 0, an: !!a.an, kunde: a.kunde || '', pm: a.pm || '', karte: a.karte || '', hinweis: a.hinweis || '', laeuft: a.laeuft || '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    await speicher().anlegen({ partitionKey: 'auto', rowKey: kid, art: 'auto', betrag: +a.betrag || 0, betragNeu: +a.betragNeu || 0, an: !!a.an, kunde: a.kunde || '', pm: a.pm || '', karte: a.karte || '', hinweis: a.hinweis || '', laeuft: a.laeuft || '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false,
+      art2: a.art || '', vault: a.vault || '', ppSetup: a.ppSetup || '', payer: a.payer || '' });
   }
-  const autoFuerApp = (a) => a ? { an: a.an, betrag: a.betrag, karte: a.karte, hinweis: a.hinweis } : { an: false, betrag: 0, karte: '', hinweis: '' };
+  const autoFuerApp = (a) => a ? { an: a.an, betrag: a.betrag, karte: a.karte, hinweis: a.hinweis, art: a.art || 'karte' } : { an: false, betrag: 0, karte: '', hinweis: '', art: '' };
+  // Wunsch 09.12.2026: automatisch aufladen auch mit PayPal (PayPal-Konto im PayPal-Tresor hinterlegt, Abbuchung ohne Rueckfrage)
+  async function paypalAutoAufladen(kid, a, log, anlass) {
+    const p = await paypalAnfrage('/v2/checkout/orders', 'POST', {
+      intent: 'CAPTURE',
+      purchase_units: [{ custom_id: kid, description: 'Guthaben Briefversand (automatisch)', amount: { currency_code: 'EUR', value: (a.betrag / 100).toFixed(2) } }],
+      payment_source: { paypal: { vault_id: a.vault, stored_credential: { payment_initiator: 'MERCHANT', usage: 'SUBSEQUENT', usage_pattern: 'UNSCHEDULED_POSTPAID' } } }
+    }, 'auto-' + kid.slice(0, 16) + '-' + Math.floor(jetzt() / 60000));
+    let fertig = p.ok && p.j && p.j.status === 'COMPLETED' ? p.j : null;
+    if (!fertig && p.ok && p.j && p.j.id && (p.j.status === 'APPROVED' || p.j.status === 'CREATED')) {
+      const c = await paypalAnfrage('/v2/checkout/orders/' + p.j.id + '/capture', 'POST', {}, 'erfassen-' + p.j.id);
+      if (c.ok && c.j && c.j.status === 'COMPLETED') fertig = c.j;
+    }
+    const cap = fertig && ((((fertig.purchase_units || [])[0] || {}).payments || {}).captures || []).find((x) => x.status === 'COMPLETED');
+    if (!cap) {
+      const code = (p.j && (p.j.name || (p.j.details && p.j.details[0] && p.j.details[0].issue))) || (p.j && p.j.status) || '';
+      log('PayPal: automatisches Aufladen fehlgeschlagen (' + p.status + ' ' + code + ')');
+      if (p.j && p.j.status === 'PENDING') { await autoSchreiben(kid, Object.assign({}, a, { laeuft: '' })); return false; }
+      await autoSchreiben(kid, Object.assign({}, a, { an: false, laeuft: '', hinweis: 'abgelehnt' }));
+      return false;
+    }
+    const betrag = Math.round(parseFloat(cap.amount && cap.amount.value) * 100) || a.betrag;
+    const test = env.PAYPAL_MODUS !== 'live';
+    const pr = await zahlungPruefen(kid, 'paypal', a.payer || '');
+    if (pr.erstatten) {
+      await paypalAnfrage('/v2/payments/captures/' + cap.id + '/refund', 'POST', {}, 'erstatten-' + cap.id);
+      await speicher().anlegen({ partitionKey: kid, rowKey: 'z-' + zahlRef(fertig.id), art: 'zahlung-erstattet', betrag: 0, gesperrt: betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test });
+      await autoSchreiben(kid, Object.assign({}, a, { an: false, laeuft: '', hinweis: 'gesperrt' }));
+      return false;
+    }
+    if (await speicher().anlegen({ partitionKey: kid, rowKey: 'p-' + zahlRef(fertig.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test, auto: true })) await verrechnen(kid, pr.z, betrag, test);
+    await autoSchreiben(kid, Object.assign({}, a, { laeuft: '', hinweis: '' }));
+    return true;
+  }
   // liefert true, wenn gutgeschrieben wurde
   async function autoAufladen(kid, log, anlass) {
     const a = await autoLesen(kid);
-    if (!a || !a.an || !a.pm || !a.kunde || !(a.betrag >= autoMin())) return false;
+    if (!a || !a.an || !(a.betrag >= autoMin())) return false;
+    if (a.art === 'paypal' ? !a.vault || !paypalAn() : !a.pm || !a.kunde) return false;
     if (a.laeuft && jetzt() - Date.parse(a.laeuft) < 10 * 60000) return false;   // gerade schon versucht
     if (await kontoGesperrt(kid)) return false;
     await autoSchreiben(kid, Object.assign({}, a, { laeuft: new Date(jetzt()).toISOString() }));
+    if (a.art === 'paypal') return paypalAutoAufladen(kid, a, log, anlass);
     const r = await stripeAnfrage('/v1/payment_intents', 'POST', {
       amount: a.betrag, currency: 'eur', customer: a.kunde, payment_method: a.pm, off_session: 'true', confirm: 'true',
       payment_method_types: ['card'], description: 'Guthaben Briefversand (automatisch)', metadata: { konto: kid, auto: '1', anlass: anlass || '' }
@@ -999,9 +1074,10 @@ function erstelleKern(deps) {
         return { status: 200, body: 'gesperrt' };
       }
       if (a.pm && a.pm !== pm.id) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {});   // alte Karte entfernen
+      if (a.vault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE');   // vorher PayPal -> Freigabe entfernen
       const betrag = ganz(s.metadata && s.metadata.auto, 0) || a.betragNeu || a.betrag;
       const karte = pm.card ? String(pm.card.brand || 'Karte').replace(/^./, (c) => c.toUpperCase()) + ' •••• ' + String(pm.card.last4 || '') : 'Karte';
-      await autoSchreiben(kid, Object.assign({}, a, { an: true, pm: pm.id, kunde: a.kunde || s.customer || '', karte, betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
+      await autoSchreiben(kid, Object.assign({}, a, { an: true, art: 'karte', vault: '', payer: '', pm: pm.id, kunde: a.kunde || s.customer || '', karte, betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
       // reicht das Guthaben schon jetzt nicht fuer einen Brief -> gleich aufladen
       if (saldo(await buchungen(kid)) < preise().brief) await autoAufladen(kid, log, 'einrichtung');
       return { status: 200, body: 'ok' };
