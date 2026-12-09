@@ -8,6 +8,8 @@ async function geraet(browser, basis, opt){
   const c = await browser.newContext({ viewport: { width: 400, height: 850 }, serviceWorkers: 'block' });
   await c.route((url)=> !String(url).startsWith(basis), (r)=> r.abort());
   const p = await c.newPage(); p.fehler = []; p.csp = [];
+  // Die Konto-Tests laufen in der Demo gegen eine nachgebaute Weiterleitung -- dort ist der Demo-Schutz aus (opt.demoSchutz prueft ihn)
+  if(!opt.demoSchutz) await p.addInitScript(()=>{ window.__demoKontoTest = true; });
   p.on('pageerror', (e)=> p.fehler.push(String(e.message).slice(0, 200)));
   p.on('console', (m)=>{ if(m.type() === 'error' && /Content Security Policy/i.test(m.text())) p.csp.push(m.text().slice(0, 200)); });
   if(opt.demo || opt.echt) await p.addInitScript((demo)=>{

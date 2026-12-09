@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-J11lQ/RtXHhTt1/+GDWuyUNJmg4urKsZoY11Gkl9re0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Ow3/hl7Dv+kt2hl3w6LS8dxUOXXuZRbITooehwje+V4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -976,6 +976,10 @@ try{
   .gkv-verlauf .aktionen{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;}
   .gkv-verlauf .aktionen button{width:auto; margin:0; padding:6px 10px; font-size:13px; border-radius:8px; border:1px solid var(--rand); background:var(--karte); color:var(--text);}
   .gkv-platz{height:40px;}
+  .fbv-liste{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px;max-height:38vh;overflow:auto;}
+  .fb-dialog .fbv-zeile{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;font-size:14px;text-align:left;margin:0;}
+  .fb-dialog .fbv-zeile input{flex:0 0 auto;width:18px;height:18px;margin:0;}
+  .fb-dialog .fbv-zeile span{flex:1 1 auto;}
   /* Rueckfrage "Neuer Dienst" */
   .fb-dialog{text-align:left; font-size:14px;}
   .fb-fall{font-weight:600; margin-bottom:4px;}
@@ -4875,7 +4879,12 @@ async function ansichtFahrtenbuch(blatt){
         if(dd.appId === 'live'){ liveDienstLeeren(); syncBaldSchreiben(); } else appDienstEntfernen(dd.appId);
         ansichtFahrtenbuch(buch.blatt); return;
       }
-      fbLoeschen(dd._orig || dd, null);
+      // Wunsch 08.12.2026: ganzen Dienst (z. B. Tages-Dienst aus Basis) mit allen Fällen in einen anderen/neuen Dienst verschieben (Pro)
+      const echt = (dd._orig || dd).faelle.filter(f=> !f.pseudo && f.zeile).length;
+      const akt = echt ? await betaOverlay.ergebnis('Dienst ' + fbTagText(dd.tag), '<div class="fb-info">' + echt + (echt === 1 ? ' Fall' : ' Fälle') + ' in diesem Dienst.</div>',
+        [{ label: 'Abbrechen', akt: 'nein' }, { label: 'Löschen', akt: 'weg' }, { label: 'Fälle verschieben', akt: 'schieben', primaer: true }]) : 'weg';
+      if(akt === 'schieben'){ if(!proNoetig('Dienste verschieben')) return; if(await fbDienstVerschiebenDialog(dd._orig || dd, voll)) ansichtFahrtenbuch(buch.blatt); return; }
+      if(akt === 'weg') fbLoeschen(dd._orig || dd, null);
     }));
     inhalt.querySelectorAll('[data-fbfall]').forEach(z=> z.onclick = ()=>{
       if(z._lang){ z._lang = false; return; }
@@ -5169,6 +5178,63 @@ async function fbFaelleUmziehen(liste, meldung){
     }catch(e){ fehler.push(f.name + ': ' + (e.message || e)); }
   }
   return { n, fehler };
+}
+// Pro: alle (oder ausgewaehlte) Faelle eines Diensts in einen anderen oder neuen Dienst verschieben.
+// Ziel wird als Dienst-Wahl gesetzt; fahrtenbuchEintragen legt den Dienst bei Bedarf an und entfernt die alte Zeile.
+async function fbDienstVerschiebenDialog(d, buch){
+  const z = fbBlockZeitraum(d); if(!z) return false;
+  const faelle = d.faelle.filter(f=> !f.pseudo && f.zeile);
+  if(!faelle.length){ appToastAnzeigen('Keine Fälle in diesem Dienst.', 2500); return false; }
+  const uhr = (x)=> zz2(x.getHours()) + ':' + zz2(x.getMinutes());
+  const ziele = (buch.dienste || []).filter(x=> !x.lokal && x.zeileStart && x !== d && x.zeileStart !== d.zeileStart).map(x=> ({ x, zz: fbBlockZeitraum(x) }))
+    .filter(o=> o.zz && Math.abs(o.zz.von - z.von) <= 2 * 864e5).sort((a, b)=> a.zz.von - b.zz.von)
+    .map(o=> ({ key: dienstWahlKey({ datum: liveIso(o.zz.von), von: uhr(o.zz.von), bis: uhr(o.zz.bis), art: fbDienstartZerlegen(o.x.dienstart || '').art, schicht: fbDienstartZerlegen(o.x.dienstart || '').schicht }),
+      label: fbTagText(o.x.tag) + ' · ' + (o.x.dienstart || 'Dienst') + ' · ' + fbZeitText(fbZeitParsen(o.x.zeitRoh) || { s: 0, e: 0 }) }));
+  const iso = liveIso(z.von);
+  let fehler = '';
+  while(true){
+    const html = '<div class="fb-dialog">' + (fehler ? '<div class="fb-fehler">' + htmlEsc(fehler) + '</div>' : '') +
+      '<div class="fb-lbl">Fälle</div><div class="fbv-liste">' + faelle.map((f, i)=> '<label class="fbv-zeile"><input type="checkbox" data-fbvf="' + i + '" checked><span>' + htmlEsc((f.zeit ? f.zeit + ' ' : '') + f.name) + '</span></label>').join('') + '</div>' +
+      '<div class="fb-lbl">Ziel</div><div class="fbv-liste">' + ziele.map((o, i)=> '<label class="fbv-zeile"><input type="radio" name="fbvZiel" value="' + i + '"' + (i === 0 ? ' checked' : '') + '><span>' + htmlEsc(o.label) + '</span></label>').join('') +
+      '<label class="fbv-zeile"><input type="radio" name="fbvZiel" value="neu"' + (ziele.length ? '' : ' checked') + '><span>Neuer Dienst …</span></label></div>' +
+      '<div id="fbvNeu"><label class="fb-lbl">Dienstbeginn (Tag)<input type="date" id="fbvDatum" value="' + iso + '"></label>' +
+      '<div class="fb-zeile"><label>von<input type="text" inputmode="decimal" id="fbvVon" placeholder="18"></label><label>bis<input type="text" inputmode="decimal" id="fbvBis" placeholder="23"></label><span class="fb-uhr">Uhr</span></div>' +
+      '<label class="fb-lbl">Dienstart<input type="text" id="fbvArt" value="' + htmlEsc(LS.get('fb_dienstart', 'Fahrdienst')) + '"></label></div></div>';
+    const p = betaOverlay.ergebnis('Fälle verschieben', html, [{ label: 'Abbrechen', akt: 'nein' }, { label: 'Verschieben', akt: 'ok', primaer: true }]);
+    const w = document.querySelector('.beta-overlay .fb-dialog');
+    if(w){ const neuBox = w.querySelector('#fbvNeu'), upd = ()=>{ const r = w.querySelector('input[name="fbvZiel"]:checked'); neuBox.hidden = !(r && r.value === 'neu'); };
+      w.querySelectorAll('input[name="fbvZiel"]').forEach(r=> r.onchange = upd); upd(); }
+    const akt = await p;
+    if(akt !== 'ok') return false;
+    const ausgewaehlt = w ? [...w.querySelectorAll('[data-fbvf]')].filter(c=> c.checked).map(c=> faelle[+c.dataset.fbvf]) : faelle;
+    const r = w ? w.querySelector('input[name="fbvZiel"]:checked') : null;
+    const werte = {};
+    if(!ausgewaehlt.length){ fehler = 'Bitte mindestens einen Fall auswählen.'; continue; }
+    let key = '';
+    if(r && r.value !== 'neu') key = ziele[+r.value].key;
+    else {
+      const datum = (w && w.querySelector('#fbvDatum').value) || werte.datum, zt = fbZeitParsen(((w && w.querySelector('#fbvVon').value) || werte.von).trim() + '-' + ((w && w.querySelector('#fbvBis').value) || werte.bis).trim());
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(datum)){ fehler = 'Bitte den Tag des Dienstbeginns wählen.'; continue; }
+      if(!zt){ fehler = 'Bitte Beginn und Ende als Uhrzeit eintragen (z.B. 18 und 23).'; continue; }
+      const a = fbDienstartZerlegen(String((w && w.querySelector('#fbvArt').value) || werte.art || 'Fahrdienst').trim());
+      key = dienstWahlKey({ datum, von: appStdZuUhr(zt.s), bis: appStdZuUhr(zt.e), art: a.art, schicht: a.schicht });
+    }
+    const liste = ausgewaehlt.map(f=>{
+      const m = /^(\d{1,2}):(\d{2})$/.exec(f.zeit || '');
+      let dt = new Date(z.von.getFullYear(), z.von.getMonth(), z.von.getDate(), m ? +m[1] : z.von.getHours(), m ? +m[2] : z.von.getMinutes());
+      if(dt.getTime() < z.von.getTime() - 3600000) dt = new Date(dt.getTime() + 864e5);
+      return { f, dt, dienst: key };
+    });
+    // GKV-Faelle in der App auf den neuen Dienst setzen (sonst gilt weiter „automatisch nach Uhrzeit“)
+    try{ const a = gkvFaelleLaden(); let g = false; liste.forEach(({ f, dt })=>{ if(f.art !== 'gkv') return; const x = a.find(y=> fbNameNorm(y.name) === fbNameNorm(f.name) && y.datum === liveIso(dt)); if(x){ x.dienst = key; g = true; } }); if(g) gkvFaelleSpeichern(a); }catch(_){}
+    betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
+    const e = await fbFaelleUmziehen(liste, (t)=> betaOverlay.schritt(t));
+    betaOverlay.schliessen();
+    fbBuchCache = null; try{ await ZwSpeicher.setzen('fahrtenbuch', null); }catch(_){}
+    if(e.fehler.length) await betaOverlay.meldung(e.n + ' verschoben.\n\n' + e.fehler.join('\n'), 'Fahrtenbuch');
+    else appToastAnzeigen(e.n + (e.n === 1 ? ' Fall' : ' Fälle') + ' verschoben.', 2600);
+    return true;
+  }
 }
 // Faelle bzw. ganze Dienste aus dem Fahrtenbuch loeschen. Die Zeilen werden
 // in A:AG und AS nach oben herausgeschoben (die Statistik AH:AQ bleibt stehen
@@ -7496,6 +7562,13 @@ if(window.DEMO_MODUS && !document.getElementById('demoLeiste')){
   l.innerHTML = '<span><b>DEMO</b> · erfundene Daten</span><button type="button" id="demoAus">Beenden</button>';
   document.body.appendChild(l); document.body.classList.add('demo-an');
   document.getElementById('demoAus').onclick = demoBeenden;
+  // Demo-Schutz (Wunsch 08.12.2026): nach mehr als 10 Min. im Hintergrund frisch neu beginnen
+  let demoWeg = null;
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'hidden'){ demoWeg = Date.now(); return; }
+    if(demoWeg && Date.now() - demoWeg > 10 * 60000){ try{ indexedDB.deleteDatabase('rechnung-demo-zwischenspeicher'); }catch(_){} demoStarten(); }
+    demoWeg = null;
+  });
 }
 
 // aus dem Reiter „Letzte Dienste“ zurueck: die Startseite zeigt wieder den aktuellen Dienst
@@ -14323,19 +14396,20 @@ async function betaPdfAnzeigen(opt){
       // Wunsch 29.11.2026: nach dem Versand die PDF-Ansicht schliessen
       schliessen(); } } };   // Wunsch 06.12.2026: statt Hinweis „Brief gesendet“ die Briefkasten-Animation (betaBriefeVersenden)
   // Herunterladen (Wunsch 25.11.2026: Teilen klappt unter Windows schlecht)
-  el.querySelector('[data-a="laden"]').onclick = ()=>{
+  el.querySelector('[data-a="laden"]').onclick = async ()=>{
     if(!blob) return;
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = String(opt.titel || 'Rechnung').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
+    const b2 = await demoPdfStempeln(blob);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b2); a.download = String(opt.titel || 'Rechnung').replace(/[\\/:*?"<>|]+/g, '_') + '.pdf';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=> URL.revokeObjectURL(a.href), 30000);
   };
   el.querySelector('[data-a="teilen"]').onclick = async ()=>{
     if(!blob) return;
     if(!proNoetig('PDF teilen')) return;   // Basis: einzelnes PDF nur herunterladen (Wunsch 07.12.2026)
-    const datei = new File([blob], (opt.titel || 'Rechnung') + '.pdf', { type:'application/pdf' });
+    const datei = new File([await demoPdfStempeln(blob)], (opt.titel || 'Rechnung') + '.pdf', { type:'application/pdf' });
     try{
       if(navigator.canShare && navigator.canShare({ files:[datei] })){ await navigator.share({ files:[datei], title: opt.titel || 'Rechnung' }); return; }
     }catch(e){ if(e && e.name === 'AbortError') return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = datei.name; document.body.appendChild(a); a.click(); a.remove();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(datei); a.download = datei.name; document.body.appendChild(a); a.click(); a.remove();
   };
   try{
     if(!blob){
@@ -18868,6 +18942,7 @@ function fbDienstFinden(fb, dt){
   let best = null, bestAbstand = Infinity;
   bl.forEach(({ b, z })=>{
     if(t < z.von.getTime() - H || t > z.bis.getTime() + 3 * H) return;
+    if(z.bis - z.von === 24 * H && z.von.getHours() === 0) return; // Tages-Dienst (0-24): nur der eigene Kalendertag
     const abstand = t < z.von.getTime() ? z.von.getTime() - t : t - z.bis.getTime();
     if(abstand < bestAbstand){ best = b; bestAbstand = abstand; }
   });
@@ -19212,6 +19287,11 @@ async function fahrtenbuchEintragen(fall, meldung, opt){
         d = { datum: new Date(ad.fenster.tag), zeit: z, arzt: ad.arzt || '', art: ad.art || 'Fahrdienst', schicht: ad.schicht || '' };
         if(d.arzt && typeof fbArztMerken === 'function') try{ fbArztMerken(d.arzt); }catch(_){}
       }
+    }
+    // Basis: keine Rueckfrage -- der Kalendertag wird als "Tages-Dienst" angelegt (in Pro spaeter verschiebbar)
+    if(!d && typeof istPro === 'function' && !istPro()){
+      const tag = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      d = { datum: tag, zeit: { s: 0, e: 24 }, arzt: (fbAerzte(fb)[0] || ''), art: 'Tages-Dienst', schicht: '', tagesDienst: true };
     }
     if(!d){
       if(opt.fragen === false) return { uebersprungen: true, grund: 'kein Dienst am ' + fbDatumText(fall.datum) + ' im Fahrtenbuch' };
@@ -24998,7 +25078,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v580';
+const APP_VERSION = 'v581';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26525,7 +26605,26 @@ async function kontoServerPruefen(){
     const an = !!(j && j.konto); LS.set('konto_server', an); return an;
   }catch(_){ return kontoServerAn(); }
 }
+// ---------- Demo-Schutz (Wunsch 08.12.2026): keine echten Ausgaben aus der Demo ----------
+function istDemo(){ try{ return !!((typeof Tresor !== 'undefined' && Tresor && Tresor.demo) || window.DEMO_MODUS); }catch(_){ return false; } }
+// PDF aus der Demo: jede Seite quer mit „DEMO – keine gültige Rechnung“ überstempeln
+async function demoPdfStempeln(blob){
+  if(!istDemo() || !blob) return blob;
+  try{
+    await libSkriptLaden('lib/pdf-lib.min.js', ()=> !!window.PDFLib);
+    const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+    const doc = await PDFDocument.load(new Uint8Array(await blob.arrayBuffer()), { ignoreEncryption: true });
+    const font = await doc.embedFont(StandardFonts.HelveticaBold), text = 'DEMO - keine gueltige Rechnung';
+    doc.getPages().forEach(pg=>{
+      const { width, height } = pg.getSize(), gr = Math.min(width, height) / 13, b = font.widthOfTextAtSize(text, gr);
+      const w = Math.atan2(height, width), x = width / 2 - Math.cos(w) * b / 2, y = height / 2 - Math.sin(w) * b / 2;
+      pg.drawText(text, { x, y, size: gr, font, color: rgb(0.85, 0.1, 0.1), opacity: 0.35, rotate: degrees(w * 180 / Math.PI) });
+    });
+    return new Blob([await doc.save()], { type: 'application/pdf' });
+  }catch(e){ console.warn('Demo-Stempel', e); return blob; }
+}
 async function kontoAnfrage(aktion, daten){
+  if(istDemo() && !window.__demoKontoTest) throw new Error('In der Demo werden keine echten Briefe verschickt und nichts gebucht.');
   const w = ((iniCacheLaden() || {}).werte) || {};
   let r;
   try{
