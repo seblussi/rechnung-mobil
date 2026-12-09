@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-WxuJI5s8+wgJLeRRasaR8BThaGGzKq6O6cek1jpp/iE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-APXbQ1Do8Lcbzdl6ZjwmU2MuJh8Qhc2EzmPCH0X23pQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -240,6 +240,10 @@ try{
   .link-knopf{display:inline; width:auto; margin:0; padding:0; border:0; background:none; color:var(--ds-primaer, #1f4e79); font:inherit; text-decoration:underline; text-underline-offset:2px; cursor:pointer;}
   body.dunkel .link-knopf{color:#8ac2f0;}
   .offen-dash{background:var(--karte); border:1px solid var(--rand); border-radius:12px; margin:8px 0 12px; padding:0 12px;}
+  /* Wunsch 07.12.2026: offene Rechnungen farblich absetzen -- eingeklappt sonst leicht zu übersehen */
+  .offen-dash{background:#fff4dc; border-color:#f0d9a6; border-left:4px solid #e08a00;} .offen-dash > summary b{color:#8a5a00;}
+  body.dunkel .offen-dash{background:#3a2f17; border-color:#5c4a22; border-left-color:#e08a00;} body.dunkel .offen-dash > summary b{color:#f0d9a6;}
+  .offen-dash[open]{background:var(--karte);} .offen-dash[open] > summary{border-bottom:1px solid var(--rand);}
   .offen-dash > summary{display:flex; justify-content:space-between; align-items:center; gap:6px; padding:12px 0; cursor:pointer; font-size:14.5px; list-style:none;} .offen-dash > summary > span:first-child{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
   .offen-dash > summary::-webkit-details-marker{display:none;}
   .offen-dash > summary::after{content:'▾'; color:var(--text-schwach); margin-left:6px;} .offen-dash:not([open]) > summary::after{content:'▸';}
@@ -633,6 +637,11 @@ try{
   .kt-frei-bis{font-size:12.5px; opacity:.85; margin:-2px 0 4px 2px;}
   .kt-frei{display:table; margin:2px 0 6px; background:rgba(255,255,255,.2); border-radius:12px; padding:3px 10px; font-size:13.5px; font-weight:700;}
   .kt-tab .kt-bald{display:inline-block; margin-left:4px; font-size:11px; font-weight:700; color:var(--ds-gkv,#7d4e9e); border:1px solid currentColor; border-radius:8px; padding:0 6px; vertical-align:1px;}
+  .kt-preise{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin:12px 0 6px;}
+  .kt-preise > div{border:1px solid var(--rand); border-radius:12px; padding:10px 6px; text-align:center; display:flex; flex-direction:column; gap:2px;}
+  .kt-preise b{font-size:13px; color:var(--text-schwach); text-transform:uppercase; letter-spacing:.04em;} .kt-preise span{font-size:18px; font-weight:800;}
+  .kt-preise small{font-size:11.5px; color:var(--text-schwach);} .kt-preise em{font-style:normal; font-size:11.5px; font-weight:700; color:var(--ds-gkv,#7d4e9e); margin-top:3px;}
+  .kt-preise .kt-preis-top{border:2px solid var(--ds-gkv,#7d4e9e); background:color-mix(in srgb, var(--ds-gkv,#7d4e9e) 8%, transparent);}
   .kt-gut{background:linear-gradient(135deg, #1f4e79, #2d6aa3); color:#fff; border:0;}
   .kt-gut .kt-t{color:#cfe0f2;} .kt-gross{font-size:34px; font-weight:800; margin:2px 0 4px; font-variant-numeric:tabular-nums;}
   .kt-gut small{color:#cfe0f2; font-size:12.5px;}
@@ -2412,7 +2421,7 @@ try{
   .gv-tag{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--text-schwach); text-transform:uppercase; letter-spacing:.02em; margin:14px 2px 6px;}
   .gv-fall{display:grid; grid-template-columns:44px minmax(0, 1fr) auto; align-items:center; gap:8px; width:100%; margin:0; padding:9px 10px; box-sizing:border-box;
     border:1px solid var(--rand); border-radius:12px; background:var(--karte); color:var(--text); font:inherit; text-align:left; cursor:pointer;}
-  .wisch-huelle[data-gvid]{margin-bottom:6px; border-radius:12px;}
+  .wisch-huelle[data-gvid], .wisch-huelle[data-gvexwisch]{margin-bottom:6px; border-radius:12px;}   /* Wunsch 07.12.2026: alle Fälle mit gleichem Abstand wie Datum -> erster Fall */
   .wisch-huelle > .gv-fall{position:relative; z-index:1; touch-action:pan-y;}
   .wisch-huelle[data-gvid] .wisch-hinter{inset:2px; border-radius:10px;}
   .gv-fall .ds-fall-marke{width:32px; height:32px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#7d4e9e; color:#fff; font-size:10.5px; font-weight:700;}
@@ -4293,14 +4302,16 @@ function fbTabsWiring(){
 // wer den Browserspeicher ausliest, kann mit den Daten nichts anfangen.
 // Abmelden loescht ebenfalls alles.
 const ZwSpeicher = (()=>{
-  const DB = window.DEMO_MODUS ? 'rechnung-demo-zwischenspeicher' : 'rechnung-zwischenspeicher', ST = 'd', MAX_ALTER = 12 * 3600000, SITZUNG = 'zw_sitzung';
+  // Wunsch 07.12.2026: Daten bleiben (verschluesselt) ueber das Schliessen der App hinaus erhalten, damit bei fehlender
+  // OneDrive-Verbindung oder ohne Netz alles so aussieht wie mit Verbindung -- 30 Tage, Abmelden loescht weiterhin alles
+  const DB = window.DEMO_MODUS ? 'rechnung-demo-zwischenspeicher' : 'rechnung-zwischenspeicher', ST = 'd', MAX_ALTER = 30 * 24 * 3600000, SITZUNG = 'zw_sitzung';
   let dbP = null, keyP = null, sitzungP = null;
   // neue Sitzung (App war geschlossen): Reste der letzten Sitzung samt Schluessel loeschen
   function sitzung(){
     if(!sitzungP) sitzungP = (async ()=>{
       let neu = true;
       try{ neu = !sessionStorage.getItem(SITZUNG); if(neu) sessionStorage.setItem(SITZUNG, '1'); }catch(_){}
-      if(neu) await leeren();
+      if(neu && window.DEMO_MODUS) await leeren();   // Demo: jede Sitzung frisch
     })();
     return sitzungP;
   }
@@ -7571,7 +7582,7 @@ function ansichtStart(){
   document.getElementById('kPT').onclick = ()=> betaNeueRechnung('pt');
   document.getElementById('kGKV').onclick = ()=> ansichtGkv();
   pseudoHinweisZeichnen(document.getElementById('pseudoHinweis'));
-  document.getElementById('btnKorrigieren').onclick = ()=> betaGesamtAktiv() ? ansichtRechnungenGesamt() : ansichtKorrigieren();
+  document.getElementById('btnKorrigieren').onclick = ()=> ansichtRechnungenGesamt();   // Wunsch 07.12.2026: immer das neue Layout
   document.getElementById('btnOeffneUebersicht').onclick = ()=>{
     excelDateiUeberGraphOeffnen(MSGRAPH_PFAD_UEBERSICHT,
       '');
@@ -11033,6 +11044,9 @@ const GX_ZEITLIMIT_MS = 45000;
 // Formel ausfuehren. Ein vorangestelltes Hochkomma macht ihn zu reinem Text (in Excel unsichtbar).
 function xlText(v){ return (typeof v === 'string' && /^[=+\-@\t\r]/.test(v) && v !== '-' && !/^-\d+(?:[.,]\d+)?$/.test(v)) ? "'" + v : v; }
 async function gx(token, methode, url, koerper, sid, zeitlimitMs){
+  // Wunsch 09.12.2026 (schnelles Laden): eigene Excel-Schreibzugriffe merken -- danach liest die Liste eine Weile wieder
+  // ueber die Excel-Schnittstelle, weil die Datei selbst die Aenderung erst verzoegert enthaelt
+  if(methode !== 'GET' && /\/workbook\//.test(url)) try{ LS.set('xl_geschrieben', Date.now()); }catch(_){}
   if(koerper && Array.isArray(koerper.values)) koerper = Object.assign({}, koerper, { values: koerper.values.map(z=> Array.isArray(z) ? z.map(xlText) : xlText(z)) });
   const h = { Authorization:'Bearer ' + token };
   if(koerper !== undefined) h['Content-Type'] = 'application/json';
@@ -11198,7 +11212,8 @@ async function uebersichtEinblenden(token, pfad){
 }
 // uebersichtLaden mit automatischer Erkennung des ausgeblendeten Fensters:
 // Test-Kopie wird still repariert, die echte Uebersicht nur nach Rueckfrage.
-async function uebersichtLadenRepariert(token, ziel, frage, meldung){
+async function uebersichtLadenRepariert(token, ziel, frage, meldung, opt){
+  if(opt && opt.schnell){ const ue = await uebersichtSchnellLaden(token, ziel.uebersicht); if(ue) return ue; }
   try{ return await uebersichtLaden(token, ziel.uebersicht); }
   catch(e){
     if(e.netz) throw e;
@@ -11254,6 +11269,32 @@ async function testUebersichtSicherstellen(token, neuAnlegen, meldung){
 function xlAdresseStart(adresse){
   const m = /!\$?([A-Z]+)\$?(\d+)/.exec(adresse || '');
   return m ? { spalte: spaltenBuchstabeZuNr(m[1]) - 1, zeile: +m[2] } : { spalte: 0, zeile: 1 };
+}
+// Wunsch 09.12.2026: Laden aus der OneDrive-Excel beschleunigen. Die Excel-Schnittstelle von Microsoft braucht beim ersten
+// Zugriff oft viele Sekunden (sie oeffnet die Mappe erst auf dem Server). Fuer die Anzeige der Liste reicht die Datei selbst:
+// einmal herunterladen und hier im Geraet lesen (SheetJS) -- meist deutlich schneller. Nur zum Anzeigen; vor dem Schreiben und
+// kurz nach eigenen Aenderungen (10 min, die Datei enthaelt sie erst verzoegert) wird weiter ueber die Schnittstelle gelesen.
+// Gleiches Ergebnis wie uebersichtLaden: { pfad, basis, blatt, blattUrl, zeilen:[{nr, v}] }; bei jedem Problem null.
+async function uebersichtSchnellLaden(token, pfad){
+  try{
+    if(window.DEMO_MODUS || !token) return null;
+    if(Date.now() - (Number(LS.get('xl_geschrieben', 0)) || 0) < 10 * 60000) return null;
+    const basis = msGraphPfadUrl(pfad);
+    const [res] = await Promise.all([fetch(basis + '/content', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }), xlsxLibLaden()]);
+    if(!res.ok) return null;
+    const wb = XLSX.read(await res.arrayBuffer(), { type: 'array', cellFormula: false, cellHTML: false, cellText: false });
+    const blatt = wb.SheetNames[0]; const ws = blatt && wb.Sheets[blatt];
+    if(!ws || !ws['!ref']) return null;
+    // Zellen wie die Excel-Schnittstelle (usedRange, nur Werte): Fehler als Text, Wahrheitswerte, leere Zellen ''
+    const rg = XLSX.utils.decode_range(ws['!ref']), zeilen = [];
+    for(let r = rg.s.r; r <= rg.e.r; r++){
+      const v = [];
+      for(let c = 0; c <= rg.e.c; c++){ const z = ws[XLSX.utils.encode_cell({ r, c })]; v.push(z ? (z.t === 'e' ? (z.w || '#WERT!') : z.t === 'b' ? !!z.v : z.v == null ? '' : z.v) : ''); }
+      zeilen.push({ nr: r + 1, v });
+    }
+    const blattUrl = basis + "/workbook/worksheets('" + encodeURIComponent(blatt) + "')";
+    return { pfad, basis, blatt, blattUrl, zeilen, schnell: true };
+  }catch(_){ return null; }
 }
 async function uebersichtLaden(token, pfad){
   const basis = msGraphPfadUrl(pfad);
@@ -13611,7 +13652,7 @@ async function ansichtRechnungenGesamt(neuLaden){
                                 : !ueFertig ? 'Excel-Übersicht wird gelesen (Microsoft braucht beim ersten Mal manchmal etwas) …'
                                 : 'Ordner „fertige Rechnungen“ wird gelesen …');
       const [ue, dateien, echteDateien] = await Promise.all([
-        uebersichtLadenRepariert(token, ziel, betaFrage).then(x=>{ ueFertig = true; offen(); return x; }),
+        uebersichtLadenRepariert(token, ziel, betaFrage, null, { schnell: true }).then(x=>{ ueFertig = true; offen(); return x; }),
         ordnerDateien(token, ziel.ordner).then(x=>{ ordFertig = true; offen(); return x; }),
         ziel.echt ? Promise.resolve(null) : ordnerDateien(token, MSGRAPH_PFAD_ZIEL_ORDNER).catch(()=> null)
       ]);
@@ -15392,7 +15433,9 @@ function betaGesamtZeichnen(suchtext, ziel){
     });
     if(sichtbar.length > MAX) html += '<div class="leer-hinweis">' + (sichtbar.length - MAX) + ' weitere – bitte Suche eingrenzen.</div>';
   }
-  listeEl.innerHTML = (c && c.aktualisiert ? '<div class="gesamt-aktual">wird aktualisiert …</div>' : '') + html + '<div class="gesamt-platzhalter"></div>';
+  // Wunsch 07.12.2026: Kurzerklärung wie unter der GKV-Liste
+  listeEl.innerHTML = (c && c.aktualisiert ? '<div class="gesamt-aktual">wird aktualisiert …</div>' : '') + html +
+    (/wisch-huelle/.test(html) ? '<div class="eigene-hinweis" style="margin-top:8px;">Anklicken = Details · Haken = senden, Termin, Erinnerung, bezahlt · 📄 = PDF öffnen · nach links wischen = löschen.</div>' : '') + '<div class="gesamt-platzhalter"></div>';
   { const hk = listeEl.querySelector('#btnGesamtHochladen'); if(hk) hk.onclick = async ()=>{ await betaFaelleHochladen(offen); ansichtRechnungenGesamt('still'); }; }
   { const nb = listeEl.querySelector('#btnGesamtNochmal'); if(nb) nb.onclick = ()=> ansichtRechnungenGesamt(true); }
   { const od = listeEl.querySelector('.offen-dash'); if(od) od.addEventListener('toggle', ()=>{ try{ LS.set('offen_dash_auf', od.open); }catch(_){} });
@@ -24949,7 +24992,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v577';
+const APP_VERSION = 'v578';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26324,8 +26367,8 @@ function ansichtKontoPro(){
   // Wunsch 06.12.2026: Kontoauszug/Erinnerungen und Geräte-Abgleich nur Pro (Abgleich „in Zukunft“: braucht Server für
   // verschlüsselte Daten); Export genauer benannt; Quartalsrechnungen an Vertretungsärzte als Pro-Funktion
   const z = [['LS/PT-Rechnungen und GKV-Dokumentation', 1, 1], ['Briefversand über Guthaben', 1, 1],
-    ['Fahrtenbuch', 0, 1], ['Dienstansicht mit Uhr', 0, 1], ['Karten, auch offline', 0, 1], ['Quartalsabrechnungen an vertretene Ärzte', 0, 1],
-    ['Kontoauszug einlesen', 0, 1], ['Erinnerungen', 0, 1], ['Quartalsübersicht und Dienststatistik', 0, 1], ['Export als Excel/CSV', 0, 1],
+    ['Fahrtenbuch', 0, 1], ['Live-Dienstansicht mit Uhr', 0, 1], ['Karten, auch offline', 0, 1], ['Quartalsabrechnungen an vertretene Ärzte', 0, 1],
+    ['Kontoauszug einlesen', 0, 1], ['Erinnerungen an noch nicht bezahlte Rechnungen', 0, 1], ['Quartalsübersicht und Dienststatistik', 0, 1], ['Export als Excel/CSV', 0, 1],
     ['Fotodokumentation je Fall (z.\u00a0B. Abrechnungsschein, Arztbrief, EKG)', 0, 1],
     ['Abgleich mehrerer Geräte <small class="kt-bald">in Zukunft</small>', 0, 1]];
   const zeichen = (a)=> a ? '<div class="kt-ok">✓</div>' : '<div class="kt-no">–</div>';
@@ -26334,7 +26377,10 @@ function ansichtKontoPro(){
       z.map(([t, b, p])=> '<div>' + t + '</div>' + zeichen(b) + zeichen(p)).join('') + '</div>' +
       '<p class="kt-h">Briefe sind im Abo nicht enthalten – sie werden immer über das Guthaben bezahlt, auch Quartalsabrechnungen per Brief.</p></div>' +
     '<button type="button" class="kt-voll kt-re" id="ktAbo">30 Tage kostenlos testen</button>' +
-    '<p class="kt-h" style="text-align:center;">danach 5,00 € monatlich oder 50,00 € jährlich (= 4,17 € / Monat) · endet nach dem Test von selbst · monatlich kündbar</p>';
+    // Wunsch 07.12.2026: drei Laufzeiten; Jahresabo mit „2 Monate gratis“ und 3 Freibriefen; Kündigung zum Laufzeitende
+    '<div class="kt-preise"><div><b>Monat</b><span>5,00 €</span></div><div><b>Quartal</b><span>13,50 €</span><small>= 4,50 € / Monat</small></div>' +
+      '<div class="kt-preis-top"><b>Jahr</b><span>50,00 €</span><small>= 4,17 € / Monat</small><em>2 Monate gratis<br>+ 3 Freibriefe</em></div></div>' +
+    '<p class="kt-h" style="text-align:center;">Der Test endet nach 30 Tagen von selbst. Jedes Abo ist zum Ende seiner Laufzeit kündbar.</p>';
   document.getElementById('ktAbo').onclick = kontoNochNicht;
   kontoQuerAnordnen('pro'); window.scrollTo(0, 0);
 }
@@ -26617,7 +26663,7 @@ async function ansichtKontoEcht(opt){
         (aufl.length ? aufl.slice(0, alle ? aufl.length : 5).map(b=> '<div class="kt-r"><div>Beleg Aufladung<small>' + kontoDatum(b.zeit) + ' · ' + kontoCent(b.betrag) + '</small></div><button type="button" class="kt-link" data-beleg="' + htmlEsc(b.id) + '">PDF</button></div>').join('')
           : '<p class="kt-h">Nach dem ersten Aufladen liegt hier der Beleg.</p>')) + '</div>' +
     '<div class="kt-k kt-pro"><div style="display:flex; justify-content:space-between; align-items:center;"><div class="kt-t" style="margin:0;">Abo</div><span class="kt-badge">BALD</span></div>' +
-      '<p class="kt-h">Pro kommt bald: 30 Tage kostenlos testen, danach ab 4,17&nbsp;€ / Monat (bei 50&nbsp;€ im Jahr).</p><button type="button" class="kt-link" id="ktProInfo">Was ist in Pro enthalten?</button></div>' +
+      '<p class="kt-h">Pro kommt bald: 30 Tage kostenlos testen, danach ab 4,17&nbsp;€ / Monat (Jahresabo 50&nbsp;€, 2&nbsp;Monate gratis + 3&nbsp;Freibriefe).</p><button type="button" class="kt-link" id="ktProInfo">Was ist in Pro enthalten?</button></div>' +
     '<div class="kt-k"><div class="kt-t">Konto auf einem anderen Gerät</div>' +
       '<p class="kt-h">Das Konto hat keinen Namen und kein Passwort – es hängt an einem Schlüssel auf diesem Gerät (verschlüsselt, auch in der Sicherungsdatei). Für ein zweites Gerät den Schlüssel dort eingeben.</p>' +
       '<div class="kt-knr"><button type="button" class="kt-g" id="ktSchluesselZeigen">Schlüssel zeigen</button><button type="button" class="kt-g" id="ktSchluesselEingeben">Schlüssel eingeben</button></div>' +
@@ -27067,7 +27113,7 @@ async function designNavAktion(k){
   if(k === 'start'){ if(aktuelleAnsichtIstHauptbildschirm) window.scrollTo({ top: 0, behavior: 'smooth' }); else ansichtStart(); return; }
   if(k === 'einst'){ if(!einstellungenOffen) document.getElementById('btnEinstellungen').click(); return; }
   if(k === 'werkzeuge'){ werkzeugStapelUmschalten(); return; }
-  if(k === 'verwaltung'){ vorbereiteRuecksprung(); einstellungenOffen = false; if(LS.get('vw_tab', 'lspt') === 'gkv'){ ansichtGkvVerwaltung(); return; } if(betaGesamtAktiv()) ansichtRechnungenGesamt(); else ansichtKorrigieren(); return; }
+  if(k === 'verwaltung'){ vorbereiteRuecksprung(); einstellungenOffen = false; if(LS.get('vw_tab', 'lspt') === 'gkv'){ ansichtGkvVerwaltung(); return; } ansichtRechnungenGesamt(); return; }   /* Wunsch 07.12.2026: auch ohne OneDrive das neue Layout */
   if(k === 'fahrtenbuch'){
     if(msGraphStatus === 'angemeldet'){ vorbereiteRuecksprung(); einstellungenOffen = false; ansichtFahrtenbuch(); return; }
     if(!msGraphVerfuegbar() || msGraphStatus === 'nicht_verfuegbar'){ appToastAnzeigen('OneDrive-Anmeldung ist auf diesem Gerät gerade nicht verfügbar.', 3200); return; }
