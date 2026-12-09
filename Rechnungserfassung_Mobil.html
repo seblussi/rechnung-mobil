@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-zMk3R1G7P4OC+KWGIJ9KmAfI4R+3X3Juj2q7rNrhuz0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-xpisCEpjtZzUhojwbJHHRfkaEC2Bz7wJDrRQn2KrKGE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -211,6 +211,7 @@ try{
   /* Wunsch 06.12.2026: nach echtem Versand Brief in den Briefkasten, Faehnchen hoch („Brief ist unterwegs“) */
   /* Wunsch 06.12.2026: Hintergrund dabei weich verschwommen */
   .brief-ein{position:fixed; inset:0; z-index:100000; pointer-events:none; background:rgba(15, 22, 34, .16); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); animation:beWeg 2.6s ease forwards;}
+  .brief-ein.be-ueber{background:none; -webkit-backdrop-filter:none; backdrop-filter:none;} .brief-ein.be-ueber .be-mitte{top:calc(4% + env(safe-area-inset-top, 0px));}
   .brief-ein .be-mitte{position:absolute; left:50%; top:calc(30% + env(safe-area-inset-top, 0px)); width:160px; height:190px; margin-left:-80px;}
   .brief-ein svg{position:absolute; overflow:visible;}
   .brief-ein .be-brief{left:58px; top:0; width:44px; height:30px; opacity:0; animation:beFall .8s cubic-bezier(.5,0,.8,.6) forwards .1s;}
@@ -1641,6 +1642,7 @@ try{
   }
   .sync-status{margin-left:6px; white-space:nowrap;}
   .badge-brief{display:inline-block; font-size:28px; line-height:1; vertical-align:middle;}
+  .badge-brief.badge-geplant{cursor:pointer;}
   .badge-termin{display:inline-block; font-size:28px; line-height:1; vertical-align:middle; cursor:pointer;}
   .fall-zeile .info.termin-text{color:#b9770e; font-weight:600;}
   .badge-pdf{display:inline-block; font-size:28px; line-height:1; vertical-align:middle; cursor:pointer;}
@@ -12122,7 +12124,7 @@ async function betaBriefeVersenden(liste, frage, opts){
   try{ betaCacheVersandUebernehmen(ue, uNeu, opts.versandDatumIso); }catch(_){}
   ergebnis.zeile = offen[0].z.nr; ergebnis.seiten = offen[0].seiten;
   // Wunsch 06.12.2026: nach echtem Versand Briefkasten-Animation „Brief ist unterwegs“; Testbriefe ohne Animation
-  if(!test && ergebnis.gesendet.length) briefEingeworfenZeigen(opts.versandDatumIso ? 'Eingeplant zum ' + opts.versandDatumIso.split('-').reverse().join('.') : (ergebnis.gesendet.length === 1 ? 'Brief ist unterwegs' : ergebnis.gesendet.length + ' Briefe sind unterwegs'));
+  if(!test && ergebnis.gesendet.length) briefEingeworfenVormerken(opts.versandDatumIso ? 'Eingeplant zum ' + opts.versandDatumIso.split('-').reverse().join('.') : (ergebnis.gesendet.length === 1 ? 'Brief ist unterwegs' : ergebnis.gesendet.length + ' Briefe sind unterwegs'));
   return ergebnis;
 }
 // Versand sofort in der Liste zeigen (Wunsch 25.11.2026: kein „Neu laden“ noetig) -- Vermerke in die geladene Uebersicht uebernehmen
@@ -13348,6 +13350,7 @@ const betaOverlay = (()=>{
     // Ergebnis anzeigen (HTML) mit Knoepfen [{label, akt, primaer}] -> Promise<akt>
     ergebnis(titel, html, knoepfe){
       bauen().classList.add('aktiv');
+      try{ if(typeof briefAnimMitBox === 'function') setTimeout(briefAnimMitBox, 0); }catch(_){}
       if(titel !== null) t('.beta-overlay-titel').textContent = titel;
       spinner(false); this.fortschritt(null);
       t('.beta-overlay-text').innerHTML = html;
@@ -15025,6 +15028,10 @@ async function bankCsvImport(){
 const SYM_PDF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="s-blatt" d="M6 2.8h8.2L19 7.6V20a1.2 1.2 0 0 1-1.2 1.2H6A1.2 1.2 0 0 1 4.8 20V4A1.2 1.2 0 0 1 6 2.8z"/><path class="s-linie" d="M14 2.8V7.8h5"/><rect class="s-band pdf" x="3" y="12.2" width="13" height="5.6" rx="1.2"/><text x="9.5" y="16.6" text-anchor="middle">PDF</text></svg>';
 const SYM_BRIEF_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="s-blatt" x="2.8" y="5.2" width="18.4" height="13.6" rx="1.4"/><path class="s-linie" d="M3.4 6l8.6 6.6L20.6 6"/><circle class="s-band brief" cx="18.6" cy="17.4" r="4.2"/><path class="s-haken" d="M16.7 17.4l1.3 1.3 2.4-2.6"/></svg>';
 const BRIEF_SYMBOL = '<span class="badge-brief" title="per Brief verschickt">' + SYM_BRIEF_SVG + '</span>';
+// Wunsch 10.12.2026: geplanter Versand = derselbe Brief, in der Ecke eine kleine Sanduhr statt des gruenen Hakens
+const SYM_BRIEF_GEPLANT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="s-blatt" x="2.8" y="5.2" width="18.4" height="13.6" rx="1.4"/><path class="s-linie" d="M3.4 6l8.6 6.6L20.6 6"/>' +
+  '<circle cx="18.6" cy="17.4" r="4.6" fill="#e08a00"/><path d="M16.6 14.9h4M16.6 19.9h4M17 15l3.2 4.8M20.2 15L17 19.8" stroke="#fff" stroke-width="1.1" stroke-linecap="round" fill="none"/><path d="M17.4 15.4h2.4l-1.2 1.8zM17.4 19.5h2.4l-1.2-1.1z" fill="#fff"/></svg>';
+const BRIEF_GEPLANT_SYMBOL = '<span class="badge-brief badge-geplant" data-akt="termin" title="Versand geplant – anklicken zum Ändern">' + SYM_BRIEF_GEPLANT_SVG + '</span>';
 
 // ---------- Geplanten Versand aendern / stornieren (Sanduhr) ----------
 // Aendert den vorhandenen Auftrag bei LetterXpress (PUT) bzw. loescht ihn --
@@ -15109,7 +15116,7 @@ async function betaAktionSenden(eintraege, mitTermin){
     const d = new Date(); d.setDate(d.getDate() + 1);
     const min = d.getFullYear() + '-' + zz2(d.getMonth() + 1) + '-' + zz2(d.getDate());
     const akt = await betaOverlay.ergebnis('Versand planen', 'An welchem Tag soll LetterXpress verschicken? (muss in der Zukunft liegen)<div class="beta-form"><label>Versanddatum<input type="date" id="betaVersandDatum" min="' + min + '" value="' + min + '"></label></div>' +
-      '<div class="beta-erg-klein" style="margin-top:8px;">Der Brief erscheint dann mit &#9203; in der Liste. Anklicken: Datum ändern oder stornieren – bis zum Versandtag möglich.</div>',
+      '<div class="beta-erg-klein" style="margin-top:8px;">Der Brief erscheint dann mit Brief-Symbol und Sanduhr in der Liste. Anklicken: Datum ändern oder stornieren – bis zum Versandtag möglich.</div>',
       [{ label:'Abbrechen', akt:'nein' }, { label:'Weiter', akt:'ja', primaer:true }]);
     versandDatumIso = (document.getElementById('betaVersandDatum') || {}).value || '';
     if(akt !== 'ja'){ betaOverlay.schliessen(); return false; }
@@ -15521,7 +15528,7 @@ function betaGesamtZeichnen(suchtext, ziel){
           ${e.geplant ? '<div class="info termin-text">Versand geplant am ' + htmlEsc(isoDe(e.geplant.datum)) + (e.geplant.modus === 'test' ? ' (Testmodus)' : '') + '</div>' : ''}
         </div>
         ${!e.unter ? '<div class="gs-rechts">' + (e.betrag ? '<b>' + htmlEsc(e.betrag) + '</b>' : '') + betaZahlungKurz(e) + '</div>' : ''}
-        <div class="fall-icons">${fotoSymbol}${e.geplant ? '<span class="badge-termin" data-akt="termin" title="Versand geplant – anklicken zum Ändern">&#9203;</span>' : (e.versendet ? BRIEF_SYMBOL.replace('class="badge-brief" title="per Brief verschickt"', 'class="badge-brief" data-akt="brief" title="verschickt – anklicken: PDF mit Versanddatum"') : '')}${symbol}</div>
+        <div class="fall-icons">${fotoSymbol}${e.geplant ? BRIEF_GEPLANT_SYMBOL : (e.versendet ? BRIEF_SYMBOL.replace('class="badge-brief" title="per Brief verschickt"', 'class="badge-brief" data-akt="brief" title="verschickt – anklicken: PDF mit Versanddatum"') : '')}${symbol}</div>
       </div></div>`;
     });
     if(sichtbar.length > MAX) html += '<div class="leer-hinweis">' + (sichtbar.length - MAX) + ' weitere – bitte Suche eingrenzen.</div>';
@@ -15530,10 +15537,10 @@ function betaGesamtZeichnen(suchtext, ziel){
   listeEl.innerHTML = (c && c.aktualisiert ? '<div class="gesamt-aktual">wird aktualisiert …</div>' : '') + html +
     // Wunsch 09.12.2026: alle Symbole erklaeren (PDF, Brief, Termin, Fotos); Anklicken = bearbeiten
     (/wisch-huelle/.test(html) ? '<div class="eigene-hinweis liste-legende" style="margin-top:8px;">Anklicken = bearbeiten · Haken = senden, Termin, Erinnerung, bezahlt · ' +
-      '<span class="badge-pdf lg-sym">' + SYM_PDF_SVG + '</span> = PDF öffnen · ' +
-      BRIEF_SYMBOL.replace('class="badge-brief"', 'class="badge-brief lg-sym"') + ' = per Brief verschickt (PDF mit Versanddatum) · ' +
-      '<span class="lg-sym">&#9203;</span> = Versand geplant (Termin ändern) · ' +
       '<span class="badge-doku lg-sym">' + DOKU_MINI_SVG + '</span> = Fotos der Dokumentation · ' +
+      BRIEF_SYMBOL.replace('class="badge-brief"', 'class="badge-brief lg-sym"') + ' = per Brief verschickt (PDF mit Versanddatum) · ' +
+      '<span class="badge-pdf lg-sym">' + SYM_PDF_SVG + '</span> = PDF öffnen · ' +
+      BRIEF_GEPLANT_SYMBOL.replace('class="badge-brief badge-geplant" data-akt="termin"', 'class="badge-brief lg-sym"') + ' = Versand geplant (anklicken: Termin ändern) · ' +
       'nach links wischen = löschen.</div>' : '') + '<div class="gesamt-platzhalter"></div>';
   { const hk = listeEl.querySelector('#btnGesamtHochladen'); if(hk) hk.onclick = async ()=>{ await betaFaelleHochladen(offen); ansichtRechnungenGesamt('still'); }; }
   { const nb = listeEl.querySelector('#btnGesamtNochmal'); if(nb) nb.onclick = ()=> ansichtRechnungenGesamt(true); }
@@ -25097,7 +25104,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v589';
+const APP_VERSION = 'v590';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -27095,10 +27102,18 @@ function kontoChipVerdrahten(){
 }
 // nach einem echten Brief: Guthaben in der Anzeige still aktualisieren -- keine Abbuchungs-Animation (Wunsch 06.12.2026:
 // „zu negativ“); die Kosten stehen vorher im Sende-Dialog
-function briefEingeworfenZeigen(text){
+// Wunsch 10.12.2026: Animation zeitgleich mit der Infobox „Brief gesendet“ -- vormerken; oeffnet sich gleich danach eine
+// Infobox, laeuft sie mit ihr (oberhalb, ohne Unschaerfe); sonst nach kurzer Zeit allein
+let briefAnimOffen = null;
+function briefEingeworfenVormerken(text){
+  if(briefAnimOffen) clearTimeout(briefAnimOffen.t);
+  briefAnimOffen = { text, t: setTimeout(()=>{ const x = briefAnimOffen; briefAnimOffen = null; if(x) briefEingeworfenZeigen(x.text); }, 1500) };
+}
+function briefAnimMitBox(){ if(!briefAnimOffen) return; clearTimeout(briefAnimOffen.t); const x = briefAnimOffen; briefAnimOffen = null; briefEingeworfenZeigen(x.text, true); }
+function briefEingeworfenZeigen(text, mitBox){
   try{
     document.querySelectorAll('.brief-ein').forEach(e=> e.remove());
-    const z = document.createElement('div'); z.className = 'brief-ein'; z.setAttribute('role', 'status');
+    const z = document.createElement('div'); z.className = 'brief-ein' + (mitBox ? ' be-ueber' : ''); z.setAttribute('role', 'status');
     z.innerHTML = '<div class="be-mitte"><svg class="be-brief" viewBox="0 0 44 30" aria-hidden="true"><rect x="1" y="1" width="42" height="28" rx="3" fill="#fff" stroke="#1f4e79" stroke-width="2.2"/><path d="M2 2 L22 17 L42 2" fill="none" stroke="#1f4e79" stroke-width="2.2"/></svg>' +
       '<svg class="be-kasten" viewBox="0 0 70 80" aria-hidden="true"><rect x="6" y="20" width="58" height="56" rx="10" fill="#f2b632" stroke="#8a5a00" stroke-width="2.5"/><rect x="18" y="30" width="34" height="6" rx="3" fill="#5c3c00"/>' +
       '<path d="M20 50 l8 6 l8 -6 M20 50 h16 v12 h-16 z" fill="none" stroke="#8a5a00" stroke-width="2"/><g class="be-fahne"><rect x="58" y="10" width="4" height="30" rx="2" fill="#a01e1e"/><rect x="58" y="10" width="12" height="9" rx="2" fill="#d93636"/></g></svg>' +
