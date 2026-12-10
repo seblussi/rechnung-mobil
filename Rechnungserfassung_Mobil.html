@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-rC48IoVtJTyQOSxH3E1BJXpcn9WUv0pgk0qfvIECAO4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-6JSuAwlBMeNXRDexG3GB927DoifQ4PgAyXmseSWcs6Y=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2532,6 +2532,7 @@ try{
   .dg-leiste .dg-titel{flex:1; min-width:0; font-size:14px; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .dg-k{border:0; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; font:inherit; font-size:14px; font-weight:600; min-width:42px; height:40px; padding:0 12px; cursor:pointer;}
   .dg-k.dg-gruen{background:#2e7d32;}
+  .gv-nach{cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px;}
   .dg-k.dg-haken{width:48px; padding:0; display:inline-flex; align-items:center; justify-content:center;} .dg-k.dg-haken svg{width:24px; height:24px; fill:none; stroke:#fff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round;}   /* Wunsch 10.12.2026: gruener Haken statt „Übernehmen“ */
   .dg-k.dg-haken[hidden]{display:none;}
   .dg-k[hidden]{display:none;}
@@ -9740,6 +9741,39 @@ function gkvUnfertigVerdrahten(root, neu){
     });
   });
 }
+// GKV-Faelle, die noch nicht im Fahrtenbuch stehen, (erneut) eintragen -- aus der Verwaltung heraus (Wunsch 10.12.2026);
+// gleiche Schritte wie „Jetzt eintragen“ in der GKV-Erfassung, Grund bei Misserfolg am Fall gespeichert
+async function gkvFaelleNachtragen(ids){
+  let n = 0; const fehler = [];
+  if(typeof msGraphStatus !== 'undefined' && msGraphStatus !== 'angemeldet'){
+    const a = gkvFaelleLaden(); a.forEach(x=>{ if(ids.includes(x.id)) x.fehler = 'OneDrive-Anmeldung nötig'; }); gkvFaelleSpeichern(a);
+    return { n: 0, fehler: ['OneDrive-Anmeldung nötig – bitte zuerst anmelden.'] };
+  }
+  betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
+  for(const id of ids){
+    const x = gkvFaelleLaden().find(y=> y.id === id); if(!x) continue;
+    try{
+      betaOverlay.schritt((x.name || 'Fall') + ' wird eingetragen …');
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.datum);
+      const mv = x.vorher && /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.vorher.datum || '');
+      const vorher = mv ? { datum: new Date(+mv[1], +mv[2] - 1, +mv[3]), zeit: x.vorher.zeit || '', name: x.vorher.name || '' } : null;
+      const r = await fahrtenbuchEintragen({ kat: '', name: x.name, namen: x.alterName ? [x.alterName] : [], datum: new Date(+m[1], +m[2] - 1, +m[3]),
+        zeit: x.zeit, euro: x.euro, positionen: x.positionen, vorher, adresse: x.adresse || '', geo: x.geo || null, dienst: x.dienst || '' }, (t)=> betaOverlay.schritt(t));
+      const a2 = gkvFaelleLaden(), y = a2.find(z=> z.id === id);
+      if(y){
+        if(r.uebersprungen){ y.fehler = r.grund; fehler.push((x.name || 'Fall') + ' (' + r.grund + ')'); }
+        else { y.status = 'eingetragen'; y.zeile = r.zeile; y.blatt = r.blatt || ''; delete y.fehler; delete y.alterName; if(!r.verschiebFehler) delete y.vorher; if(y.adresse || y.geo) y.fbAdr = true; n++; }
+        gkvFaelleSpeichern(a2);
+      }
+    }catch(err){
+      const a2 = gkvFaelleLaden(), y = a2.find(z=> z.id === id), t = err && err.message || String(err);
+      if(y){ y.fehler = t; gkvFaelleSpeichern(a2); } fehler.push((x.name || 'Fall') + ' (' + t + ')');
+    }
+  }
+  betaOverlay.schliessen();
+  try{ fbBuchCache = null; }catch(_){}
+  return { n, fehler };
+}
 function ansichtGkvVerwaltung(){
   try{ gkvEntwurfLaden(); }catch(_){}
   einstellungenOffen = false;
@@ -9791,7 +9825,8 @@ function ansichtGkvVerwaltung(){
     const offen = lokalAlle.filter(x=> x.f.status !== 'eingetragen' && x.f.name !== GKV_PSEUDO_NAME).length;
     // Wunsch 27.11.2026: nur noch die Zahl der Faelle, die nicht im Fahrtenbuch stehen (rechts)
     // Wunsch 27.11.2026: unter „Unfertig“, ueber den fertigen Faellen
-    const infoHtml = offen ? '<div class="gv-info"><b class="gv-offen">' + offen + ' noch nicht im Fahrtenbuch</b></div>' : '';
+    // Wunsch 10.12.2026: antippen = Grund sehen und erneut eintragen
+    const infoHtml = offen ? '<div class="gv-info"><b class="gv-offen gv-nach" role="button" data-gvnachalle="1" title="Antippen zum Eintragen">' + offen + ' noch nicht im Fahrtenbuch</b></div>' : '';
     const weiterKnopf = laedt ? '<div class="leer-hinweis">Fahrtenbuch wird gelesen …</div>'
       : mehrAlsMax > 0 ? '<div class="leer-hinweis">' + mehrAlsMax + ' weitere – bitte Suche eingrenzen.</div>'
       : (mehrLokal || !blaetterAlle || blaetterAlle.some(b=> !blaetterGeladen.includes(b)))
@@ -9827,7 +9862,7 @@ function ansichtGkvVerwaltung(){
             '<span class="gv-mitte"><b><span class="badge-neu gkv">G</span>' + htmlEsc(pseudo ? 'Pseudo-Fall 99999' : (f.name || 'ohne Namen')) + '</b><small>' + htmlEsc((f.positionen || []).map(p=> (p.anz > 1 ? p.anz + '×' : '') + p.gop).join(' ')) + '</small></span>' +
             // Foto-Symbol vor dem Betrag (Wunsch 02.12.2026)
             (f.dokuId && dokuHatFotos(f.dokuId) ? '<span class="badge-doku gv-fotos" role="button" data-gvfotos="' + htmlEsc(f.dokuId) + '" data-gvname="' + htmlEsc(f.name || '') + '" title="Fotos der Dokumentation ansehen">' + DOKU_MINI_SVG + '</span>' : '') +
-            '<span class="gv-rechts"><b>' + (pseudo ? gkvPseudoFoerderungHtml(f) : betaEuro(f.euro).replace(' €', '')) + '</b>' + (f.status === 'eingetragen' ? '' : gvOhneDienst(f) ? '<small class="gv-offen" title="Keinem Dienst zugeordnet – steht deshalb nicht im Fahrtenbuch">ohne Dienst</small>' : '<small class="gv-offen" title="Dienst bekannt, aber noch nicht ins Fahrtenbuch eingetragen">nicht eingetragen</small>') + '</span>' +
+            '<span class="gv-rechts"><b>' + (pseudo ? gkvPseudoFoerderungHtml(f) : betaEuro(f.euro).replace(' €', '')) + '</b>' + (f.status === 'eingetragen' ? '' : gvOhneDienst(f) ? '<small class="gv-offen" title="Keinem Dienst zugeordnet – steht deshalb nicht im Fahrtenbuch">ohne Dienst</small>' : '<small class="gv-offen gv-nach" role="button" data-gvnach="' + htmlEsc(f.id) + '" title="' + htmlEsc(f.fehler ? 'Grund: ' + f.fehler + ' – antippen zum Eintragen' : 'Antippen zum Eintragen') + '">nicht eingetragen</small>') + '</span>' +
             '</button></div>';
         }).join('');
     }).join('') + weiterKnopf + '<div class="eigene-hinweis" style="margin-top:8px;">Anklicken = bearbeiten · nach links wischen = löschen (auch im Fahrtenbuch).</div>';
@@ -9840,6 +9875,15 @@ function ansichtGkvVerwaltung(){
     });
     gkvUnfertigVerdrahten(document.getElementById('gvListe'), zeichnen);
     document.querySelectorAll('[data-gvfotos]').forEach(b=> b.onclick = (ev)=>{ ev.stopPropagation(); ev.preventDefault(); dokuFotosAnzeigen(b.dataset.gvfotos, b.dataset.gvname); });
+    document.querySelectorAll('[data-gvnach], [data-gvnachalle]').forEach(b=> b.onclick = async (ev)=>{ ev.stopPropagation(); ev.preventDefault();
+      const alle = gkvFaelleLaden().filter(x=> x.status !== 'eingetragen' && x.name !== GKV_PSEUDO_NAME && !gvOhneDienst(x) && (b.dataset.gvnachalle || x.id === b.dataset.gvnach));
+      if(!alle.length) return;
+      const gruende = alle.map(x=> '• ' + (x.name || 'ohne Namen') + ': ' + (x.fehler || 'kein Grund gespeichert (z. B. App beim Eintragen geschlossen oder keine Verbindung)')).join('\n');
+      if(!await betaFrage((alle.length === 1 ? 'Dieser Fall steht noch nicht im Fahrtenbuch.' : 'Diese ' + alle.length + ' Fälle stehen noch nicht im Fahrtenbuch.') + '\n\n' + gruende + '\n\nJetzt eintragen?', 'Jetzt eintragen', 'Abbrechen')) return;
+      const e = await gkvFaelleNachtragen(alle.map(x=> x.id));
+      if(e.fehler.length) await betaOverlay.meldung((e.n ? e.n + ' eingetragen.\n\n' : '') + 'Nicht eingetragen:\n' + e.fehler.join('\n'), 'Fahrtenbuch');
+      else appToastAnzeigen(e.n + (e.n === 1 ? ' Fall' : ' Fälle') + ' ins Fahrtenbuch eingetragen.', 2600);
+      ansichtGkvVerwaltung(); });
     document.querySelectorAll('[data-gvoeffnen]').forEach(b=> b.onclick = ()=>{ if(Date.now() - (b._wischZeit || 0) < 400) return; gkvHerkunft = 'verwaltung'; ansichtGkv(b.dataset.gvoeffnen); });
     document.querySelectorAll('.wisch-huelle[data-gvid]').forEach(h=> betaWischen(h.querySelector('.gv-fall'), async ()=>{
       // Wunsch 26.11.2026: App-Liste und Fahrtenbuch bleiben gekoppelt -- Loeschen entfernt den Fall auch im Fahrtenbuch
@@ -25119,7 +25163,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v597';
+const APP_VERSION = 'v598';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
