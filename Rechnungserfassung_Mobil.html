@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-6JSuAwlBMeNXRDexG3GB927DoifQ4PgAyXmseSWcs6Y=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-bFypYD0UA0j4nFKuCKNJH1zDsZFc3Fak67XfLSettMM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -5076,7 +5076,31 @@ async function fbUebersichtImHintergrund(){
     fbUeZw = { zielKey: zk, ue, zeit: Date.now() }; return ue;
   }catch(_){ return null; }
 }
+// Wunsch 10.12.2026: GKV-Faelle, die in der App „nicht eingetragen“ heissen, aber im Fahrtenbuch schon stehen
+// (z. B. Eintrag geklappt, Antwort kam nicht mehr an, App geschlossen), beim Lesen des Fahrtenbuchs als eingetragen markieren.
+// Gleiche Zuordnung wie fbFehlendeFaelle: gleicher Name in einem Dienst, der hoechstens 2 Tage vom Falldatum entfernt beginnt.
+function fbGkvStatusAbgleichen(buch){
+  try{
+    if(!buch || !Array.isArray(buch.dienste) || buch.demo) return 0;
+    const zr = buch.dienste.filter(d=> !d.lokal && d.zeileStart).map(d=> ({ d, z: fbBlockZeitraum(d) })).filter(x=> x.z);
+    if(!zr.length) return 0;
+    const a = gkvFaelleLaden(); let n = 0;
+    a.forEach(x=>{
+      if(!x || x.status === 'eingetragen' || !x.name || (typeof GKV_PSEUDO_NAME !== 'undefined' && x.name === GKV_PSEUDO_NAME)) return;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.datum || ''); if(!m) return;
+      const t = new Date(+m[1], +m[2] - 1, +m[3], 12).getTime(), namen = [x.name, x.alterName].filter(Boolean).map(v=> fbNameNorm(String(v)));
+      for(const { d, z } of zr){
+        if(Math.abs(z.von.getTime() - t) >= 2 * 864e5) continue;
+        const f = (d.faelle || []).find(g=> !g.offen && !g.pseudo && namen.includes(fbNameNorm(String(g.name || ''))));
+        if(f){ x.status = 'eingetragen'; if(f.zeile) x.zeile = f.zeile; if(buch.blatt && buch.blatt !== '__alle') x.blatt = buch.blatt; delete x.fehler; n++; break; }
+      }
+    });
+    if(n) gkvFaelleSpeichern(a);
+    return n;
+  }catch(_){ return 0; }
+}
 function fbFehltBoxZeigen(buch, blatt, ue){
+  fbGkvStatusAbgleichen(buch);
   try{
     const fehlt = fbFehlendeFaelle(buch, ue), box = document.getElementById('fbxFehlt');
     if(fehlt.length && box){
@@ -5169,7 +5193,7 @@ async function fbFehlendeNachtragen(liste, meldung, ueSchon){
         const r = await fahrtenbuchEintragen({ kat: '', name: x.name, namen: x.alterName ? [x.alterName] : [], datum, zeit: x.zeit, euro: x.euro, positionen: x.positionen,
           adresse: x.adresse || '', geo: x.geo || null, dienst: x.dienst || '' }, meldung);
         if(r.uebersprungen){ fehler.push(o.name + ' (' + r.grund + ')'); continue; }
-        const a = gkvFaelleLaden(), y = a.find(z=> z.id === o.id); if(y){ y.zeile = r.zeile; y.blatt = r.blatt || ''; gkvFaelleSpeichern(a); }
+        const a = gkvFaelleLaden(), y = a.find(z=> z.id === o.id); if(y){ y.zeile = r.zeile; y.blatt = r.blatt || ''; y.status = 'eingetragen'; delete y.fehler; gkvFaelleSpeichern(a); }
         n++;
       } else if(o.quelle === 'ue'){
         // nur in der Rechnungsübersicht (z. B. am PC erstellt): mit Datum, Uhrzeit und Betrag von dort eintragen
@@ -9775,6 +9799,7 @@ async function gkvFaelleNachtragen(ids){
   return { n, fehler };
 }
 function ansichtGkvVerwaltung(){
+  try{ if(typeof fbBuchCache !== 'undefined' && fbBuchCache) fbGkvStatusAbgleichen(fbBuchCache); }catch(_){}   // schon im Fahrtenbuch -> Marke weg
   try{ gkvEntwurfLaden(); }catch(_){}
   einstellungenOffen = false;
   LS.set('vw_tab', 'gkv');
@@ -25163,7 +25188,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v598';
+const APP_VERSION = 'v599';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

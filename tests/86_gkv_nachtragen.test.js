@@ -31,5 +31,17 @@ module.exports = async ({ browser, basis, pr })=>{
   const meldung = await p.evaluate(()=>{ const o = document.querySelector('.beta-overlay.aktiv'); return o ? o.innerText : ''; });
   const f = await p.evaluate(()=> ({ fehler: (gkvFaelleLaden().find((y)=> y.id === 'gn2') || {}).fehler })); f.meldung = meldung; f.frage = frage2;
   pr('Fehlschlag: Meldung mit Grund, Grund am Fall gespeichert; ohne Grund ein Hinweis in der Frage', /Keine Verbindung/.test(f.meldung) && f.fehler === 'Keine Verbindung' && /kein Grund gespeichert/.test(f.frage), f);
+  // Selbstheilung: steht der Fall schon im Fahrtenbuch, verschwindet „nicht eingetragen“ beim Lesen des Fahrtenbuchs
+  const h = await p.evaluate(()=>{
+    const heute = new Date(), dt = String(heute.getDate()).padStart(2, '0') + '.' + String(heute.getMonth() + 1).padStart(2, '0') + '.' + heute.getFullYear();
+    const a = gkvFaelleLaden(); a.push({ id: 'gn3', name: 'Schon, Stefan', datum: liveIso(heute), zeit: '09:00', positionen: [], euro: 10, status: 'offen', dienst: 'D1', fehler: 'Zeitüberschreitung' },
+      { id: 'gn4', name: 'Fehlt, Frieda', datum: liveIso(heute), zeit: '09:30', positionen: [], euro: 10, status: 'offen', dienst: 'D1' }); gkvFaelleSpeichern(a);
+    const buch = { blatt: '2026', dienste: [{ zeileStart: 5, datumText: dt, zeitRoh: '07-19', faelle: [{ name: 'Schon, Stefan', zeile: 7 }, { name: 'Frieda Fehlt', zeile: 8, offen: true }] }] };
+    const n = fbGkvStatusAbgleichen(buch), l = gkvFaelleLaden(), x3 = l.find(y=> y.id === 'gn3'), x4 = l.find(y=> y.id === 'gn4');
+    return { n, s3: x3.status, z3: x3.zeile, f3: x3.fehler || '', s4: x4.status };
+  });
+  pr('Schon im Fahrtenbuch: Fall gilt als eingetragen, nur aus der App eingeblendete Zeilen zählen nicht', h.n === 1 && h.s3 === 'eingetragen' && h.z3 === 7 && !h.f3 && h.s4 === 'offen', h);
+  const b2 = await p.evaluate(()=>{ fbFehlendeNachtragen; return /y\.status = 'eingetragen'; delete y\.fehler; gkvFaelleSpeichern\(a\); \}\n        n\+\+;/.test(fbFehlendeNachtragen.toString()); });
+  pr('„Erneut eintragen“ im Fahrtenbuch setzt GKV-Fall auf eingetragen', b2);
   pr('keine Seitenfehler', !p.fehler.length, p.fehler);
 };
