@@ -54,6 +54,7 @@ module.exports = async ({ browser, basis, pr })=>{
 
   // zuschneiden: linke obere Ecke nach innen ziehen
   await p.click('.doku-foto[data-foto="1"]'); await p.waitForSelector('.doku-gross img'); await p.waitForTimeout(300);
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/39_vor_zuschneiden.png', clip: { x: 0, y: 0, width: 412, height: 90 } });
   await p.click('[data-dg="schnitt"]'); await p.waitForSelector('.dg-schnitt');
   const e = await p.locator('.dg-schnitt i[data-e="nw"]').boundingBox();
   await p.mouse.move(e.x + 8, e.y + 8); await p.mouse.down(); await p.mouse.move(e.x + 80, e.y + 150, { steps: 6 }); await p.mouse.up();
@@ -71,9 +72,9 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Zuschneiden: Kanten einzeln ziehbar, Fläche verschiebt', r1.x === r0.x && r1.y === r0.y && r1.h === r0.h && Math.abs(r1.w - (r0.w - 30)) <= 1
     && r2.w === r1.w && r2.x === r1.x && Math.abs(r2.h - (r1.h - 50)) <= 1 && r3.w === r2.w && r3.h === r2.h && (r3.x !== r2.x || r3.y !== r2.y), { r0, r1, r2, r3 });
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/39_zuschneiden.png' });
-  const knoepfe = await p.evaluate(()=> ({ ok: !document.querySelector('[data-dg="ok"]').hidden, drehen: document.querySelector('[data-dg="rechts"]').hidden }));
+  const knoepfe = await p.evaluate(()=> ({ ok: !document.querySelector('[data-dg="ok"]').hidden, haken: !!document.querySelector('[data-dg="ok"] svg') && !document.querySelector('[data-dg="ok"]').textContent.trim(), drehen: document.querySelector('[data-dg="rechts"]').hidden, schnittText: document.querySelector('[data-dg="schnitt"]').textContent }));
   await p.click('[data-dg="ok"]'); await p.waitForTimeout(400);
-  pr('Zuschneiden: Rahmen, „Übernehmen“ statt der übrigen Knöpfe', knoepfe.ok && knoepfe.drehen, knoepfe);
+  pr('Zuschneiden: Knopf ohne Schere, beim Zuschneiden grüner Haken statt der übrigen Knöpfe', knoepfe.ok && knoepfe.haken && knoepfe.drehen && knoepfe.schnittText === 'Zuschneiden', knoepfe);
   await p.click('[data-dg="zu"]'); await p.waitForTimeout(800);
   const m2 = await masse(1);
   pr('Zugeschnitten gespeichert (300×600 → ' + m2.w + '×' + m2.h + ')', m2.w < 300 * 0.8 && m2.h < 600 * 0.8 && m2.w > 60 && m2.h > 60, m2);
