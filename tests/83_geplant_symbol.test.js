@@ -1,4 +1,4 @@
-// Wunsch 10.12.2026: geplanter Versand = Brief-Symbol mit kleiner Sanduhr; Legende in der Reihenfolge Foto, Brief, PDF, geplant;
+// Wunsch 10.12.2026: geplanter Versand = Brief-Symbol mit kleiner Sanduhr; Legende in der Reihenfolge Foto, Brief, geplant, PDF;
 // Briefkasten-Animation zeitgleich mit der Infobox „Brief gesendet“.
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
@@ -16,7 +16,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return { symbol: !!g && !!g.querySelector('svg circle[fill="#e08a00"]') && !g.querySelector('.s-haken'), termin: g && g.dataset.akt, sanduhrText: /⏳/.test(document.querySelector('.fall-icons') ? document.getElementById('app').innerHTML : ''), reihen, legText: leg ? leg.textContent : '' };
   });
   pr('Geplanter Versand: Brief-Symbol mit Sanduhr in der Ecke (kein Haken, kein ⏳), anklickbar zum Termin ändern', z.symbol && z.termin === 'termin' && !z.sanduhrText, z);
-  pr('Legende: Foto, Brief, PDF, geplant', z.reihen.join(',') === 'foto,brief,pdf,geplant' && /Anklicken = bearbeiten/.test(z.legText), z.reihen);
+  pr('Legende: Foto, Brief, geplant, PDF', z.reihen.join(',') === 'foto,brief,geplant,pdf' && /Anklicken = bearbeiten/.test(z.legText), z.reihen);
   if(B){ await p.evaluate(()=> document.querySelector('.badge-geplant').closest('.wisch-huelle').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: B + '/geplant_zeile.png' });
     await p.evaluate(()=> document.querySelector('.liste-legende').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: B + '/geplant_legende.png' }); }
   // Animation zusammen mit der Infobox
