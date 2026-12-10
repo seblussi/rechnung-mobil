@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-bFypYD0UA0j4nFKuCKNJH1zDsZFc3Fak67XfLSettMM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-b7ykqVs2ts9LS/+q6hSPInN+jDnkATxKVViqPIYsH8Q=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -9767,22 +9767,25 @@ function gkvUnfertigVerdrahten(root, neu){
 }
 // GKV-Faelle, die noch nicht im Fahrtenbuch stehen, (erneut) eintragen -- aus der Verwaltung heraus (Wunsch 10.12.2026);
 // gleiche Schritte wie „Jetzt eintragen“ in der GKV-Erfassung, Grund bei Misserfolg am Fall gespeichert
-async function gkvFaelleNachtragen(ids){
+async function gkvFaelleNachtragen(ids, opt){
+  opt = opt || {};
   let n = 0; const fehler = [];
-  if(typeof msGraphStatus !== 'undefined' && msGraphStatus !== 'angemeldet'){
+  if(opt.still){ try{ if(!await msGraphTokenHolen()) return { n: 0, fehler: [] }; }catch(_){ return { n: 0, fehler: [] }; } }   // Warteschlange: still warten, nichts markieren
+  else if(typeof msGraphStatus !== 'undefined' && msGraphStatus !== 'angemeldet'){
     const a = gkvFaelleLaden(); a.forEach(x=>{ if(ids.includes(x.id)) x.fehler = 'OneDrive-Anmeldung nötig'; }); gkvFaelleSpeichern(a);
     return { n: 0, fehler: ['OneDrive-Anmeldung nötig – bitte zuerst anmelden.'] };
   }
-  betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null);
+  if(!opt.still){ betaOverlay.zeigen('Fahrtenbuch'); betaOverlay.fortschritt(null); }
+  const schritt = (t)=>{ if(!opt.still) betaOverlay.schritt(t); };
   for(const id of ids){
     const x = gkvFaelleLaden().find(y=> y.id === id); if(!x) continue;
     try{
-      betaOverlay.schritt((x.name || 'Fall') + ' wird eingetragen …');
+      schritt((x.name || 'Fall') + ' wird eingetragen …');
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.datum);
       const mv = x.vorher && /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.vorher.datum || '');
       const vorher = mv ? { datum: new Date(+mv[1], +mv[2] - 1, +mv[3]), zeit: x.vorher.zeit || '', name: x.vorher.name || '' } : null;
       const r = await fahrtenbuchEintragen({ kat: '', name: x.name, namen: x.alterName ? [x.alterName] : [], datum: new Date(+m[1], +m[2] - 1, +m[3]),
-        zeit: x.zeit, euro: x.euro, positionen: x.positionen, vorher, adresse: x.adresse || '', geo: x.geo || null, dienst: x.dienst || '' }, (t)=> betaOverlay.schritt(t));
+        zeit: x.zeit, euro: x.euro, positionen: x.positionen, vorher, adresse: x.adresse || '', geo: x.geo || null, dienst: x.dienst || '' }, schritt, opt.still ? { fragen: false } : undefined);
       const a2 = gkvFaelleLaden(), y = a2.find(z=> z.id === id);
       if(y){
         if(r.uebersprungen){ y.fehler = r.grund; fehler.push((x.name || 'Fall') + ' (' + r.grund + ')'); }
@@ -9794,10 +9797,41 @@ async function gkvFaelleNachtragen(ids){
       if(y){ y.fehler = t; gkvFaelleSpeichern(a2); } fehler.push((x.name || 'Fall') + ' (' + t + ')');
     }
   }
-  betaOverlay.schliessen();
-  try{ fbBuchCache = null; }catch(_){}
+  if(!opt.still) betaOverlay.schliessen();
+  try{ if(n) fbBuchCache = null; }catch(_){}
   return { n, fehler };
 }
+// Warteschlange (Wunsch 10.12.2026): GKV-Faelle, deren Eintrag ins Fahrtenbuch nicht geklappt hat, still erneut eintragen --
+// beim Start, wenn die App wieder sichtbar wird, wenn das Netz zurueck ist und alle 5 Minuten. Ohne Rueckfragen:
+// Faelle, die eine Entscheidung brauchen (kein Dienst), bleiben markiert. Frisch gespeicherte (< 2 Min.) nicht, die
+// traegt die Erfassung gerade selbst ein. Hoechstens alle 2 Minuten, nie zwei Laeufe gleichzeitig.
+let gkvAutoLetzter = 0, gkvAutoLaeuft = false;
+async function gkvAutoNachtragen(){
+  if(gkvAutoLaeuft || Date.now() - gkvAutoLetzter < 120e3) return 0;
+  if(typeof navigator !== 'undefined' && navigator.onLine === false) return 0;
+  if(document.querySelector('.beta-overlay.aktiv')) return 0;   // keine Arbeit, waehrend ein Dialog/Fortschritt offen ist
+  gkvAutoLetzter = Date.now(); gkvAutoLaeuft = true;
+  try{
+    if(typeof istDemo === 'function' && istDemo()) return 0;
+    const grenze = Date.now() - 60 * 864e5;
+    const ids = gkvFaelleLaden().filter(x=> x && x.status !== 'eingetragen' && x.name && !(typeof GKV_PSEUDO_NAME !== 'undefined' && x.name === GKV_PSEUDO_NAME)
+      && x.dienst && x.dienst !== 'kein' && !gvOhneDienst(x) && !(x.gespeichertAm && Date.now() - x.gespeichertAm < 120e3)
+      && !/kein(em)? Dienst/.test(x.fehler || '') && (()=>{ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(x.datum || ''); return m && new Date(+m[1], +m[2] - 1, +m[3]).getTime() >= grenze; })()).map(x=> x.id);
+    if(!ids.length) return 0;
+    const e = await gkvFaelleNachtragen(ids, { still: true });
+    if(e.n){
+      appToastAnzeigen(e.n + (e.n === 1 ? ' GKV-Fall' : ' GKV-Fälle') + ' nachträglich ins Fahrtenbuch eingetragen.', 3200);
+      if(document.querySelector('[data-gvnach], [data-gvnachalle]')) ansichtGkvVerwaltung();
+    }
+    return e.n;
+  }catch(_){ return 0; }
+  finally{ gkvAutoLaeuft = false; }
+}
+try{
+  window.addEventListener('online', ()=> setTimeout(gkvAutoNachtragen, 3000));
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') setTimeout(gkvAutoNachtragen, 4000); });
+  setTimeout(gkvAutoNachtragen, 15000); setInterval(gkvAutoNachtragen, 5 * 60e3);
+}catch(_){}
 function ansichtGkvVerwaltung(){
   try{ if(typeof fbBuchCache !== 'undefined' && fbBuchCache) fbGkvStatusAbgleichen(fbBuchCache); }catch(_){}   // schon im Fahrtenbuch -> Marke weg
   try{ gkvEntwurfLaden(); }catch(_){}
@@ -20023,7 +20057,7 @@ function ansichtGkv(bearbeitenId, opt){
     const arr = gkvFaelleLaden();
     const eintrag = { id: st.id || ('g' + Date.now().toString(36)), name: st.name, datum: st.datum, zeit: st.zeit,
       auswahl: JSON.parse(JSON.stringify(st.auswahl)), profil: st.profil || '', positionen: pos.map(p=> ({ gop: p.gop, anz: p.anz })),
-      euro: betaRund2(pos.reduce((s, p)=> s + p.euro, 0)), status: 'offen', alterName: null,
+      euro: betaRund2(pos.reduce((s, p)=> s + p.euro, 0)), status: 'offen', alterName: null, gespeichertAm: Date.now(),
       adresse: sammel ? '' : (st.adresse || ''), geo: !sammel && st.kmGeo && st.kmGeo.lat ? { lat: +(+st.kmGeo.lat).toFixed(5), lon: +(+st.kmGeo.lon).toFixed(5) } : null, dokuId: sammel ? null : (st.dokuId || null), dienst: st.dienst || '', weitereAdressen: sammel ? [] : waBereinigen(st.weitereAdressen) };
     if(sammel) eintrag.sammel = true;
     if(geb) eintrag.geb = geb;
@@ -25188,7 +25222,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v599';
+const APP_VERSION = 'v600';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

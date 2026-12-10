@@ -43,5 +43,19 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Schon im Fahrtenbuch: Fall gilt als eingetragen, nur aus der App eingeblendete Zeilen zählen nicht', h.n === 1 && h.s3 === 'eingetragen' && h.z3 === 7 && !h.f3 && h.s4 === 'offen', h);
   const b2 = await p.evaluate(()=>{ fbFehlendeNachtragen; return /y\.status = 'eingetragen'; delete y\.fehler; gkvFaelleSpeichern\(a\); \}\n        n\+\+;/.test(fbFehlendeNachtragen.toString()); });
   pr('„Erneut eintragen“ im Fahrtenbuch setzt GKV-Fall auf eingetragen', b2);
+  // Warteschlange: still erneut eintragen, ohne Rückfrage; frische und dienstlose Fälle bleiben
+  const w = await p.evaluate(async ()=>{
+    try{ betaOverlay.schliessen(); }catch(_){} window.istDemo = ()=> false; gkvAutoLetzter = 0;
+    window.__eingetragen = []; window.fahrtenbuchEintragen = async (o, m, opt)=>{ window.__eingetragen.push(o.name + (opt && opt.fragen === false ? ':still' : '')); return { zeile: 50, blatt: 'Dez' }; };
+    const heute = liveIso(new Date()), a = gkvFaelleLaden().filter(x=> x.status === 'eingetragen');
+    a.push({ id: 'w1', name: 'Warte, Wilma', datum: heute, zeit: '08:00', positionen: [], euro: 5, status: 'offen', dienst: 'D1', fehler: 'Tresor gesperrt' },
+      { id: 'w2', name: 'Frisch, Franz', datum: heute, zeit: '08:10', positionen: [], euro: 5, status: 'offen', dienst: 'D1', gespeichertAm: Date.now() },
+      { id: 'w3', name: 'Ohne, Otto', datum: heute, zeit: '08:20', positionen: [], euro: 5, status: 'offen', dienst: 'D1', fehler: 'kein Dienst am 10.12. im Fahrtenbuch' });
+    gkvFaelleSpeichern(a);
+    const n = await gkvAutoNachtragen(), n2 = await gkvAutoNachtragen(), l = gkvFaelleLaden(), st = (id)=> (l.find(x=> x.id === id) || {}).status;
+    return { n, n2, eingetragen: window.__eingetragen, w1: st('w1'), w2: st('w2'), w3: st('w3'), overlay: !!document.querySelector('.beta-overlay.aktiv') };
+  });
+  pr('Warteschlange: trägt still nach, lässt frische und dienstlose Fälle, höchstens alle 2 Minuten', w.n === 1 && w.n2 === 0 && w.eingetragen.join() === 'Warte, Wilma:still'
+    && w.w1 === 'eingetragen' && w.w2 === 'offen' && w.w3 === 'offen' && !w.overlay, w);
   pr('keine Seitenfehler', !p.fehler.length, p.fehler);
 };
