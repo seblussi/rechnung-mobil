@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-pliewN8UY8SYb51sd7q10r0mK7WQ7+UJF6OzIbiDJbU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-f5Ju0BsYxeMdnNSfHuTtu6/Ik8w753JpDSOj6XK4o9s=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -23760,6 +23760,23 @@ function standortKarteFaelle(info){
       out.push({ art: 'gkv', t, name: f.name || 'ohne Namen', dienst: f.dienst || '', adr: f.adresse || '', geo: f.geo || null, euro: f.euro, gkvId: f.id, sammel: !!f.sammel, oeffnen: ()=>{ weg(); ansichtGkv(f.id); } });
     });
   }catch(_){}
+  // Wunsch 10.12.2026: vergangener Dienst -> Faelle aus dem Fahrtenbuch ergaenzen, die nicht (mehr) auf dem Geraet liegen
+  // (z. B. am PC eingetragen, auf dem Geraet geloescht/aufgeraeumt); gleiche Art + Name gilt als derselbe Fall
+  try{
+    if(fe0 && info && info.letzter){
+      const c = LS.get('fb_dienste_cache', null), v0 = fe0.von.getTime();
+      const d = ((c && c.dienste) || []).find(x=> Array.isArray(x.faelle) && Math.abs(x.von - v0) < 3600000 && x.bis > v0);
+      if(d){
+        const da = new Map(); out.forEach(x=>{ const k = x.art + '|' + fbNameNorm(x.name); da.set(k, (da.get(k) || 0) + 1); });
+        d.faelle.forEach(f=>{
+          const k = f.a + '|' + fbNameNorm(f.n); if(da.get(k)){ da.set(k, da.get(k) - 1); return; }
+          const m = /^(\d{1,2}):(\d{2})/.exec(f.z || ''); let t = new Date(v0);
+          if(m){ t = new Date(fe0.von.getFullYear(), fe0.von.getMonth(), fe0.von.getDate(), +m[1], +m[2]); if(t < fe0.von && t.getTime() + 864e5 <= fe0.bis.getTime() + 3600000) t = new Date(t.getTime() + 864e5); }
+          out.push({ art: f.a, t, name: f.n, adr: '', dienst: '', euro: f.e || null, ausFahrtenbuch: true, oeffnen: ()=>{ weg(); try{ ansichtFahrtenbuch(); }catch(_){} } });
+        });
+      }
+    }
+  }catch(_){}
   // gleiche Person/Zeit doppelt (Entwurf + gespeicherter Fall) nur einmal -- der gespeicherte gewinnt
   const ges = new Set();
   // Entwurf neben dem gespeicherten Fall nur einmal; zwei gespeicherte GKV-Faelle (auch gleichnamig) beide -- wie im Fahrtenbuch
@@ -25222,7 +25239,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v602';
+const APP_VERSION = 'v603';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26277,12 +26294,17 @@ async function liveAerzteAusFahrtenbuch(){
       fb.daten.bloecke.slice().reverse().forEach(b=>{
         const n = String(b.arzt || '').trim(); if(n && !namen.includes(n)) namen.push(n);
         const z = fbBlockZeitraum({ datumText: b.datumText, zeitRoh: b.zeitRoh });
-        if(z && !z.nurTag) dienste.push({ von: z.von.getTime(), bis: z.bis.getTime(), art: b.dienstart || 'Fahrdienst', arzt: n });
+        // Wunsch 10.12.2026: auch die Faelle des Diensts merken -- „Letzte“ zeigt sonst nur, was zufaellig noch auf dem Geraet liegt
+        const faelle = [];
+        try{ for(let i = b.zeileStart - 1; i <= b.zeileEnde - 1; i++){ const r = fb.werte[i] || [], nm = String(r[FB_COL.D] == null ? '' : r[FB_COL.D]).trim();
+          if(!nm || /^pseudo/i.test(nm)) continue; const k = String(r[FB_COL.E] == null ? '' : r[FB_COL.E]).trim().toUpperCase();
+          faelle.push({ n: nm, a: (k === 'L' || k === 'LS') ? 'ls' : (k === 'P' || k === 'PT') ? 'pt' : 'gkv', e: Number(r[FB_COL.AG]) || 0, z: fbZeitAusZelle(r[FB_COL.AS]) || '' }); } }catch(_){}
+        if(z && !z.nurTag) dienste.push({ von: z.von.getTime(), bis: z.bis.getTime(), art: b.dienstart || 'Fahrdienst', arzt: n, faelle });
       });
     }
     LS.set('fb_aerzte_historie', { am: Date.now(), namen: namen.slice(0, 40) });
     dienste.sort((a, b)=> b.bis - a.bis);
-    LS.set('fb_dienste_cache', { am: Date.now(), dienste: dienste.slice(0, 30) });
+    LS.set('fb_dienste_cache', { am: Date.now(), v: 2, dienste: dienste.slice(0, 30) });
   }catch(_){
     // nicht lesbar (z. B. offline): Zeitpunkt trotzdem merken, sonst wuerde es bei jedem Anzeigen sofort erneut versucht
     try{ const c = LS.get('fb_dienste_cache', null) || {}; LS.set('fb_dienste_cache', Object.assign({ dienste: [] }, c, { am: Date.now() })); }catch(__){}
@@ -26294,7 +26316,7 @@ function liveAutoAuffrischen(){
   if(typeof msGraphStatus === 'undefined' || msGraphStatus !== 'angemeldet') return;
   // mit Dienst-Automatik alle 15 min, sonst (nur fuer „letzter Dienst“) alle 6 h bzw. wenn noch nichts da ist
   const c0 = LS.get('fb_dienste_cache', null) || {}, alter = Date.now() - (c0.am || 0);
-  if(alter < (liveAuto() ? 15 * 60000 : (c0.dienste && c0.dienste.length ? 6 * 3600000 : 15 * 60000))) return;
+  if((c0.v === 2 || alter < 120000) && alter < (liveAuto() ? 15 * 60000 : (c0.dienste && c0.dienste.length ? 6 * 3600000 : 15 * 60000))) return;   // v2: mit Faellen
   liveFbLaeuft = true;
   const vorher = JSON.stringify(liveDienstAuto());
   liveAerzteAusFahrtenbuch().finally(()=>{
@@ -27727,6 +27749,9 @@ function designDienstHtml(info){
   // chronologisch, aeltester Fall oben (Wunsch 20.11.2026; vorher neuester oben)
   try{ faelle = standortKarteFaelle(info).slice(); }catch(_){}
   designDienstHtml.faelle = faelle;
+  // GKV-Faelle, die nur aus dem Fahrtenbuch kommen (Wunsch 10.12.2026), zaehlen in Summe, Balken und €/h mit
+  const gkvFb = faelle.filter(f=> f.art === 'gkv' && f.ausFahrtenbuch).reduce((a, f)=> a + (Number(f.euro) || 0), 0);
+  if(gkvFb) info = Object.assign({}, info, { gkv: betaRund2((Number(info.gkv) || 0) + gkvFb) });
   const p = info.pauschale ? Math.min(100, Math.round(info.gkv / info.pauschale * 1000) / 10) : 0;
   // „Fälle in diesem Dienst“: standardmaessig ausgeklappt (Wunsch 17.11.2026); Zuklappen gilt nur bis zum Neustart
   let auf = true; try{ auf = sessionStorage.getItem('dienst_liste_zu') !== '1'; }catch(_){}
