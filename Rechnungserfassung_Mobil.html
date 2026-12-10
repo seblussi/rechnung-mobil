@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-3u42RjhAq8sl28OCLacdr9hJ3moEO6VtsqYPKmklim4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Ll9tAXeZtqN2R15xFP3S5Xy89TqYjrWsoeLg092ibos=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2537,6 +2537,16 @@ try{
   .dg-buehne img{max-width:100%; max-height:100%; transform-origin:0 0; will-change:transform; -webkit-user-drag:none; pointer-events:none;}
   .dg-schnitt{position:absolute; border:2px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,.55); touch-action:none; cursor:move;}
   .dg-schnitt i{position:absolute; width:26px; height:26px; border:4px solid #fff; background:transparent;}
+  /* Kanten (Wunsch 10.12.2026): breite unsichtbare Griffleiste entlang der ganzen Kante, sichtbar ein kurzer Balken in der Mitte */
+  .dg-schnitt b{position:absolute; z-index:1;}
+  .dg-schnitt b[data-e="n"], .dg-schnitt b[data-e="s"]{left:24px; right:24px; height:26px; cursor:ns-resize;}
+  .dg-schnitt b[data-e="n"]{top:-13px;} .dg-schnitt b[data-e="s"]{bottom:-13px;}
+  .dg-schnitt b[data-e="w"], .dg-schnitt b[data-e="e"]{top:24px; bottom:24px; width:26px; cursor:ew-resize;}
+  .dg-schnitt b[data-e="w"]{left:-13px;} .dg-schnitt b[data-e="e"]{right:-13px;}
+  .dg-schnitt b::after{content:''; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff; border-radius:3px; pointer-events:none;}
+  .dg-schnitt b[data-e="n"]::after, .dg-schnitt b[data-e="s"]::after{width:30px; height:5px;}
+  .dg-schnitt b[data-e="w"]::after, .dg-schnitt b[data-e="e"]::after{width:5px; height:30px;}
+  .dg-schnitt i{z-index:2;}
   .dg-schnitt i[data-e="nw"]{left:-5px; top:-5px; border-right:0; border-bottom:0; cursor:nwse-resize;}
   .dg-schnitt i[data-e="ne"]{right:-5px; top:-5px; border-left:0; border-bottom:0; cursor:nesw-resize;}
   .dg-schnitt i[data-e="sw"]{left:-5px; bottom:-5px; border-right:0; border-top:0; cursor:nesw-resize;}
@@ -8423,14 +8433,14 @@ function dokuBildBearbeiten(blob, titel, hatOriginal){
     const drehen = async (rechts)=>{ aktuell = await leinwand((c, g, bm)=>{ c.width = bm.height; c.height = bm.width; g.translate(c.width / 2, c.height / 2); g.rotate((rechts ? 90 : -90) * Math.PI / 180); g.drawImage(bm, -bm.width / 2, -bm.height / 2); }); geaendert = true; laden(aktuell); };
     k('links').onclick = ()=> drehen(false).catch((e)=> appToastAnzeigen(e.message || String(e), 3000));
     k('rechts').onclick = ()=> drehen(true).catch((e)=> appToastAnzeigen(e.message || String(e), 3000));
-    // Zuschneiden: Rahmen mit vier Ecken, ziehen zum Verschieben
-    const modus = (an)=>{ ['links', 'rechts', 'schnitt', 'zu', 'original'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); fuss.textContent = an ? 'Ecken ziehen, Rahmen verschieben' : 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen'; };
+    // Zuschneiden: Rahmen mit vier Ecken und vier Kanten, Flaeche ziehen zum Verschieben
+    const modus = (an)=>{ ['links', 'rechts', 'schnitt', 'zu', 'original'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); fuss.textContent = an ? 'Ecken und Kanten ziehen, Fläche verschieben' : 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen'; };
     k('schnitt').onclick = ()=>{
       s = 1; tx = 0; ty = 0; anwenden();
       const ir = img.getBoundingClientRect(), br = buehne.getBoundingClientRect();
       const box = { x: ir.left - br.left, y: ir.top - br.top, w: ir.width, h: ir.height };
       const r = { x: box.x + box.w * 0.08, y: box.y + box.h * 0.08, w: box.w * 0.84, h: box.h * 0.84 };
-      const el = document.createElement('div'); el.className = 'dg-schnitt'; el.innerHTML = '<i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i>';
+      const el = document.createElement('div'); el.className = 'dg-schnitt'; el.innerHTML = '<b data-e="n"></b><b data-e="s"></b><b data-e="w"></b><b data-e="e"></b><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i>';   // Kanten zusaetzlich zu den Ecken (Wunsch 10.12.2026)
       buehne.appendChild(el); schnitt = { el, r, box }; modus(true);
       const zeichnen = ()=>{ el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; };
       zeichnen();
@@ -25107,7 +25117,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v595';
+const APP_VERSION = 'v596';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

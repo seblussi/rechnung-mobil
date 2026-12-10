@@ -57,6 +57,19 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.click('[data-dg="schnitt"]'); await p.waitForSelector('.dg-schnitt');
   const e = await p.locator('.dg-schnitt i[data-e="nw"]').boundingBox();
   await p.mouse.move(e.x + 8, e.y + 8); await p.mouse.down(); await p.mouse.move(e.x + 80, e.y + 150, { steps: 6 }); await p.mouse.up();
+  // Kanten (Wunsch 10.12.2026): rechte Kante ändert nur die Breite, untere nur die Höhe; Fläche ziehen verschiebt
+  const rahmen = ()=> p.evaluate(()=>{ const r = document.querySelector('.dg-schnitt').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+  const r0 = await rahmen();
+  const ke = await p.locator('.dg-schnitt b[data-e="e"]').boundingBox();
+  await p.mouse.move(ke.x + ke.width / 2, ke.y + ke.height / 2); await p.mouse.down(); await p.mouse.move(ke.x + ke.width / 2 - 30, ke.y + ke.height / 2 + 40, { steps: 5 }); await p.mouse.up();
+  const r1 = await rahmen();
+  const ks = await p.locator('.dg-schnitt b[data-e="s"]').boundingBox();
+  await p.mouse.move(ks.x + ks.width / 2, ks.y + ks.height / 2); await p.mouse.down(); await p.mouse.move(ks.x + ks.width / 2 + 40, ks.y + ks.height / 2 - 50, { steps: 5 }); await p.mouse.up();
+  const r2 = await rahmen();
+  await p.mouse.move(r2.x + r2.w / 2, r2.y + r2.h / 2); await p.mouse.down(); await p.mouse.move(r2.x + r2.w / 2 + 10, r2.y + r2.h / 2 + 20, { steps: 5 }); await p.mouse.up();
+  const r3 = await rahmen();
+  pr('Zuschneiden: Kanten einzeln ziehbar, Fläche verschiebt', r1.x === r0.x && r1.y === r0.y && r1.h === r0.h && Math.abs(r1.w - (r0.w - 30)) <= 1
+    && r2.w === r1.w && r2.x === r1.x && Math.abs(r2.h - (r1.h - 50)) <= 1 && r3.w === r2.w && r3.h === r2.h && (r3.x !== r2.x || r3.y !== r2.y), { r0, r1, r2, r3 });
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/39_zuschneiden.png' });
   const knoepfe = await p.evaluate(()=> ({ ok: !document.querySelector('[data-dg="ok"]').hidden, drehen: document.querySelector('[data-dg="rechts"]').hidden }));
   await p.click('[data-dg="ok"]'); await p.waitForTimeout(400);
