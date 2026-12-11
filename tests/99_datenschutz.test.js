@@ -7,7 +7,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const box = document.createElement('div'); box.innerHTML = alphaZustimmungHtml('x');
     const s = [...box.querySelectorAll('details > summary')].map((x)=> x.textContent);
     const t = alphaDatenschutzHtml();
-    return { s, inhalt: ['14 Tagen', '24 Monate', 'Stripe', 'Name zum Freischaltcode', 'Nominatim', 'Baden-Württemberg', 'eigenen OneDrive'].filter((w)=> t.indexOf(w) < 0) };
+    return { s, inhalt: ['sebastian.fried@yahoo.de', '77933 Lahr', '14 Tagen', '24 Monate', 'Stripe', 'Name zum Freischaltcode', 'Nominatim', 'Baden-Württemberg', 'eigenen OneDrive'].filter((w)=> t.indexOf(w) < 0) };
   });
   pr('Zustimmungsfenster: Datenschutzerklärung direkt unter den Bedingungen', d.s.length === 2 && /Nutzungsbedingungen/.test(d.s[0]) && /Datenschutzerklärung/.test(d.s[1]), d.s);
   pr('Datenschutzerklärung nennt IP 14 Tage, Statistik 24 Monate, Zahlungen, Name zum Code, Kartendienste, Aufsichtsbehörde, eigenes OneDrive', !d.inhalt.length, d.inhalt);
