@@ -39,8 +39,14 @@ module.exports = async ({ browser, basis, pr })=>{
   let s = null; await p.evaluate(()=> dokuDb.aufraeumen()); s = await stand(p);
   pr('nach dem Start: alle Fotos verschlüsselt', Object.keys(s).length === 3 && Object.values(s).every((x)=> x.startsWith('verschlüsselt')), s);
   pr('Foto bleibt lesbar (JPEG)', await p.evaluate(async ()=>{ const b = await dokuDb.holen('Dneu/foto_01.jpg'); const u = new Uint8Array(await b.arrayBuffer()); return b.type === 'image/jpeg' && u[0] === 0xFF && u[1] === 0xD8; }));
+  // Wunsch 11.12.2026: Fotos bleiben als Kopie auf dem Geraet; nur mit „älter als 2 Jahre freigeben“ (Standard an) werden
+  // hochgeladene Fotos geloescht, deren Aufnahme mehr als 2 Jahre zurueckliegt
   await p.evaluate(()=> dokuDb.aufraeumen()); await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 4 * 86400000)); s = await stand(p);
-  pr('nach 4 Tagen: hochgeladenes Foto gelöscht, nicht hochgeladenes und unbekanntes bleiben', !s.Dalt && s.Dneu === 'verschlüsselt' && s.Dwaise === 'verschlüsselt', s);
+  pr('nach 4 Tagen: alle Fotos bleiben auf dem Gerät', s.Dalt && s.Dneu === 'verschlüsselt' && s.Dwaise === 'verschlüsselt', s);
+  await p.evaluate(()=>{ const e = ladeEinstellungen(); e.geraetFreigabe2J = false; speichereEinstellungen(e); }); await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 3 * 365 * 86400000)); s = await stand(p);
+  pr('Freigabe aus: auch nach 3 Jahren bleibt alles', s.Dalt && s.Dneu === 'verschlüsselt' && s.Dwaise === 'verschlüsselt', s);
+  await p.evaluate(()=>{ const e = ladeEinstellungen(); e.geraetFreigabe2J = true; speichereEinstellungen(e); }); await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 3 * 365 * 86400000)); s = await stand(p);
+  pr('Freigabe an, nach 3 Jahren: hochgeladenes Foto freigegeben, nicht hochgeladenes und unbekanntes bleiben', !s.Dalt && s.Dneu === 'verschlüsselt' && s.Dwaise === 'verschlüsselt', s);
   // Hochladen
   await p.evaluate(()=>{ window.msGraphTokenHolen = async ()=> 'testtoken'; try{ msGraphStatus = 'angemeldet'; }catch(_){} });
   const hoch = await p.evaluate(async ()=>{ try{ await dokuHochladen(dokuLaden('Dneu')); return dokuLaden('Dneu').fotos[0].oben === true; }catch(e){ return String(e.message || e); } });
@@ -48,7 +54,9 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 1 * 86400000)); s = await stand(p);
   pr('1 Tag nach dem Hochladen: Kopie noch da', s.Dneu === 'verschlüsselt, im OneDrive', s);
   await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 4 * 86400000)); s = await stand(p);
-  pr('4 Tage nach dem Hochladen: Kopie gelöscht', !s.Dneu, s);
+  pr('4 Tage nach dem Hochladen: Kopie bleibt (Lese-Kopie)', s.Dneu === 'verschlüsselt, im OneDrive', s);
+  await p.evaluate(()=> dokuDb.aufraeumen(Date.now() + 3 * 365 * 86400000)); s = await stand(p);
+  pr('nach mehr als 2 Jahren: Kopie freigegeben', !s.Dneu, s);
   pr('Anzeige: Foto wird bei Bedarf aus dem OneDrive nachgeladen und wieder verschlüsselt abgelegt', await p.evaluate(async ()=>{ const d = dokuLaden('Dneu'); const b = await dokuFotoBlob(d, d.fotos[0]); return !!b && b.size > 100; }) && (await stand(p)).Dneu === 'verschlüsselt, im OneDrive');
   pr('keine Skriptfehler', p.fehler.length === 0, p.fehler.slice(0, 3));
   await p.context().close();
