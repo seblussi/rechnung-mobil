@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-H0ULD7OYf5D62e2L16tbVnsogQonntTzVX4QDpOVPjA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-qtKk1nEFULKUuGHcq5IWtwXVAqMJIJ5tZTJgw+D3XGg=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11100,7 +11100,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
   zip.file('word/document.xml', doc);
 
   // Lage des GiroCodes (Wunsch 21.11.2026, zur Auswahl): rechts (neben dem Absatz), links, mitte (unter dem Absatz), fuss (Fusszeile rechts)
-  const qrLage = qrModus === 'fliessend' ? 'fliessend' : ((typeof ladeEinstellungen === 'function' && (ladeEinstellungen() || {}).rechnungQrLage) || 'rechts');
+  const qrLage = qrModus === 'fliessend' ? 'fliessend' : ((typeof ladeEinstellungen === 'function' && (ladeEinstellungen() || {}).rechnungQrLage) || 'fussmitte');   // Standard seit 11.12.2026: Fusszeile Mitte
   // Kopf-/Fusszeilen
   for(const name of Object.keys(zip.files)){
     if(/^word\/(footer|header)\d+\.xml$/.test(name)){
@@ -22208,6 +22208,21 @@ function rdFussBuendig(x, lage){
       x = x.slice(0, i) + '<w:p><w:pPr><w:spacing w:before="0" w:after="80"/><w:ind w:left="142"/></w:pPr>' + runs + '</w:p>' + x.slice(i);
     }
   }
+  if(lage === 'fussmitte'){
+    // Wunsch 11.12.2026 (Standard): Empfaenger in die Bankdaten direkt ueber die IBAN, rechte Spalte bleibt frei
+    const absaetze = x.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [];
+    const txt = (q)=> rdAbsatzText(q).trim();
+    const emp = absaetze.find((q)=> /^Empf(ä|&#228;)nger:/.test(txt(q)));
+    const lab = absaetze.find((q)=> txt(q) === 'IBAN:');
+    const li = lab ? absaetze.indexOf(lab) : -1;
+    const wert = li >= 0 ? absaetze.slice(li + 1).find((q)=> /^[A-Z]{2}\d{2}(\s?[0-9A-Z]{1,4})+$/.test(txt(q))) : null;
+    const name = emp ? txt(emp).replace(/^Empf(ä|&#228;)nger:\s*/, '') : '';
+    if(emp && lab && wert && name){
+      x = x.replace(emp, '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:p>')
+           .replace(lab, docxAbsatzMitText(lab, 'Empfänger:') + lab)
+           .replace(wert, docxAbsatzMitText(wert, name) + wert);
+    }
+  }
   if(lage === 'fusslinks' || lage === 'fussmitte'){
     // eigene Spalte fuer den QR-Code; Summe bleibt 9639
     // Empfaenger-Spalte gibt 700 ab, damit die IBAN in einer Zeile bleibt
@@ -25577,7 +25592,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v616';
+const APP_VERSION = 'v617';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
