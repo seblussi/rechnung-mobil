@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="5974eadd8b0f"
+CODE_STAND="ac795e1d8fa4"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -324,6 +324,7 @@ app.timer('sicherung', {
     if (!process.env.KONTO_SPEICHER) return;
     try { await kern.zugriffeAufraeumen(); } catch (e) { context.log('Zugriffe: Aufraeumen fehlgeschlagen'); }
     try { await kern.statistikAufraeumen((t) => context.log(t)); } catch (e) { context.log('Statistik: Aufraeumen fehlgeschlagen'); }
+    try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {
       const sp = require('../speicher');
       const alle = await sp.tabelle(process.env.KONTO_SPEICHER, 'buchungen').alle();
@@ -934,6 +935,66 @@ function erstelleKern(deps) {
         await proSchreiben(kid, { testStart: new Date(jetzt()).toISOString() });
         return json(200, cors, { ok: true, pro: await proStand(kid) });
       }
+      if (aktion === 'abo-start' && daten.zahlart === 'paypal') {
+        // Wunsch 11.12.2026: Abo auch mit PayPal -- wie beim automatischen Aufladen: einmal bei PayPal zustimmen (Tresor),
+        // danach bucht der Server zu jeder Laufzeit selbst ab (taeglicher Lauf, aboPaypalVerlaengern)
+        if (!paypalAn()) return json(400, cors, { status: 400, message: 'PayPal ist hier nicht eingerichtet.' });
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
+        const takt = String(daten.takt || '');
+        if (!ABO_TAKTE[takt]) return json(400, cors, { status: 400, message: 'Laufzeit nicht erlaubt.' });
+        const zurueck = String(daten.zurueck || '').split('#')[0];
+        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        const z = await proLesen(kid);
+        if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
+        const basis = zurueck.split('?')[0], t = ABO_TAKTE[takt];
+        const st = await paypalAnfrage('/v3/vault/setup-tokens', 'POST', { payment_source: { paypal: {
+          description: 'Pro-Abo (' + t.name + ', ' + (aboPreise()[takt] / 100).toFixed(2).replace('.', ',') + ' €) – verlängert sich automatisch, kündbar zum Ende der Laufzeit in der App',
+          usage_type: 'MERCHANT', customer_type: 'CONSUMER', permit_multiple_payment_tokens: false, usage_pattern: 'SUBSCRIPTION_PREPAID',
+          experience_context: { return_url: basis + '?konto=paypal-abo', cancel_url: basis + '#konto-abgebrochen', locale: 'de-DE', shipping_preference: 'NO_SHIPPING', brand_name: (firma().name || 'Pro-Abo').slice(0, 127) }
+        } } }, 'abo-' + kid.slice(0, 16) + '-' + jetzt());
+        const link = st.j && Array.isArray(st.j.links) && st.j.links.find((l) => l.rel === 'approve');
+        if (!st.ok || !st.j || !st.j.id || !link) { log('PayPal: Abo-Einrichtung nicht angelegt (' + st.status + ')'); return json(502, cors, { status: 502, message: 'PayPal gerade nicht erreichbar.' }); }
+        await proSchreiben(kid, { ppAboSetup: st.j.id, ppAboTakt: takt });
+        return json(200, cors, { url: link.href });
+      }
+      if (aktion === 'paypal-abo-abschluss') {
+        if (!paypalAn()) return json(400, cors, { status: 400, message: 'PayPal ist nicht eingerichtet.' });
+        const z = await proLesen(kid);
+        if (!z.ppAboSetup) return json(409, cors, { status: 409, message: 'Keine PayPal-Einrichtung offen.', pro: await proStand(kid) });
+        if (daten.setup && String(daten.setup) !== z.ppAboSetup) return json(403, cors, { status: 403, message: 'Diese Einrichtung gehört nicht zu diesem Konto.' });
+        if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
+        const tk = await paypalAnfrage('/v3/vault/payment-tokens', 'POST', { payment_source: { token: { id: z.ppAboSetup, type: 'SETUP_TOKEN' } } }, 'token-' + z.ppAboSetup);
+        const pp = tk.j && tk.j.payment_source && tk.j.payment_source.paypal;
+        if (!tk.ok || !tk.j || !tk.j.id) { log('PayPal: Abo-Tresor-Abschluss fehlgeschlagen (' + tk.status + ')'); return json(409, cors, { status: 409, message: 'PayPal hat die Einrichtung nicht bestätigt.' }); }
+        const payer = String((pp && pp.payer_id) || '');
+        const pr = await zahlungPruefen(kid, 'paypal', payer);
+        if (pr.erstatten) {
+          await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(tk.j.id), 'DELETE');
+          await proSchreiben(kid, { ppAboSetup: '' });
+          return json(403, cors, { status: 403, message: 'Dieses Konto bzw. PayPal-Konto ist gesperrt.' });
+        }
+        const takt = ABO_TAKTE[z.ppAboTakt] ? z.ppAboTakt : 'monat';
+        const mail = String((pp && pp.email_address) || '');
+        // laufender 30-Tage-Test: erste Zahlung erst an dessen Ende
+        const testBis = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
+        await proSchreiben(kid, { aboSub: 'pp-' + tk.j.id, aboArt: 'paypal', aboVault: tk.j.id, aboPayer: payer, aboKonto: mail ? mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '',
+          aboTakt: takt, aboKuendigt: false, aboFehl: 0, ppAboSetup: '', aboStatus: testBis > jetzt() ? 'trialing' : 'neu', aboBis: testBis > jetzt() ? new Date(testBis).toISOString() : new Date(jetzt()).toISOString() });
+        await aboVerlauf(kid, 'abgeschlossen', { takt, test: env.PAYPAL_MODUS !== 'live' });
+        if (!(testBis > jetzt())) {
+          const ok = await aboPaypalAbbuchen(kid, log);
+          if (!ok) return json(402, cors, { status: 402, message: 'PayPal hat die erste Abo-Zahlung abgelehnt. Es wurde nichts abgebucht.', pro: await proStand(kid) });
+        }
+        return json(200, cors, { ok: true, pro: await proStand(kid) });
+      }
+      // PayPal-Abo selbst kuendigen bzw. Kuendigung zuruecknehmen (Stripe-Abos ueber das Kundenportal)
+      if (aktion === 'abo-kuendigen' || aktion === 'abo-fortsetzen') {
+        const z = await proLesen(kid);
+        if (z.aboArt !== 'paypal' || !aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto gibt es kein PayPal-Abo.' });
+        const k = aktion === 'abo-kuendigen';
+        await proSchreiben(kid, { aboKuendigt: k });
+        await aboVerlauf(kid, k ? 'gekündigt' : 'fortgesetzt', { takt: z.aboTakt, bis: z.aboBis, test: env.PAYPAL_MODUS !== 'live' });
+        return json(200, cors, { ok: true, pro: await proStand(kid) });
+      }
       if (aktion === 'abo-start') {
         if (!stripeAn()) return json(400, cors, { status: 400, message: 'Das Abo ist hier nicht eingerichtet.' });
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
@@ -960,6 +1021,7 @@ function erstelleKern(deps) {
       }
       if (aktion === 'abo-verwalten') {
         const z = await proLesen(kid);
+        if (z.aboArt === 'paypal') return json(409, cors, { status: 409, message: 'Dein Abo läuft über PayPal – kündigen direkt in der App.' });
         if (!z.aboKunde) return json(409, cors, { status: 409, message: 'Für dieses Konto gibt es kein Abo.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
         if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
@@ -1499,6 +1561,18 @@ function erstelleKern(deps) {
     const c = await paypalAnfrage('/v2/payments/captures/' + capture, 'GET');
     if (!c.ok || !c.j) { log('PayPal: Zahlung zur Rueckbuchung nicht abrufbar (' + c.status + ')'); return { status: 500, body: 'spaeter erneut' }; }
     const kid = String(c.j.custom_id || '');
+    if (/^abo:[0-9a-f]{64}$/.test(kid)) {
+      // Abo-Zahlung (Wunsch 11.12.2026): Konflikt/Rueckbuchung beendet das PayPal-Abo; das Guthaben bleibt unberuehrt
+      if (t === 'CUSTOMER.DISPUTE.CREATED' || t === 'PAYMENT.CAPTURE.REVERSED') {
+        const ak = kid.slice(4), z = await proLesen(ak);
+        if (z.aboArt === 'paypal' && z.aboStatus !== 'canceled') {
+          if (z.aboVault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(z.aboVault), 'DELETE');
+          await proSchreiben(ak, { aboStatus: 'canceled', aboVault: '', aboBis: new Date(jetzt()).toISOString() });
+          await aboVerlauf(ak, 'beendet (Rückbuchung)', { takt: z.aboTakt, test: env.PAYPAL_MODUS !== 'live' });
+        }
+      }
+      return { status: 200, body: 'ok' };
+    }
     if (!/^[0-9a-f]{64}$/.test(kid)) return { status: 200, body: 'ohne Konto' };
     const test = env.PAYPAL_MODUS !== 'live', ref = zahlRef('pp|' + capture);
     try {
@@ -1529,7 +1603,7 @@ function erstelleKern(deps) {
     const vorgabe = z.vorgabe === 'pro' || z.vorgabe === 'basis' ? z.vorgabe : '';
     const abo = aboAktiv(z);
     return { stufe: vorgabe || (abo ? 'pro' : test ? 'test' : 'basis'), vorgabe, testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE(),
-      abo: z.aboSub ? { takt: z.aboTakt || '', status: z.aboStatus || '', bis: z.aboBis || '', kuendigt: !!z.aboKuendigt, aktiv: abo } : null };
+      abo: z.aboSub ? { takt: z.aboTakt || '', status: z.aboStatus || '', bis: z.aboBis || '', kuendigt: !!z.aboKuendigt, aktiv: abo, art: z.aboArt === 'paypal' ? 'paypal' : 'stripe', konto: z.aboArt === 'paypal' ? z.aboKonto || '' : '' } : null };
   }
   // ---------- Pro-Abo ueber Stripe (Wunsch 08.12.2026): Monat 5 EUR, Quartal 13,50 EUR, Jahr 50 EUR (+3 Freibriefe je Abo-Jahr) ----------
   const ABO_TAKTE = { monat: { interval: 'month', anzahl: 1, name: 'monatlich' }, quartal: { interval: 'month', anzahl: 3, name: 'vierteljährlich' }, jahr: { interval: 'year', anzahl: 1, name: 'jährlich' } };
@@ -1539,11 +1613,79 @@ function erstelleKern(deps) {
     if (!z || !z.aboSub) return false;
     const bis = z.aboBis ? Date.parse(z.aboBis) : 0;
     if (z.aboStatus === 'active' || z.aboStatus === 'trialing') return !bis || jetzt() < bis + 864e5;
+    if (z.aboStatus === 'neu') return jetzt() < bis + 864e5;   // PayPal: erste Zahlung laeuft gerade
     if (z.aboStatus === 'past_due') return !!bis && jetzt() < bis + 3 * 864e5;
     return false;
   }
   async function aboVerlauf(kid, was, z) {
     try { await speicher().anlegen({ partitionKey: 'aboverlauf', rowKey: kid.slice(0, 24) + '-' + jetzt() + '-' + Math.floor(Math.random() * 1e6), art: 'abo', konto: kid, was, takt: z.takt || '', bis: z.bis || '', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!z.test }); } catch (_) {}
+  }
+  // ---------- PayPal-Abo (Wunsch 11.12.2026): Abbuchung ueber den PayPal-Tresor, Verlaengerung im taeglichen Lauf ----------
+  function aboPlus(iso, takt) {
+    const d = new Date(Date.parse(iso) || jetzt()), t = ABO_TAKTE[takt] || ABO_TAKTE.monat;
+    const tag = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + (t.interval === 'year' ? 12 : t.anzahl));
+    d.setUTCDate(Math.min(tag, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+    return d.toISOString();
+  }
+  async function aboPaypalAbbuchen(kid, log) {
+    const z = await proLesen(kid);
+    if (z.aboArt !== 'paypal' || !z.aboVault) return false;
+    const takt = ABO_TAKTE[z.aboTakt] ? z.aboTakt : 'monat', preis = aboPreise()[takt], test = env.PAYPAL_MODUS !== 'live';
+    // Beginn der neuen Laufzeit: bisheriges Ende (bzw. jetzt bei der ersten Zahlung)
+    const von = z.aboStatus === 'neu' || !z.aboBis ? new Date(jetzt()).toISOString() : z.aboBis, bis = aboPlus(von, takt);
+    const p = await paypalAnfrage('/v2/checkout/orders', 'POST', {
+      intent: 'CAPTURE',
+      purchase_units: [{ custom_id: 'abo:' + kid, description: 'Pro-Abo (' + ABO_TAKTE[takt].name + ') bis ' + bis.slice(0, 10), amount: { currency_code: 'EUR', value: (preis / 100).toFixed(2) } }],
+      payment_source: { paypal: { vault_id: z.aboVault, stored_credential: { payment_initiator: 'MERCHANT', usage: 'SUBSEQUENT', usage_pattern: 'SUBSCRIPTION_PREPAID' } } }
+    }, 'abo-' + kid.slice(0, 16) + '-' + von.slice(0, 10) + '-' + (+z.aboFehl || 0));   // je Laufzeit und Versuch hoechstens einmal
+    let fertig = p.ok && p.j && p.j.status === 'COMPLETED' ? p.j : null;
+    if (!fertig && p.ok && p.j && p.j.id && (p.j.status === 'APPROVED' || p.j.status === 'CREATED')) {
+      const c = await paypalAnfrage('/v2/checkout/orders/' + p.j.id + '/capture', 'POST', {}, 'erfassen-' + p.j.id);
+      if (c.ok && c.j && c.j.status === 'COMPLETED') fertig = c.j;
+    }
+    const cap = fertig && ((((fertig.purchase_units || [])[0] || {}).payments || {}).captures || []).find((x) => x.status === 'COMPLETED');
+    if (!cap) {
+      const code = (p.j && (p.j.name || (p.j.details && p.j.details[0] && p.j.details[0].issue))) || (p.j && p.j.status) || '';
+      log('PayPal: Abo-Zahlung fehlgeschlagen (' + p.status + ' ' + code + ')');
+      const fehl = (+z.aboFehl || 0) + 1;
+      // erste Zahlung abgelehnt -> kein Abo; Verlaengerung abgelehnt -> 3 Tage Kulanz (past_due), dann Ende
+      if (z.aboStatus === 'neu') { await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(z.aboVault), 'DELETE'); await proSchreiben(kid, { aboStatus: 'canceled', aboVault: '', aboFehl: fehl }); }
+      else await proSchreiben(kid, { aboStatus: 'past_due', aboFehl: fehl });
+      await aboVerlauf(kid, 'zahlung abgelehnt', { takt, bis: z.aboBis, test });
+      return false;
+    }
+    const pr = await zahlungPruefen(kid, 'paypal', z.aboPayer || '');
+    if (pr.erstatten) {
+      await paypalAnfrage('/v2/payments/captures/' + cap.id + '/refund', 'POST', {}, 'erstatten-' + cap.id);
+      await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(z.aboVault), 'DELETE');
+      await proSchreiben(kid, { aboStatus: 'canceled', aboVault: '' });
+      return false;
+    }
+    await proSchreiben(kid, { aboStatus: 'active', aboBis: bis, aboFehl: 0 });
+    await aboVerlauf(kid, 'bezahlt', { takt, bis, test });
+    const n = aboPreise().freibriefeJahr;
+    if (takt === 'jahr' && n > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-abo-' + zahlRef('pp|' + cap.id), art: 'abo-frei', betrag: 0, briefe: n, bis, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test });
+    return true;
+  }
+  // taeglich: faellige PayPal-Abos verlaengern (ab 1 Tag vor Laufzeitende), gekuendigte bzw. nicht bezahlte beenden
+  async function aboPaypalVerlaengern(log) {
+    log = log || (() => {});
+    if (!paypalAn()) return { verlaengert: 0, beendet: 0 };
+    let verlaengert = 0, beendet = 0;
+    for (const z of await speicher().partition('pro')) {
+      if (z.aboArt !== 'paypal' || !z.aboVault || !/^(active|trialing|past_due)$/.test(z.aboStatus || '')) continue;
+      const kid = z.rowKey, bis = Date.parse(z.aboBis) || 0;
+      if (z.aboKuendigt || (z.aboStatus === 'past_due' && jetzt() > bis + 3 * 864e5)) {
+        if (jetzt() < bis + (z.aboKuendigt ? 0 : 3 * 864e5)) continue;
+        await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(z.aboVault), 'DELETE');
+        await proSchreiben(kid, { aboStatus: 'canceled', aboVault: '' });
+        await aboVerlauf(kid, 'beendet', { takt: z.aboTakt, bis: z.aboBis, test: env.PAYPAL_MODUS !== 'live' });
+        beendet++; continue;
+      }
+      if (bis - jetzt() > 864e5) continue;
+      try { if (await aboPaypalAbbuchen(kid, log)) verlaengert++; } catch (_) { log('PayPal: Abo-Verlaengerung fehlgeschlagen'); }
+    }
+    return { verlaengert, beendet };
   }
   async function aboKontoVonSub(subId, meta) {
     const kid = String((meta && meta.konto) || '');
@@ -1952,7 +2094,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
@@ -2012,7 +2154,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '5974eadd8b0f' };
+module.exports = { code: 'ac795e1d8fa4' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

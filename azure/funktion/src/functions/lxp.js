@@ -43,6 +43,7 @@ app.timer('sicherung', {
     if (!process.env.KONTO_SPEICHER) return;
     try { await kern.zugriffeAufraeumen(); } catch (e) { context.log('Zugriffe: Aufraeumen fehlgeschlagen'); }
     try { await kern.statistikAufraeumen((t) => context.log(t)); } catch (e) { context.log('Statistik: Aufraeumen fehlgeschlagen'); }
+    try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {
       const sp = require('../speicher');
       const alle = await sp.tabelle(process.env.KONTO_SPEICHER, 'buchungen').alle();
