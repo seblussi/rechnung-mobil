@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-nMkeRjDU7FWZs1GpYvFs/Z1lxniU2n5xVKMkmHlX+SQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-H0ULD7OYf5D62e2L16tbVnsogQonntTzVX4QDpOVPjA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -10987,13 +10987,27 @@ function rdAbsatzText(p){
   return (p.match(/<w:t(?: [^>]*)?>[^<]*<\/w:t>/g) || []).map(t=> t.replace(/<[^>]+>/g,'')).join('')
     .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&amp;/g,'&');
 }
-function rdPlatzhalterInXml(xml, platzhalter){
+// Platzhalter ersetzen -- wasserdicht (Wunsch 11.12.2026): alle Kuerzel in EINEM Durchgang, eingesetzte Werte werden nie
+// erneut durchsucht (Nachname „RENUMAN“ bekommt keine Rechnungsnummer), und ein Kuerzel zaehlt nur als ganzes Wort
+// („DATEN“ ist nicht „DATE“). Laengere Kuerzel zuerst (BANAME vor ANAME). opt.ganzerAbsatz: nur Absaetze, deren Text
+// genau dem Kuerzel entspricht (Ueberschrift „Privatrechnung“, Zeile „Datum: …“).
+function rdTextErsetzen(text, platzhalter, opt){
+  text = String(text);
+  const werte = new Map(); platzhalter.forEach(([k, v])=>{ if(k && !werte.has(k)) werte.set(k, v == null ? '' : String(v)); });
+  if(!werte.size) return text;
+  if(opt && opt.ganzerAbsatz){ const t = text.trim(); return werte.has(t) ? text.replace(t, werte.get(t)) : text; }
+  const W = 'A-Za-z0-9ÄÖÜäöüß';
+  const muster = [...werte.keys()].sort((a, b)=> b.length - a.length).map((k)=>
+    (new RegExp('^[' + W + ']').test(k) ? '(?<![' + W + '])' : '') + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (new RegExp('[' + W + ']$').test(k) ? '(?![' + W + '])' : ''));
+  return text.replace(new RegExp(muster.join('|'), 'g'), (m)=> werte.get(m));
+}
+function rdPlatzhalterInXml(xml, platzhalter, opt){
   return xml.replace(RD_ABSATZ_RE, (p)=>{
     if(/\/>$/.test(p) && !/<\/w:p>$/.test(p)) return p; // leerer Absatz
     if(/<w:object|<w:drawing|<w:fldChar|<w:instrText|<w:txbxContent/.test(p)) return p;
     const alt = rdAbsatzText(p);
     let neu = alt;
-    platzhalter.forEach(([k, v])=>{ if(neu.indexOf(k) >= 0) neu = neu.split(k).join(v); });
+    neu = rdTextErsetzen(alt, platzhalter, opt);
     if(neu === alt) return p;
     const kopfEnde = p.indexOf('>') + 1;
     const pTag = p.slice(0, kopfEnde);
@@ -11079,8 +11093,9 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
       return p;
     });
   }
+  // Zahlungstext der Vorlage zuerst tauschen -- noch bevor Patientendaten im Dokument stehen
+  if(daten.art === 'ls' || daten.art === 'pt') doc = rdPlatzhalterInXml(doc, [[ZAHLUNGSTEXT_PT, ZAHLUNGSTEXT_30], [ZAHLUNGSTEXT_LS, ZAHLUNGSTEXT_30]], { ganzerAbsatz: true });
   doc = rdPlatzhalterInXml(doc, platzhalterKoerper);
-  if(daten.art === 'ls' || daten.art === 'pt'){ const z30 = rdPlatzhalterInXml(doc, [[ZAHLUNGSTEXT_PT, ZAHLUNGSTEXT_30]]); doc = z30 !== doc ? z30 : rdPlatzhalterInXml(doc, [[ZAHLUNGSTEXT_LS, ZAHLUNGSTEXT_30]]); }
   if(daten.art === 'ls' && !String(daten.bname || '').trim()) doc = rdAbsatzEntfernen(doc, 'c/o Bestattungsinstitut');
   zip.file('word/document.xml', doc);
 
@@ -11102,7 +11117,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
   // dc:subject gebunden -- Word zeigt beim Oeffnen den Wert von dort an.
   if(zip.file('docProps/core.xml')){
     let core = await zip.file('docProps/core.xml').async('string');
-    platzhalterKoerper.forEach(([k, v])=>{ core = core.split(k).join(rdXml(String(v).replace(/[\r\n\u000b]+/g, ' '))); });
+    core = rdTextErsetzen(core, platzhalterKoerper.map(([k, v])=> [k, rdXml(String(v).replace(/[\r\n\u000b]+/g, ' '))]));
     core = core.replace(/<dcterms:modified([^>]*)>[^<]*<\/dcterms:modified>/, `<dcterms:modified$1>${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:modified>`);
     zip.file('docProps/core.xml', core);
   }
@@ -14869,7 +14884,7 @@ async function betaMahnungErstellen(e){
     const morgen = betaMorgenText();
     const text = betaMahnungZahlungstext(nr, origDatum, vorige);
     const warnungen = [];
-    let neu = rdPlatzhalterInXml(xml, [['Privatrechnung', nr + '. Erinnerung']]);
+    let neu = rdPlatzhalterInXml(xml, [['Privatrechnung', nr + '. Erinnerung']], { ganzerAbsatz: true });
     if(neu === xml) warnungen.push('Die Überschrift „Privatrechnung“ wurde nicht gefunden.');
     const vorZahlung = neu;
     neu = rdPlatzhalterInXml(neu, [[ZAHLUNGSTEXT_30, text], [ZAHLUNGSTEXT_PT, text], [ZAHLUNGSTEXT_LS, text]]);
@@ -14879,7 +14894,7 @@ async function betaMahnungErstellen(e){
       [ZAHLUNGSTEXT_30, ZAHLUNGSTEXT_PT, ZAHLUNGSTEXT_LS].forEach(k=>{ const re = new RegExp('<w:t(?: [^>]*)?>' + rdXml(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</w:t>', 'g'); neu = neu.replace(re, ()=> ersatz); });
     }
     if(neu === vorZahlung) warnungen.push('Der Zahlungstext wurde nicht im erwarteten Wortlaut gefunden – bitte in der Erinnerung prüfen.');
-    if(origDatum) neu = rdPlatzhalterInXml(neu, [['Datum: ' + origDatum, 'Datum: ' + morgen]]);
+    if(origDatum) neu = rdPlatzhalterInXml(neu, [['Datum: ' + origDatum, 'Datum: ' + morgen]], { ganzerAbsatz: true });
     else warnungen.push('Das Rechnungsdatum („Datum:“) wurde nicht gefunden.');
     neu = await mahngebuehrAnwenden(zip, neu, xml, nr, e, warnungen);
     zip.file('word/document.xml', neu);
@@ -14974,7 +14989,7 @@ async function betaZweiteAdresseErstellen(e){
     const warnungen = [];
     const morgen = betaMorgenText();
     const origDatum = docxDatumFinden(neu);
-    if(origDatum) neu = rdPlatzhalterInXml(neu, [['Datum: ' + origDatum, 'Datum: ' + morgen]]);
+    if(origDatum) neu = rdPlatzhalterInXml(neu, [['Datum: ' + origDatum, 'Datum: ' + morgen]], { ganzerAbsatz: true });
     else warnungen.push('Das Rechnungsdatum („Datum:“) wurde nicht gefunden.');
     zip.file('word/document.xml', neu);
     const blob = await zip.generateAsync({ type:'blob', compression:'DEFLATE', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
@@ -24691,7 +24706,7 @@ async function aerzteDocxErzeugen(vorlage, daten){
   }
   if(zip.file('docProps/core.xml')){
     let core = await zip.file('docProps/core.xml').async('string');
-    ph.forEach(([k, v])=>{ core = core.split(k).join(rdXml(String(v).replace(/[\r\n\u000b]+/g, ' '))); });
+    core = rdTextErsetzen(core, ph.map(([k, v])=> [k, rdXml(String(v).replace(/[\r\n\u000b]+/g, ' '))]));
     zip.file('docProps/core.xml', core);
   }
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
@@ -25562,7 +25577,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v615';
+const APP_VERSION = 'v616';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
