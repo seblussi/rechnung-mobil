@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-nJOBJiJtkxhUJtZ4sIg62lVo6MV2DG+Cw6usds9fals=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-FaxJx/3deqseHyha/eXi6VMCATRlEXg97SGly+2SFmY=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11229,7 +11229,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
   zip.file('word/document.xml', doc);
 
   // Lage des GiroCodes (Wunsch 21.11.2026, zur Auswahl): rechts (neben dem Absatz), links, mitte (unter dem Absatz), fuss (Fusszeile rechts)
-  const qrLage = qrModus === 'fliessend' ? 'fliessend' : ((typeof ladeEinstellungen === 'function' && (ladeEinstellungen() || {}).rechnungQrLage) || 'fusslinks');   // Standard seit 11.12.2026: Fusszeile links vor den Bankdaten
+  const qrLage = qrModus === 'fliessend' ? 'fliessend' : ((typeof ladeEinstellungen === 'function' && (ladeEinstellungen() || {}).rechnungQrLage) || 'fusszentriert');   // Standard seit 11.12.2026: Block aus QR-Code und Bankdaten mittig in der Fusszeile
   // Kopf-/Fusszeilen
   for(const name of Object.keys(zip.files)){
     if(/^word\/(footer|header)\d+\.xml$/.test(name)){
@@ -22311,7 +22311,7 @@ async function girocodePng(text, ohneText){
     }
   }
   const blob = await new Promise(ok=> c.toBlob(ok, 'image/png'));
-  return { daten: new Uint8Array(await blob.arrayBuffer()), hoeheZuBreite: c.height / c.width };
+  return { daten: new Uint8Array(await blob.arrayBuffer()), hoeheZuBreite: c.height / c.width, quadratOben: rand * m / c.height, quadratHoehe: n * m / c.height };   // sichtbares Quadrat (ohne Ruhezone/Beschriftung), Anteil der Bildhoehe
 }
 // QR-Bild schwebend unten rechts auf der Seite, knapp ueber der Bankverbindung (Fusszeile);
 // verankert am Absatz "Ich bitte Sie ... zu ueberweisen" (sonst am letzten Textabsatz)
@@ -22341,7 +22341,7 @@ async function rdFussAufFolgeseiten(zip){
 // schmaler. mitEmpfaenger: "Empfaenger: …" als eigene Zeile knapp ueber die Bankdaten (rechte Spalte wird frei).
 // Wunsch 11.12.2026: QR-Code links, daneben Empfaenger / (kleiner Abstand) / IBAN / BIC / Bankname -- die Textzeilen
 // verteilen sich genau ueber die Hoehe des QR-Codes (symmetrisch). zentriert: der Block aus QR und Text mittig.
-function rdFussBlockOrdnen(fx, hoeheTw, zentriert){
+function rdFussBlockOrdnen(fx, hoeheTw, zentriert, quadrat){
   const tbl = (fx.match(/<w:tbl>[\s\S]*?<\/w:tbl>/g) || []).find((t)=> /IBAN:/.test(t) && /<w:drawing>/.test(t)); if(!tbl) return fx;
   const zellen = tbl.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || []; if(zellen.length < 3) return fx;
   const abs = (c)=> c.match(/<w:p[ >][\s\S]*?<\/w:p>/g) || [];
@@ -22349,13 +22349,19 @@ function rdFussBlockOrdnen(fx, hoeheTw, zentriert){
   const ord = ['Empf', 'IBAN', 'BIC', 'Bank'];
   const rang = (p)=>{ const t = rdAbsatzText(p).trim(); const i = ord.findIndex((o)=> t.indexOf(o) === 0); return i < 0 ? 9 : i; };
   const idx = L.map((p, i)=> i).sort((a, b)=> rang(L[a]) - rang(L[b]));
-  const luecke = 90, n = L.length, zeile = Math.max(200, Math.floor((hoeheTw - luecke) / n));
+  // Wunsch 11.12.2026: Textblock genau so hoch wie das sichtbare QR-Quadrat (Oberkante der ersten Zeile = Oberkante des
+  // Quadrats, Grundlinie der letzten Zeile = Unterkante des Quadrats); Zeilen mit fester Hoehe, Zellen oben ausgerichtet.
+  const luecke = 90, n = L.length;
+  const szM = (zellen[2].match(/<w:sz w:val="(\d+)"/) || [])[1], S = (szM ? +szM : 20) * 10;   // Schriftgroesse in Twips
+  const q = quadrat || { oben: 0, hoehe: hoeheTw };
+  const zeile = Math.max(200, Math.round((q.hoehe - luecke - 0.72 * S) / Math.max(1, n - 1)));
+  const vor = Math.max(0, Math.round(q.oben - zeile + 0.93 * S));
   const runs = (p)=> (p.match(/<w:r[ >][\s\S]*?<\/w:r>/g) || []).join('');
-  const pp = (p, k, rechts)=> '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (rang(L[k]) === 0 ? luecke : 0) + '" w:line="' + zeile + '" w:lineRule="exact"/>' + (rechts ? '<w:ind w:right="60"/><w:jc w:val="right"/>' : '') + '</w:pPr>' + runs(p) + '</w:p>';
-  const tcPr = (c)=> (c.match(/<w:tcPr>[\s\S]*?<\/w:tcPr>/) || ['<w:tcPr></w:tcPr>'])[0].replace(/<w:vAlign[^>]*\/>/, '').replace('</w:tcPr>', '<w:vAlign w:val="center"/></w:tcPr>');
+  const pp = (p, k, rechts)=> '<w:p><w:pPr><w:spacing w:before="' + (idx[0] === k ? vor : 0) + '" w:after="' + (rang(L[k]) === 0 ? luecke : 0) + '" w:line="' + zeile + '" w:lineRule="exact"/>' + (rechts ? '<w:ind w:right="60"/><w:jc w:val="right"/>' : '') + '</w:pPr>' + runs(p) + '</w:p>';
+  const tcPr = (c)=> (c.match(/<w:tcPr>[\s\S]*?<\/w:tcPr>/) || ['<w:tcPr></w:tcPr>'])[0].replace(/<w:vAlign[^>]*\/>/, '').replace('</w:tcPr>', '<w:vAlign w:val="top"/></w:tcPr>');
   const lNeu = '<w:tc>' + tcPr(zellen[1]) + idx.map((k)=> pp(L[k], k, true)).join('') + '</w:tc>';
   const vNeu = '<w:tc>' + tcPr(zellen[2]) + idx.map((k)=> pp(V[k], k, false)).join('') + '</w:tc>';
-  let t = tbl.replace(zellen[1], lNeu).replace(zellen[2], vNeu);
+  let t = tbl.replace(zellen[1], lNeu).replace(zellen[2], vNeu).replace(zellen[0], zellen[0].replace('<w:vAlign w:val="center"/>', '<w:vAlign w:val="top"/>'));
   if(zentriert && zellen.length >= 4){
     // rechte (leere) Spalte weg, Spalten knapp, Tabelle mittig
     const wQ = 1300, wL = 1418, wV = 3350;
@@ -22464,7 +22470,7 @@ async function rdGirocodeEinsetzen(zip, png, imText, textEinruecken, abstandVor,
     if(fx.indexOf('xmlns:wp=') < 0) fx = fx.replace('<w:ftr ', '<w:ftr xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ');
     fx = fx.replace('<w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr><!--QR--></w:p>', '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="right"/></w:pPr>' + inlineBild(9104) + '</w:p>');
     fx = fx.replace('<!--QR-->', inlineBild(9104));
-    if(lage === 'fusslinks' || lage === 'fusszentriert') fx = rdFussBlockOrdnen(fx, Math.round(hoehe / 635), lage === 'fusszentriert');
+    if(lage === 'fusslinks' || lage === 'fusszentriert') fx = rdFussBlockOrdnen(fx, Math.round(hoehe / 635), lage === 'fusszentriert', png.quadratHoehe ? { oben: Math.round(hoehe / 635 * png.quadratOben), hoehe: Math.round(hoehe / 635 * png.quadratHoehe) } : null);
     zip.file(fussName, fx);
     return true;
   }
@@ -25769,7 +25775,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v628';
+const APP_VERSION = 'v629';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

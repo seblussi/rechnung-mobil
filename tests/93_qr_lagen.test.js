@@ -27,7 +27,7 @@ module.exports = async ({ browser, basis, pr })=>{
       return { fuss, hinweis: x.indexOf('Rechnungsnummer auf das angegebene Konto zu überweisen.') >= 0 && x.indexOf('Verzug') < 0 && x.indexOf('30 Tagen') < 0, png: c.toDataURL('image/png').split(',')[1] };
     }, LAGE);
     if(process.env.BILDER && LAGE) fs.writeFileSync(process.env.BILDER + '/qr_' + LAGE + '.png', Buffer.from(r.png, 'base64'));
-    if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile links (QR vor den Bankdaten)', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
+    if(!LAGE){ pr('Ohne Einstellung: Standard ist Block aus QR-Code und Bankdaten mittig', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
     pr(LAGE + ': LS-Rechnung ohne Frist und ohne Verzugshinweis (Diskretion), „auf das angegebene Konto“', r.hinweis);
     if(LAGE === 'fusslinks' || LAGE === 'fusszentriert') pr(LAGE + ': Reihenfolge Empfänger, IBAN, BIC, Bankname; Zeilen über die Höhe des QR-Codes verteilt', /Empfänger:\|IBAN:\|BIC:\|Bankname:\|Dr\. Test\|DE89[^|]*\|COBADEFFXXX\|Testbank/.test(r.fuss), r.fuss);
     if(LAGE === 'fussmitte') pr(LAGE + ': Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
