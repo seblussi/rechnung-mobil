@@ -1488,7 +1488,7 @@ function erstelleKern(deps) {
 
   // ---------- Zugriffsprotokoll (Sicherheit, z. B. Angriffe von einer IP) ----------
   // Je Stunde und IP-Adresse: Anzahl Anfragen, davon abgelehnt, Bereiche. Bewusst OHNE Konto-Bezug
-  // (sonst waere das Pseudonym ueber die IP einer Person zuzuordnen). Aufbewahrung 7 Tage (Sicherung-Timer loescht).
+  // (sonst waere das Pseudonym ueber die IP einer Person zuzuordnen). Aufbewahrung 14 Tage (Sicherung-Timer loescht).
   const INSTANZ = crypto.randomBytes(3).toString('hex');
   const zugr = { stunde: '', ips: new Map(), geschrieben: 0 };
   const stundeVon = (t) => new Date(t).toISOString().slice(0, 13).replace(/[^0-9]/g, '');
@@ -1533,7 +1533,7 @@ function erstelleKern(deps) {
     } catch (_) { log('Statistik: Zugriffe nicht lesbar'); return null; }
   }
   async function zugriffeAufraeumen() {
-    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
+    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 14 * 24 * 3600 * 1000))   // Wunsch 11.12.2026: 14 statt 7 Tage (Puffer, um Angriffe nachzuvollziehen);
   }
   // ---------- Speicherdauer der Statistik (Wunsch 09.12.2026) ----------
   // Aktive Pseudonyme: Einzeldaten ohne Frist. 24 Monate ohne Kontakt: Einzeldaten loeschen, vorher in anonyme

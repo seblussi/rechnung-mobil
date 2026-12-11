@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="e4e39763b823"
+CODE_STAND="5974eadd8b0f"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -317,7 +317,7 @@ app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/w
 const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean) });
 app.http('ebm', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'ebm/werte', handler: ebm.handler });
 
-// taeglich 03:30 UTC: Zugriffsprotokoll aelter als 7 Tage loeschen, Einzeldaten inaktiver Pseudonyme (24 Monate) in Monatssummen, Sicherung der Buchungen
+// taeglich 03:30 UTC: Zugriffsprotokoll aelter als 14 Tage loeschen, Einzeldaten inaktiver Pseudonyme (24 Monate) in Monatssummen, Sicherung der Buchungen
 app.timer('sicherung', {
   schedule: '0 30 3 * * *',
   handler: async (_t, context) => {
@@ -1823,7 +1823,7 @@ function erstelleKern(deps) {
 
   // ---------- Zugriffsprotokoll (Sicherheit, z. B. Angriffe von einer IP) ----------
   // Je Stunde und IP-Adresse: Anzahl Anfragen, davon abgelehnt, Bereiche. Bewusst OHNE Konto-Bezug
-  // (sonst waere das Pseudonym ueber die IP einer Person zuzuordnen). Aufbewahrung 7 Tage (Sicherung-Timer loescht).
+  // (sonst waere das Pseudonym ueber die IP einer Person zuzuordnen). Aufbewahrung 14 Tage (Sicherung-Timer loescht).
   const INSTANZ = crypto.randomBytes(3).toString('hex');
   const zugr = { stunde: '', ips: new Map(), geschrieben: 0 };
   const stundeVon = (t) => new Date(t).toISOString().slice(0, 13).replace(/[^0-9]/g, '');
@@ -1868,7 +1868,7 @@ function erstelleKern(deps) {
     } catch (_) { log('Statistik: Zugriffe nicht lesbar'); return null; }
   }
   async function zugriffeAufraeumen() {
-    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 7 * 24 * 3600 * 1000));
+    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 14 * 24 * 3600 * 1000))   // Wunsch 11.12.2026: 14 statt 7 Tage (Puffer, um Angriffe nachzuvollziehen);
   }
   // ---------- Speicherdauer der Statistik (Wunsch 09.12.2026) ----------
   // Aktive Pseudonyme: Einzeldaten ohne Frist. 24 Monate ohne Kontakt: Einzeldaten loeschen, vorher in anonyme
@@ -2012,7 +2012,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'e4e39763b823' };
+module.exports = { code: '5974eadd8b0f' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

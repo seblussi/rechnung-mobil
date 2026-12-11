@@ -36,12 +36,13 @@ app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/w
 const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean) });
 app.http('ebm', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'ebm/werte', handler: ebm.handler });
 
-// taeglich 03:30 UTC: Zugriffsprotokoll aelter als 7 Tage loeschen, Sicherung der Buchungen
+// taeglich 03:30 UTC: Zugriffsprotokoll aelter als 14 Tage loeschen, Einzeldaten inaktiver Pseudonyme (24 Monate) in Monatssummen, Sicherung der Buchungen
 app.timer('sicherung', {
   schedule: '0 30 3 * * *',
   handler: async (_t, context) => {
     if (!process.env.KONTO_SPEICHER) return;
     try { await kern.zugriffeAufraeumen(); } catch (e) { context.log('Zugriffe: Aufraeumen fehlgeschlagen'); }
+    try { await kern.statistikAufraeumen((t) => context.log(t)); } catch (e) { context.log('Statistik: Aufraeumen fehlgeschlagen'); }
     try {
       const sp = require('../speicher');
       const alle = await sp.tabelle(process.env.KONTO_SPEICHER, 'buchungen').alle();
