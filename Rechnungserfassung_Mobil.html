@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-JI3RRBvMt8OumpiJnI7aLnLXxYeLcgpJVjRUt6t0wZA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-+QL6B98nJS9G5DUv5gyzo9AG329vhu2cuB3M/QhbTuE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -195,6 +195,7 @@ try{
   .bank-grund{font-style:normal; font-size:11.5px; color:#2fa84f;}
   .bank-z.unsicher .bank-grund{color:#c77700;}
   .beta-erg .aktionen{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;}
+  .beta-erg .aktionen button.betont{background:#2f6fed; color:#fff; border-color:#2f6fed; font-weight:600;}   /* „Alle als Brief senden“ */
   .beta-erg .aktionen button{width:auto; padding:7px 12px; font-size:13.5px; border-radius:8px; border:1px solid var(--rand); background:var(--karte); color:var(--text);}
   .beta-inline{margin-top:8px; padding:8px 10px; border:1px solid var(--rand); border-radius:8px; font-size:13.5px;}
   .beta-inline .aktionen{display:flex; gap:8px; margin-top:8px;}
@@ -9120,9 +9121,12 @@ function tourRahmen(sch){
 }
 // Register in den Einstellungen bzw. Knopf nach seiner Beschriftung finden
 function tourNachText(sel, text){ const t = text.toLowerCase(); return Array.from(document.querySelectorAll(sel)).filter(e=> (e.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase().startsWith(t)); }
+// erste hochgeladene Rechnung (mit Haken) in der Rechnungsverwaltung -- nicht die „noch nicht hochgeladen“-Zeilen oben
+function tourVerwZeile(){ return [...document.querySelectorAll('#gesamtListe .wisch-huelle[data-key]')].find(z=> tourSichtbar(z) && !z.classList.contains('unter') && z.querySelector('.chk')) || null; }
 function tourBeenden(aus){
   const t = tourAktiv; tourAktiv = null;
   ['tourDecke', 'tourLicht', 'tourBlase'].forEach(id=>{ const e = document.getElementById(id); if(e) e.remove(); });
+  if(t && t.nach){ try{ t.nach(); }catch(_){} t.nach = null; }
   if(t){ clearInterval(t.wacht); window.removeEventListener('resize', t.neu); window.removeEventListener('scroll', t.neu, true); document.removeEventListener('keydown', t.taste, true); }
   if(aus) LS.set('seitenhilfe', false);
   if(t && t.fertig) try{ t.fertig(); }catch(_){}
@@ -9141,6 +9145,9 @@ function tourStarten(schritte, opt){
   const t = tourAktiv = { i: 0, liste, fertig: opt && opt.fertig };
   const zeichnen = (scrollen)=>{
     if(tourAktiv !== t) return;
+    // Schritt-Hooks (Wunsch 11.12.2026): vor = z. B. Haken setzen, damit die Leiste sichtbar ist; nach = wieder zuruecksetzen
+    if(t.nach && t.nachI !== t.i){ try{ t.nach(); }catch(_){} t.nach = null; }
+    { const s0 = t.liste[t.i]; if(s0.vor && t.nachI !== t.i){ try{ s0.vor(); }catch(_){} t.nach = s0.nach || null; t.nachI = t.i; } else if(!s0.vor) t.nachI = -1; }
     const sch = t.liste[t.i], e = tourElement(sch), n = t.liste.length, letzter = t.i === n - 1;
     blase.innerHTML = '<div class="tour-kopf"><span class="tour-titel">' + sch.titel + '</span><span class="tour-zahl">' + (t.i + 1) + ' / ' + n + '</span></div>' +
       '<div class="tour-text">' + sch.text + '</div>' +
@@ -9181,7 +9188,7 @@ function tourStarten(schritte, opt){
       blase.style.setProperty('--pfeil', Math.round(Math.max(18, Math.min(bw - 18, mx - left))) + 'px');
     };
     t.setzen = setzen;
-    if(e && scrollen){
+    if(e && scrollen && !sch.keinScroll){
       // ins Bild holen: Mitte des Rahmens in die Bildschirmmitte (bei sehr hohen Elementen deren Anfang)
       const r = tourRahmen(sch) || e.getBoundingClientRect(), vh = window.innerHeight;
       if(r.top < 70 || r.bottom > vh - 170){
@@ -9280,8 +9287,17 @@ const SEITENTOUR = {
     { el: '#txtGesamtSuche', titel: 'Suche', text: 'Nach Name, Rechnungsnummer oder Betrag.' },
     { el: '#btnGesamtHochladen', titel: 'Hochladen', text: 'Rechnungen, die noch nicht im OneDrive liegen, auf einmal hochladen.' },
     { el: '#btnOffenBank', titel: 'Kontoauszug', text: 'Bei den offenen Rechnungen den <b>Kontoauszug</b> (CSV) einlesen – Zahlungen werden den Rechnungen zugeordnet.' },
-    { el: tourErstes('details.offen-dash > summary', 'details.offen-dash'), titel: 'Offene Rechnungen', text: 'Was noch nicht bezahlt ist. <b>Bezahlt?</b> trägt den Eingang ein, bei Verzug geht eine Erinnerung.' },
-    { el: tourErstes('#gesamtListe .wisch-huelle', '#gesamtListe'), titel: 'Alle Rechnungen', text: 'Haken für Senden, Termin, Erinnerung, Bezahlt; 📄 öffnet die PDF; nach links wischen löscht.' }
+    { el: tourErstes('details.offen-dash > summary', 'details.offen-dash'), titel: 'Offene Rechnungen', text: 'Listet als noch nicht bezahlt markierte Rechnungen auf. Mit wenigen Klicks Erinnerung schicken.' },
+    // Wunsch 11.12.2026: eine normale (hochgeladene) Rechnung zeigen und ihren Haken setzen, damit die Leiste mit den Optionen sichtbar ist
+    { el: ()=>{ const z = tourVerwZeile(); return z ? [z].concat([...document.querySelectorAll('.gesamt-aktionen')].filter(tourSichtbar)) : []; }, gruppe: true, keinScroll: true, titel: 'Alle Rechnungen',
+      text: 'Markierte Fälle öffnet ein Optionsmenü. Nach links wischen löscht.',
+      vor: ()=>{ const z = tourVerwZeile(), c = z && z.querySelector('.chk'); if(c && !c.checked){ c.click(); tourVerwZeile.gesetzt = c; }
+        // Zeile direkt ueber die Leiste schieben: Haken und Optionen in einem Licht
+        const l = document.querySelector('.gesamt-aktionen'); if(!z || !l) return;
+        const d = z.getBoundingClientRect().bottom - (window.innerHeight - l.offsetHeight - 14);   // Endlage der Leiste (sie faehrt gerade erst herein)
+        let sc = z.parentElement; for(; sc && sc !== document.body; sc = sc.parentElement){ const o = getComputedStyle(sc).overflowY; if((o === 'auto' || o === 'scroll') && sc.scrollHeight > sc.clientHeight + 4) break; }
+        if(sc && sc !== document.body) sc.scrollTop += d; else window.scrollBy(0, d); },
+      nach: ()=>{ const c = tourVerwZeile.gesetzt; tourVerwZeile.gesetzt = null; if(c && c.isConnected && c.checked) c.click(); } }
   ],
   gkvVerwaltung: [
     { el: 'button.lspt, button.gkv', gruppe: true, titel: 'Zwei Listen', text: 'Umschalten zwischen den <b>Rechnungen</b> (LS/PT) und den <b>Kassenpatienten</b>.' },
@@ -13796,9 +13812,12 @@ async function betaErgebnisseZeigen(ergebnisse, ziel){
       '<button type="button" data-erg="lxp" data-i="' + i + '">Brief senden' + (testmodus ? ' (Testablage)' : '') + '</button></div></div>';
   }).join('');
   const ok = ergebnisse.filter(e=> !e.fehler && !e.uebersprungen).length;
+  // Wunsch 11.12.2026: bei mehreren neuen Rechnungen alle auf einmal als Brief senden
+  const alleSendbar = ergebnisse.filter(e=> !e.fehler && !e.uebersprungen);
+  const alleHtml = alleSendbar.length > 1 ? '<div class="beta-erg beta-erg-alle"><div class="aktionen"><button type="button" class="betont" data-erg="alle">Alle ' + alleSendbar.length + ' als Brief senden' + (testmodus ? ' (Testablage)' : '') + '</button></div></div>' : '';
   const titel = ok === ergebnisse.length ? (ok === 1 ? 'Rechnung erstellt' : ok + ' Rechnungen erstellt')
               : (ok ? ok + ' von ' + ergebnisse.length + ' erstellt' : 'Nicht hochgeladen');
-  const fertig = betaOverlay.ergebnis(titel, zeilenHtml + '<div class="beta-erg-klein" style="margin-top:8px;">' +
+  const fertig = betaOverlay.ergebnis(titel, alleHtml + zeilenHtml + '<div class="beta-erg-klein" style="margin-top:8px;">' +
     (ziel.echt ? 'Abgelegt in „fertige Rechnungen“ und in der Rechnungsübersicht eingetragen.' : 'Testablage: „Beta-Test“ – die echte Übersicht bleibt unverändert.') + '</div>',
     [{ label:'Fertig', akt:'fertig', primaer:true }]);
   const karte = document.querySelector('.beta-overlay-text');
@@ -13807,6 +13826,21 @@ async function betaErgebnisseZeigen(ergebnisse, ziel){
   });
   { const neu = ergebnisse.filter(e=> !e.fehler && !e.uebersprungen && e.pdfBlob);
     if(neu.length === 1 && ok === 1) setTimeout(()=> betaPdfAnzeigen({ titel: neu[0].name, blob: neu[0].pdfBlob, webUrl: neu[0].pdfUrl, senden: neu[0] }), 250); }
+  { const ba = karte.querySelector('[data-erg="alle"]');
+    if(ba) ba.onclick = async ()=>{
+      const einzeln = alleSendbar.map(e=> karte.querySelector('[data-erg="lxp"][data-i="' + ergebnisse.indexOf(e) + '"]'));
+      const offen = alleSendbar.filter((e, k)=> !(einzeln[k] && /verschickt/.test(einzeln[k].textContent)));
+      if(!offen.length) return;
+      ba.disabled = true; const alt = ba.textContent; ba.textContent = 'sende …';
+      try{
+        const r = await betaBriefeVersenden(offen, (t, ja, nein, extra)=> betaInlineFrage(ba.closest('.beta-erg'), t, ja, nein, extra));
+        if(r.abgebrochen){ ba.textContent = alt; ba.disabled = false; return; }
+        if(r.test){ ba.textContent = alt; ba.disabled = false; try{ appToastAnzeigen('Testbriefe angenommen – nichts wurde verschickt. Du kannst jetzt echt senden.', 4000); }catch(_){} return; }
+        (r.gesendet || []).forEach(e=>{ const b = einzeln[alleSendbar.indexOf(e)]; if(b){ b.textContent = '✓ Brief verschickt, vermerkt'; b.disabled = true; } });
+        ba.textContent = '✓ ' + (r.gesendet || []).length + ' Briefe verschickt';
+        if((r.fehler || []).length){ ba.disabled = false; ba.textContent = alt; betaInlineHinweis(ba.closest('.beta-erg'), '✗ ' + r.fehler.join('\n')); }
+      }catch(err){ ba.textContent = alt; ba.disabled = false; betaInlineHinweis(ba.closest('.beta-erg'), '✗ ' + (err.message || String(err))); }
+    }; }
   karte.querySelectorAll('[data-erg="lxp"]').forEach(b=>{
     b.onclick = async ()=>{
       const e = ergebnisse[+b.dataset.i];
@@ -25390,7 +25424,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v606';
+const APP_VERSION = 'v607';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
