@@ -16,6 +16,7 @@ module.exports = async ({ browser, basis, pr })=>{
         f.positionen = ['50', 'H', '7', '602', '56'];
         f.positionsDetails = { faktoren: { '50': 3.5, '7': 3.5, '602': 1.8, '56': 1.8 }, begruendungen: { '50': 'Mehraufwand aufgrund Einarbeitung in Patientengeschichte bei erstmaligem Patientenkontakt', '7': 'Komplexes Krankheitsbild, multiple Vorerkrankungen, Mehraufwand durch Mobilitätseinschränkung', '56': 'von 16:00 bis 16:32 Uhr' }, anzahl: {}, abgewaehlt: [], behalten: [] };
       }
+      { const e0 = ladeEinstellungen(); e0.rechnungQrLage = 'rechts'; speichereEinstellungen(e0); }   // prueft die Lage neben dem Absatz (Standard ist seit 11.12.2026 die Fusszeile)
       const daten = fallRechnungsdaten(f, Object.assign({}, ladeEinstellungen(), { name: 'Dr. Test', bank: 'Testbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' }));
       const erg = await rechnungDocxErzeugen(docm, excel.zeilen, daten, 'blob');
       const buf = await erg.inhalt.arrayBuffer();
