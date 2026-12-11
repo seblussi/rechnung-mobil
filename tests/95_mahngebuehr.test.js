@@ -5,7 +5,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true });
   await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
   const r = await p.evaluate(async ()=>{
-    const ART = 'ls';
+    const ART = 'pt';   // Leichenschau bekommt nie eine Mahngebuehr (Wunsch 11.12.2026)
     for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> false);
     const token = await msGraphTokenHolen();
     const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
@@ -18,10 +18,10 @@ module.exports = async ({ browser, basis, pr })=>{
     const standard = mahngebuehrModus();
     const e = ladeEinstellungen(); e.mahngebuehr = true; e.mahngebuehrBetrag = '3,00'; speichereEinstellungen(e);
     // LS-Rechnungen tragen bewusst keinen 30-Tage-Hinweis (Wunsch 11.12.2026) -- fuer die Zaehlung hier einen anhaengen
-    const ohneHinweis = xml, mitH = xml + '<w:p><w:r><w:t>Bei Nichtzahlung geraten Sie 30 Tage nach Erhalt dieser Rechnung automatisch in Verzug.</w:t></w:r></w:p>';
+    const ohneHinweis = xml.replace(/30 Tage nach Erhalt/g, 'bald'), mitH = xml + '<w:p><w:r><w:t>Bei Nichtzahlung geraten Sie 30 Tage nach Erhalt dieser Rechnung automatisch in Verzug.</w:t></w:r></w:p>';
     const anz = { mitHinweisFrueh: mahngebuehrAnzahl(1, mitH, 20), mitHinweis: mahngebuehrAnzahl(1, mitH, 40), mitHinweis2: mahngebuehrAnzahl(2, mitH, 60), ohne1: mahngebuehrAnzahl(1, ohneHinweis, 60), ohne2: mahngebuehrAnzahl(2, ohneHinweis, 60) };
     const w = [];
-    const neu = await mahngebuehrAnwenden(zip, xml, xml, 2, { abgeschickt: (()=>{ const d = new Date(Date.now() - 40 * 864e5); return zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear(); })(), renu: daten.renu }, w);
+    const neu = await mahngebuehrAnwenden(zip, xml, xml, 1, { abgeschickt: (()=>{ const d = new Date(Date.now() - 40 * 864e5); return zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear(); })(), renu: daten.renu }, w);
     const txt = (neu.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join('|');
     zip.file('word/document.xml', neu);
     const buf = await zip.generateAsync({ type: 'arraybuffer' });
@@ -31,11 +31,14 @@ module.exports = async ({ browser, basis, pr })=>{
     const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
     const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), lsOhneFrist: !/30 Tage/.test(txt), gesamt: /194,33/.test(txt), alt: /191,33/.test(txt), png: c.toDataURL('image/png').split(',')[1] };
+    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), gesamt: /102,40/.test(txt), alt: /99,40/.test(txt), lsKeine: await (async ()=>{ const t2 = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.ls), e2 = await excelVorlageZeilenLaden(token, 'ls'), f2 = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); f2.art = 'ls'; const z2 = await JSZip.loadAsync(await (await rechnungDocxErzeugen(t2, e2.zeilen, fallRechnungsdaten(f2, ladeEinstellungen()), 'blob')).inhalt.arrayBuffer()), x2 = await z2.file('word/document.xml').async('string'); return (await mahngebuehrAnwenden(z2, x2, x2, 3, { art: 'ls', abgeschickt: '01.01.2026', renu: 'X' }, [])) === x2; })(), lsText: betaMahnungZahlungstext(1, '11.09.2026', [], true), lsText2: betaMahnungZahlungstext(2, '11.09.2026', ['20.10.2026'], true), ptText: betaMahnungZahlungstext(1, '11.09.2026', [], false), png: c.toDataURL('image/png').split(',')[1] };
   });
   if(process.env.BILDER) fs.writeFileSync(process.env.BILDER + '/mahngebuehr.png', Buffer.from(r.png, 'base64'));
   pr('Anzahl: mit 30-Tage-Hinweis erst ab Tag 34, ohne Hinweis ab der 2. Erinnerung', JSON.stringify(r.anz) === JSON.stringify({ mitHinweisFrueh: 0, mitHinweis: 1, mitHinweis2: 2, ohne1: 0, ohne2: 1 }), r.anz);
-  pr('LS-Rechnung ohne Frist: Gebühr erst ab der 2. Erinnerung – Zeile „Mahngebühr 3,00“, Gesamt 191,33 → 194,33', r.zeile && r.gesamt && !r.alt && r.lsOhneFrist, r);
+  pr('Privatrechnung im Verzug: Zeile „Mahngebühr 3,00“, Gesamt 99,40 → 102,40', r.zeile && r.gesamt && !r.alt, r);
+  pr('Leichenschau: nie eine Mahngebühr (auch 3. Erinnerung)', r.lsKeine, r.lsKeine);
+  pr('Leichenschau-Erinnerung freundlich ohne Frist und Verzug', r.lsText === 'Sicher ist meine Rechnung vom 11.09.2026 in der Zwischenzeit untergegangen. Ich bitte Sie, den Betrag unter Angabe der Rechnungsnummer auf das angegebene Konto zu überweisen.' && /Sicher sind meine Rechnung vom 11\.09\.2026 und meine Erinnerung vom 20\.10\.2026 in der Zwischenzeit untergegangen\./.test(r.lsText2), { a: r.lsText, b: r.lsText2 });
+  pr('Privat-Erinnerung: 14 Tage, „auf das angegebene Konto“, Verzug', /innerhalb von 14 Tagen auf das angegebene Konto zu überweisen\. Bei Nichtzahlung/.test(r.ptText), r.ptText);
   pr('keine Warnungen (auch QR-Code neu)', !r.w.length, r.w);
   pr('Standard ist „Jedes Mal fragen“, frühere Einstellung „an“ gilt als Immer', r.standard === 'fragen');
   // Jedes Mal fragen: Ohne Gebuehr / Hinzufuegen; Nie: keine Frage
@@ -43,12 +46,12 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(async (modus)=>{
       const e = ladeEinstellungen(); e.mahngebuehr = modus; speichereEinstellungen(e);
       const token = await msGraphTokenHolen();
-      const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.ls), excel = await excelVorlageZeilenLaden(token, 'ls');
-      const f = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); f.art = 'ls';
+      const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.pt), excel = await excelVorlageZeilenLaden(token, 'pt');
+      const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt';
       const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, ladeEinstellungen()), 'blob');
       const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer()), xml = await zip.file('word/document.xml').async('string');
       const d = new Date(Date.now() - 40 * 864e5), ab = zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear();
-      window.__mf = mahngebuehrAnwenden(zip, xml, xml, 2, { abgeschickt: ab, renu: '2026-0815' }, []).then((neu)=> ({ geaendert: neu !== xml }));
+      window.__mf = mahngebuehrAnwenden(zip, xml, xml, 1, { abgeschickt: ab, renu: '2026-0815' }, []).then((neu)=> ({ geaendert: neu !== xml }));
     }, modus);
     await p.waitForTimeout(400);
     const frage = await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv')].map((o)=> o.textContent).find((t)=> /Mahngebühr/.test(t)) || '');
