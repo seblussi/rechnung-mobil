@@ -24,7 +24,7 @@ module.exports = async ({ browser, basis, pr })=>{
       const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
       const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
       await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-      return { fuss, hinweis: x.indexOf('Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt') >= 0, png: c.toDataURL('image/png').split(',')[1] };
+      return { fuss, hinweis: x.indexOf('auf das angegebene Konto zu überweisen. Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt') >= 0, png: c.toDataURL('image/png').split(',')[1] };
     }, LAGE);
     if(process.env.BILDER && LAGE) fs.writeFileSync(process.env.BILDER + '/qr_' + LAGE + '.png', Buffer.from(r.png, 'base64'));
     if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile links (QR vor den Bankdaten)', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
