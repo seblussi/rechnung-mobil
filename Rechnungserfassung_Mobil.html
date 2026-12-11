@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-ynMLio5xT0oWb3svZAixB63HL9/a8yanmNew+UsmWu4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-0Iwzde+2RD92bbhl9dv9tX3uGp5apQ5xlPEzT8zDmpk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7484,6 +7484,11 @@ const SVG_ICON_APOTHEKE = `<svg width="48" height="48" viewBox="0 0 24 24" fill=
 // =====================================================================
 const APP_CODE_NACHPRUEFEN_MS = 3 * 86400000;
 function appCodeAktuell(){ return String(LS.get('app_zugangscode', '') || '').trim(); }
+// Wunsch 12.12.2026 (Aushang mit Abreisscodes): Link bzw. QR-Code mit ?freischalt=CODE traegt den Code schon ins Feld ein
+try{
+  const q0 = new URLSearchParams(location.search), fc = (q0.get('freischalt') || '').trim();
+  if(fc && /^[a-z0-9-]{6,40}$/i.test(fc)){ LS.set('freischalt_vorschlag', fc); q0.delete('freischalt'); history.replaceState(null, '', location.pathname + (q0.toString() ? '?' + q0 : '') + location.hash); }
+}catch(_){}
 function appFreigeschaltet(){ return !!appCodeAktuell() && LS.get('app_code_ok', false) === true; }
 // -> 'ok' | 'falsch' | 'netz'
 async function appCodePruefen(code){
@@ -7511,7 +7516,7 @@ async function appCodePruefen(code){
 function appCodeTor(meldung){
   if(document.getElementById('appCodeTor')) return;
   const ini = (()=>{ try{ return ((iniCacheLaden() || {}).werte || {}).BRIEF_ZUGANGSCODE || ''; }catch(_){ return ''; } })();
-  const vorschlag = appCodeAktuell() || String(ini || '').trim();
+  const vorschlag = appCodeAktuell() || String(LS.get('freischalt_vorschlag', '') || '').trim() || String(ini || '').trim();
   const d = document.createElement('div'); d.id = 'appCodeTor';
   d.innerHTML = '<div class="act-karte"><h2>Freischaltung</h2>' +
     '<p>Diese App ist nur für eingeladene Testerinnen und Tester. Gib deinen persönlichen <b>Freischaltcode</b> ein (du bekommst ihn vom App-Entwickler) <b>oder</b> melde dich mit Microsoft an.</p>' +
@@ -25793,7 +25798,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v633';
+const APP_VERSION = 'v634';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
