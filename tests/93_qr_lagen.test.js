@@ -4,7 +4,7 @@ const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true });
   await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
-  for(const LAGE of ['rechts', 'mitte', 'fusslinks', 'fussmitte', 'fuss', '']){
+  for(const LAGE of ['rechts', 'mitte', 'fusslinks', 'fussmitte', 'fuss', 'fusszentriert', '']){
     const r = await p.evaluate(async (LAGE)=>{
       const ART = 'ls';
       for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> false);
@@ -29,7 +29,8 @@ module.exports = async ({ browser, basis, pr })=>{
     if(process.env.BILDER && LAGE) fs.writeFileSync(process.env.BILDER + '/qr_' + LAGE + '.png', Buffer.from(r.png, 'base64'));
     if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile links (QR vor den Bankdaten)', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
     pr(LAGE + ': LS-Rechnung mit 30-Tage-Hinweis und Paragraph', r.hinweis);
-    if(LAGE === 'fussmitte' || LAGE === 'fusslinks') pr(LAGE + ': Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
+    if(LAGE === 'fusslinks' || LAGE === 'fusszentriert') pr(LAGE + ': Reihenfolge Empfänger, IBAN, BIC, Bankname; Zeilen über die Höhe des QR-Codes verteilt', /Empfänger:\|IBAN:\|BIC:\|Bankname:\|Dr\. Test\|DE89[^|]*\|COBADEFFXXX\|Testbank/.test(r.fuss), r.fuss);
+    if(LAGE === 'fussmitte') pr(LAGE + ': Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
   }
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
