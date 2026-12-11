@@ -52,6 +52,20 @@ module.exports = async ({ browser, basis, pr })=>{
   if(process.env.BILDER) require('fs').writeFileSync(process.env.BILDER + '/vorlage_ls_felder.docm', Buffer.from(v.b64, 'base64')); delete v.b64;
   pr('Vorlage gespeichert mit Feldern (RENU, VNAME, BAIBAN …), keine Kürzel mehr im Text, Sicherung der alten Fassung (nur falls sie Kürzel hatte)', /RENU/.test(v.felder) && /VNAME/.test(v.felder) && /BAIBAN/.test(v.felder) && v.reste === 0 && v.sicherung === v.vorher && v.merk === 'ok', v);
   pr('Rechnung aus der Feld-Vorlage hat denselben Text wie aus der alten Vorlage', v.gleich, v);
+  // Vorlage Vertretungsaerzte (Wunsch 11.12.2026): auch hier Felder statt Kuerzel; Ueberschrift nur als ganzer Absatz
+  const va = await p.evaluate(async ()=>{
+    const buf = await (await fetch('./starter/Vorlage_Aerzte.docx')).arrayBuffer();
+    const zv = await JSZip.loadAsync(buf); await rdVorlageAufFelder(zv); const umgestellt = await rdVorlageFelder(zv);
+    const blob = await aerzteDocxErzeugen(buf, { arzt: { titel: 'Dr.', name: 'Test RENU', funktion: 'Arzt', adresse1: 'Weg 1', adresse2: '77652 Offenburg', email: 'a@b.de', bank: 'Testbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' },
+      firma: 'MVZ Privatrechnung', vname: 'Dr. X.QUART GELDSUMME', adr1: 'DATE-Str. 2', adr2: '77654 Offenburg', datum: '11.12.2026', renu: 'AB-001', quartalText: '4. Quartals 2026', dienste: [{ text: '01.10.2026 08:00–20:00 Bereitschaftsdienst' }], summe: 123.45 });
+    const z = await JSZip.loadAsync(await blob.arrayBuffer()), x = await z.file('word/document.xml').async('string');
+    const t = (x.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join('');
+    return { umgestellt: umgestellt.sort().join(','), firma: t.indexOf('MVZ Privatrechnung') >= 0, name: t.indexOf('Dr. X.QUART GELDSUMME') >= 0, str: t.indexOf('DATE-Str. 2') >= 0,
+      kopf: t.indexOf('Rechnung') >= 0 && t.indexOf('Privatrechnung') === t.indexOf('MVZ Privatrechnung') + 4, quartal: t.indexOf('während des 4. Quartals 2026') >= 0, renu: t.indexOf('AB-001') >= 0, arzt: t.indexOf('Test RENU') >= 0,
+      felderRest: (x.match(/<w:tag w:val="[^"]*"/g) || []).filter((g)=> VORLAGE_FELDER[g.slice(14, -1)]).length };
+  });
+  pr('Vorlage Vertretungsärzte hat Felder statt Kürzel (inkl. X.QUART, GELDSUMME)', /GELDSUMME/.test(va.umgestellt) && /X\.QUART/.test(va.umgestellt) && /RENU/.test(va.umgestellt) && /BAIBAN/.test(va.umgestellt), va);
+  pr('Vertretungsärzte-Rechnung: Werte aus lauter Kürzeln bleiben wörtlich, „Privatrechnung“ nur in der Überschrift ersetzt, keine Felder übrig', va.firma && va.name && va.str && va.kopf && va.quartal && va.renu && va.arzt && !va.felderRest, va);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
 };
