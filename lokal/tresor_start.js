@@ -508,7 +508,9 @@
         const f = $('tsFehler'); if(f) f.textContent = r === 'abbruch' || auto ? '' : String(r);
       };
       pkKn.onclick = ()=> pkLos(false);
-      if(!fehler) pkAutoStarten(pkKn, pkLos);
+      // Wunsch 11.12.2026: steht „Microsoft-Anmeldung erneuern“ da, den Fingerabdruck nicht von selbst starten -- sonst
+      // verdeckt die Abfrage den Hinweis und man entsperrt, bevor man sich anmelden konnte. Der Knopf bleibt.
+      if(!fehler && !msVorher) pkAutoStarten(pkKn, pkLos);
     } else setTimeout(()=>{ const p = $('tsPw'); if(p) p.focus(); }, 50);
   }
   function neuesPasswortSeite(altGeheim, mitCode, hinweis, pkWunsch){

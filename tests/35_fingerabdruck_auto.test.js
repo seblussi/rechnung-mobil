@@ -27,6 +27,18 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Abbruch: genau ein automatischer Versuch, keine Fehlermeldung, Knopf bleibt bedienbar', z.n === 1 && !z.offen && !z.fehler && z.knopf, z);
   await entsperren(p); ok = await laeuft().then(()=> true, ()=> false);
   pr('Nach Abbruch: Passwort entsperrt wie gewohnt', ok);
+  // Wunsch 11.12.2026: „Microsoft-Anmeldung erneuern“ sichtbar -> Fingerabdruck startet NICHT von selbst
+  await p.sensor.cdp.send('WebAuthn.setUserVerified', { authenticatorId: p.sensor.id, isUserVerified: true });
+  await p.evaluate(()=>{ localStorage.setItem('ms_erneuerung', JSON.stringify({ am: Date.now() - 23.5 * 3600000, art: 'eigen', fehl: Date.now() - 3600000 })); window.__pkAufrufe = 0; });
+  await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(3000);
+  const m = await p.evaluate(()=> ({ n: window.__pkAufrufe, box: !!document.getElementById('tsMsVorher'), offen: Tresor.offen(), knopf: !document.getElementById('tsPasskey').disabled }));
+  pr('Hinweis „Microsoft-Anmeldung erneuern“: Fingerabdruck startet nicht von selbst, Knopf bleibt', m.box && m.n === 0 && !m.offen && m.knopf, m);
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/sperre_ms_hinweis.png' });
+  await p.click('#tsPasskey'); await p.waitForTimeout(1500);
+  const kn = await p.evaluate(()=> window.__pkAufrufe);
+  pr('… Antippen des Knopfs startet den Fingerabdruck', kn === 1, kn);
+  await entsperren(p); await laeuft().catch(()=>{});
+  await p.evaluate(()=> localStorage.removeItem('ms_erneuerung'));
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
 };
