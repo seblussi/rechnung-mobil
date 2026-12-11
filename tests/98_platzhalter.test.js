@@ -23,13 +23,13 @@ module.exports = async ({ browser, basis, pr })=>{
     const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer());
     const xml = await zip.file('word/document.xml').async('string');
     const txt = (xml.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join('|');
-    return { einzel, name: txt.indexOf('RENU DATE BETRAG ANAME') >= 0, bestatter: txt.indexOf('Bestattungen VNAME GEDA') >= 0, strasse: txt.indexOf('BAIBAN-Str. 1') >= 0, renu: txt.replace(/\|/g, '').indexOf('Rechnungsnummer: ' + daten.renu) >= 0, ohneFelder: !(xml.match(/<w:tag w:val="[^"]*"/g) || []).some((t)=> VORLAGE_FELDER[t.slice(14, -1)]), rest: (xml.match(/<w:tag w:val="[^"]*"/g) || []).join(), hinweis: txt.indexOf('§ 286 Abs. 3 BGB') >= 0 };
+    return { einzel, name: txt.indexOf('RENU DATE BETRAG ANAME') >= 0, bestatter: txt.indexOf('Bestattungen VNAME GEDA') >= 0, strasse: txt.indexOf('BAIBAN-Str. 1') >= 0, renu: txt.replace(/\|/g, '').indexOf('Rechnungsnummer: ' + daten.renu) >= 0, ohneFelder: !(xml.match(/<w:tag w:val="[^"]*"/g) || []).some((t)=> VORLAGE_FELDER[t.slice(14, -1)]), rest: (xml.match(/<w:tag w:val="[^"]*"/g) || []).join(), hinweis: txt.indexOf('auf das angegebene Konto zu überweisen.') >= 0 && txt.indexOf('Verzug') < 0 };
   });
   pr('Eingesetzter Name „RENUMAN, DATE“ bleibt unverändert', r.einzel.nachname === 'RENUMAN, DATE, 2026-0815', r.einzel);
   pr('„DATEN“ bleibt, nur das ganze Wort „DATE“ wird ersetzt', r.einzel.wortteil === 'DATEN zum 11.12.2026', r.einzel);
   pr('BANAME vor ANAME', r.einzel.laengerZuerst === 'Sparkasse Dr. A', r.einzel);
   pr('Erinnerungs-Überschrift nur, wenn der ganze Absatz „Privatrechnung“ ist', r.einzel.absatz === 'Privatrechnung für Privatrechnung-Kunden', r.einzel);
-  pr('LS-Rechnung: Namen aus lauter Kürzeln bleiben wörtlich stehen, Rechnungsnummer und 30-Tage-Hinweis korrekt, keine Felder mehr in der fertigen Rechnung', r.name && r.bestatter && r.strasse && r.renu && r.hinweis && r.ohneFelder, r);
+  pr('LS-Rechnung: Namen aus lauter Kürzeln bleiben wörtlich stehen, Rechnungsnummer und Zahlungssatz (LS ohne Frist) korrekt, keine Felder mehr in der fertigen Rechnung', r.name && r.bestatter && r.strasse && r.renu && r.hinweis && r.ohneFelder, r);
   // Vorlage einmal auf Felder umstellen und speichern (mit Sicherung); Rechnung aus der neuen Vorlage gleich wie aus der alten
   const v = await p.evaluate(async ()=>{
     const ART = 'ls', token = await msGraphTokenHolen();

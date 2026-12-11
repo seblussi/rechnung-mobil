@@ -17,10 +17,11 @@ module.exports = async ({ browser, basis, pr })=>{
     const xml = await zip.file('word/document.xml').async('string');
     const standard = mahngebuehrModus();
     const e = ladeEinstellungen(); e.mahngebuehr = true; e.mahngebuehrBetrag = '3,00'; speichereEinstellungen(e);
-    const ohneHinweis = xml.replace(/30 Tage nach Erhalt/g, 'bald');
-    const anz = { mitHinweisFrueh: mahngebuehrAnzahl(1, xml, 20), mitHinweis: mahngebuehrAnzahl(1, xml, 40), mitHinweis2: mahngebuehrAnzahl(2, xml, 60), ohne1: mahngebuehrAnzahl(1, ohneHinweis, 60), ohne2: mahngebuehrAnzahl(2, ohneHinweis, 60) };
+    // LS-Rechnungen tragen bewusst keinen 30-Tage-Hinweis (Wunsch 11.12.2026) -- fuer die Zaehlung hier einen anhaengen
+    const ohneHinweis = xml, mitH = xml + '<w:p><w:r><w:t>Bei Nichtzahlung geraten Sie 30 Tage nach Erhalt dieser Rechnung automatisch in Verzug.</w:t></w:r></w:p>';
+    const anz = { mitHinweisFrueh: mahngebuehrAnzahl(1, mitH, 20), mitHinweis: mahngebuehrAnzahl(1, mitH, 40), mitHinweis2: mahngebuehrAnzahl(2, mitH, 60), ohne1: mahngebuehrAnzahl(1, ohneHinweis, 60), ohne2: mahngebuehrAnzahl(2, ohneHinweis, 60) };
     const w = [];
-    const neu = await mahngebuehrAnwenden(zip, xml, xml, 1, { abgeschickt: (()=>{ const d = new Date(Date.now() - 40 * 864e5); return zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear(); })(), renu: daten.renu }, w);
+    const neu = await mahngebuehrAnwenden(zip, xml, xml, 2, { abgeschickt: (()=>{ const d = new Date(Date.now() - 40 * 864e5); return zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear(); })(), renu: daten.renu }, w);
     const txt = (neu.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join('|');
     zip.file('word/document.xml', neu);
     const buf = await zip.generateAsync({ type: 'arraybuffer' });
@@ -30,11 +31,11 @@ module.exports = async ({ browser, basis, pr })=>{
     const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
     const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), gesamt: /194,33/.test(txt), alt: /191,33/.test(txt), png: c.toDataURL('image/png').split(',')[1] };
+    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), lsOhneFrist: !/30 Tage/.test(txt), gesamt: /194,33/.test(txt), alt: /191,33/.test(txt), png: c.toDataURL('image/png').split(',')[1] };
   });
   if(process.env.BILDER) fs.writeFileSync(process.env.BILDER + '/mahngebuehr.png', Buffer.from(r.png, 'base64'));
   pr('Anzahl: mit 30-Tage-Hinweis erst ab Tag 34, ohne Hinweis ab der 2. Erinnerung', JSON.stringify(r.anz) === JSON.stringify({ mitHinweisFrueh: 0, mitHinweis: 1, mitHinweis2: 2, ohne1: 0, ohne2: 1 }), r.anz);
-  pr('Zeile „Mahngebühr 3,00“ eingefügt, Gesamt 191,33 → 194,33', r.zeile && r.gesamt && !r.alt, r);
+  pr('LS-Rechnung ohne Frist: Gebühr erst ab der 2. Erinnerung – Zeile „Mahngebühr 3,00“, Gesamt 191,33 → 194,33', r.zeile && r.gesamt && !r.alt && r.lsOhneFrist, r);
   pr('keine Warnungen (auch QR-Code neu)', !r.w.length, r.w);
   pr('Standard ist „Jedes Mal fragen“, frühere Einstellung „an“ gilt als Immer', r.standard === 'fragen');
   // Jedes Mal fragen: Ohne Gebuehr / Hinzufuegen; Nie: keine Frage
@@ -47,7 +48,7 @@ module.exports = async ({ browser, basis, pr })=>{
       const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, ladeEinstellungen()), 'blob');
       const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer()), xml = await zip.file('word/document.xml').async('string');
       const d = new Date(Date.now() - 40 * 864e5), ab = zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear();
-      window.__mf = mahngebuehrAnwenden(zip, xml, xml, 1, { abgeschickt: ab, renu: '2026-0815' }, []).then((neu)=> ({ geaendert: neu !== xml }));
+      window.__mf = mahngebuehrAnwenden(zip, xml, xml, 2, { abgeschickt: ab, renu: '2026-0815' }, []).then((neu)=> ({ geaendert: neu !== xml }));
     }, modus);
     await p.waitForTimeout(400);
     const frage = await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv')].map((o)=> o.textContent).find((t)=> /Mahngebühr/.test(t)) || '');

@@ -24,11 +24,11 @@ module.exports = async ({ browser, basis, pr })=>{
       const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
       const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
       await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-      return { fuss, hinweis: x.indexOf('auf das angegebene Konto zu überweisen. Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt') >= 0, png: c.toDataURL('image/png').split(',')[1] };
+      return { fuss, hinweis: x.indexOf('Rechnungsnummer auf das angegebene Konto zu überweisen.') >= 0 && x.indexOf('Verzug') < 0 && x.indexOf('30 Tagen') < 0, png: c.toDataURL('image/png').split(',')[1] };
     }, LAGE);
     if(process.env.BILDER && LAGE) fs.writeFileSync(process.env.BILDER + '/qr_' + LAGE + '.png', Buffer.from(r.png, 'base64'));
     if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile links (QR vor den Bankdaten)', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
-    pr(LAGE + ': LS-Rechnung mit 30-Tage-Hinweis und Paragraph', r.hinweis);
+    pr(LAGE + ': LS-Rechnung ohne Frist und ohne Verzugshinweis (Diskretion), „auf das angegebene Konto“', r.hinweis);
     if(LAGE === 'fusslinks' || LAGE === 'fusszentriert') pr(LAGE + ': Reihenfolge Empfänger, IBAN, BIC, Bankname; Zeilen über die Höhe des QR-Codes verteilt', /Empfänger:\|IBAN:\|BIC:\|Bankname:\|Dr\. Test\|DE89[^|]*\|COBADEFFXXX\|Testbank/.test(r.fuss), r.fuss);
     if(LAGE === 'fussmitte') pr(LAGE + ': Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
   }
