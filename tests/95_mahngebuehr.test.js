@@ -1,0 +1,40 @@
+// Mahngebuehr (Wunsch 11.12.2026): Zeile in der Tabelle, Gesamt erhoeht, nur im Verzug
+const fs = require('fs');
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true });
+  await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
+  const r = await p.evaluate(async ()=>{
+    const ART = 'ls';
+    for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> false);
+    const token = await msGraphTokenHolen();
+    const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
+    const excel = await excelVorlageZeilenLaden(token, ART);
+    const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
+    const daten = fallRechnungsdaten(f, Object.assign({}, ladeEinstellungen(), { name: 'Dr. Test', bank: 'Testbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' }));
+    const erg = await rechnungDocxErzeugen(docm, excel.zeilen, daten, 'blob');
+    const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer());
+    const xml = await zip.file('word/document.xml').async('string');
+    const e = ladeEinstellungen(); e.mahngebuehr = true; e.mahngebuehrBetrag = '3,00'; speichereEinstellungen(e);
+    const ohneHinweis = xml.replace(/30 Tage nach Erhalt/g, 'bald');
+    const anz = { mitHinweisFrueh: mahngebuehrAnzahl(1, xml, 20), mitHinweis: mahngebuehrAnzahl(1, xml, 40), mitHinweis2: mahngebuehrAnzahl(2, xml, 60), ohne1: mahngebuehrAnzahl(1, ohneHinweis, 60), ohne2: mahngebuehrAnzahl(2, ohneHinweis, 60) };
+    const w = [];
+    const neu = await mahngebuehrAnwenden(zip, xml, xml, 1, { abgeschickt: (()=>{ const d = new Date(Date.now() - 40 * 864e5); return zz2(d.getDate()) + '.' + zz2(d.getMonth() + 1) + '.' + d.getFullYear(); })(), renu: daten.renu }, w);
+    const txt = (neu.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join('|');
+    zip.file('word/document.xml', neu);
+    const buf = await zip.generateAsync({ type: 'arraybuffer' });
+    const pdf = await DocxPdf.umwandeln(buf);
+    const pdfjs = await pdfjsLaden();
+    const doc = await pdfjs.getDocument({ data: pdf, standardFontDataUrl: new URL('lib/pdfjs/standard_fonts/', location.href).href }).promise;
+    const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    return { anz, w, zeile: /Mahngebühr\|3,00/.test(txt), gesamt: /194,33/.test(txt), alt: /191,33/.test(txt), png: c.toDataURL('image/png').split(',')[1] };
+  });
+  if(process.env.BILDER) fs.writeFileSync(process.env.BILDER + '/mahngebuehr.png', Buffer.from(r.png, 'base64'));
+  pr('Anzahl: mit 30-Tage-Hinweis erst ab Tag 34, ohne Hinweis ab der 2. Erinnerung', JSON.stringify(r.anz) === JSON.stringify({ mitHinweisFrueh: 0, mitHinweis: 1, mitHinweis2: 2, ohne1: 0, ohne2: 1 }), r.anz);
+  pr('Zeile „Mahngebühr 3,00“ eingefügt, Gesamt 191,33 → 194,33', r.zeile && r.gesamt && !r.alt, r);
+  pr('keine Warnungen (auch QR-Code neu)', !r.w.length, r.w);
+  pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
+  await p.context().close();
+};
