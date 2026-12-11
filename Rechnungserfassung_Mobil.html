@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TqxRsC9LBvCUn/joBuuNJ2ci0QMZSRhZHWbzXa3GcZc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-aJDzhjI5CgALiLAr4vfbqHG1BOC/4Ad0U5ps+6uU2xE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -14768,7 +14768,9 @@ const ZAHLUNGSTEXT_PT = 'Ich bitte Sie den Betrag unter Angabe der Rechnungsnumm
 const ZAHLUNGSTEXT_LS = 'Ich bitte Sie den Betrag unter Angabe der Rechnungsnummer auf mein Konto zu überweisen.';
 // Wunsch 11.12.2026: LS wie PT mit 30-Tage-Hinweis (Verbraucher geraten nur mit diesem Hinweis ohne Mahnung in Verzug),
 // beide mit Paragraphen. Aeltere Vorlagen/Rechnungen tragen noch ZAHLUNGSTEXT_PT bzw. ZAHLUNGSTEXT_LS.
-const ZAHLUNGSTEXT_30 = ZAHLUNGSTEXT_PT.replace(/\.$/, ' (§ 286 Abs. 3 BGB).');
+const ZAHLUNGSTEXT_30 = 'Ich bitte Sie den Betrag unter Angabe der Rechnungsnummer innerhalb von 30 Tagen auf mein Konto zu überweisen. Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt dieser Rechnung automatisch in Verzug.';
+// kurz verwendete Fassung (11.12.2026, Paragraph in Klammern) -- fuer Erinnerungen zu diesen Rechnungen
+const ZAHLUNGSTEXT_30_KLAMMER = ZAHLUNGSTEXT_PT.replace(/\.$/, ' (§ 286 Abs. 3 BGB).');
 
 // Datum in eine Spalte der Uebersicht (V = 1. Mahnung/2. Adresse, X = 2. Mahnung)
 async function betaUebersichtDatumSetzen(token, ziel, renu, spalte, datumText, frage){
@@ -14888,11 +14890,11 @@ async function betaMahnungErstellen(e){
     let neu = rdPlatzhalterInXml(xml, [['Privatrechnung', nr + '. Erinnerung']], { ganzerAbsatz: true });
     if(neu === xml) warnungen.push('Die Überschrift „Privatrechnung“ wurde nicht gefunden.');
     const vorZahlung = neu;
-    neu = rdPlatzhalterInXml(neu, [[ZAHLUNGSTEXT_30, text], [ZAHLUNGSTEXT_PT, text], [ZAHLUNGSTEXT_LS, text]]);
+    neu = rdPlatzhalterInXml(neu, [[ZAHLUNGSTEXT_30, text], [ZAHLUNGSTEXT_30_KLAMMER, text], [ZAHLUNGSTEXT_PT, text], [ZAHLUNGSTEXT_LS, text]]);
     if(neu === vorZahlung){
       // Absatz mit Girocode-Bild wird oben uebersprungen: dann nur den Textlauf selbst ersetzen
       const ersatz = '<w:t xml:space="preserve">' + String(text).split(/\r\n|\n|\r/).map(rdXml).join('</w:t><w:br/><w:t xml:space="preserve">') + '</w:t>';
-      [ZAHLUNGSTEXT_30, ZAHLUNGSTEXT_PT, ZAHLUNGSTEXT_LS].forEach(k=>{ const re = new RegExp('<w:t(?: [^>]*)?>' + rdXml(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</w:t>', 'g'); neu = neu.replace(re, ()=> ersatz); });
+      [ZAHLUNGSTEXT_30, ZAHLUNGSTEXT_30_KLAMMER, ZAHLUNGSTEXT_PT, ZAHLUNGSTEXT_LS].forEach(k=>{ const re = new RegExp('<w:t(?: [^>]*)?>' + rdXml(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</w:t>', 'g'); neu = neu.replace(re, ()=> ersatz); });
     }
     if(neu === vorZahlung) warnungen.push('Der Zahlungstext wurde nicht im erwarteten Wortlaut gefunden – bitte in der Erinnerung prüfen.');
     if(origDatum) neu = rdPlatzhalterInXml(neu, [['Datum: ' + origDatum, 'Datum: ' + morgen]], { ganzerAbsatz: true });
@@ -25593,7 +25595,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v618';
+const APP_VERSION = 'v619';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
