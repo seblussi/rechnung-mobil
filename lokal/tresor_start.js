@@ -422,7 +422,10 @@
       if(sessionStorage.getItem('demo_modus')) return false;
       const q = new URLSearchParams(location.search); if(q.has('code')) return false;   // gerade angemeldet
       const o = MsErneuerung.lesen();
-      return o.art === 'eigen' && !!o.fehl && o.fehl > (o.am || 0);
+      // Wunsch 11.12.2026: nur anbieten, wenn die bisherige Anmeldung wirklich (bald) ablaeuft -- Microsoft-Schluessel
+      // gelten 24 h ab der Anmeldung. Vorher laeuft die App angemeldet weiter; die Sperrseite meldete sonst
+      // „Anmeldung erneuern“, obwohl nach dem Entsperren alles verbunden war.
+      return o.art === 'eigen' && !!o.fehl && o.fehl > (o.am || 0) && Date.now() - (o.am || 0) > 23 * 3600000;
     }catch(_){ return false; }
   }
   async function msVorherAnmelden(){

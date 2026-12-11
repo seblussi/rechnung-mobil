@@ -86,7 +86,13 @@ module.exports = async ({ browser, basis, pr })=>{
 
   // Wunsch 29.11.2026: stille Erneuerung gescheitert -> Sperrseite bietet die Microsoft-Anmeldung VOR dem Entsperren an (nur einmal entsperren)
   ms.modus = 'ok';
+  // Wunsch 11.12.2026: Anmeldung noch gueltig (unter 23 h) -> trotz gescheiterter stiller Erneuerung kein Hinweis
   await setzeMerker({ am: Date.now() - 14 * STD, art: 'eigen', fehl: Date.now() - STD });
+  await p.goto(basis + SEITE); await p.waitForSelector('#tsPw', { timeout: 60000 });
+  const nochGut = await p.evaluate(()=> ({ knopf: !!document.getElementById('tsMsAn'), box: !!document.getElementById('tsMsVorher') }));
+  pr('Sperrseite: Anmeldung noch gültig -> kein „Microsoft-Anmeldung erneuern“', !nochGut.knopf && !nochGut.box, nochGut);
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/sperre_ohne_hinweis.png' });
+  await setzeMerker({ am: Date.now() - 23.5 * STD, art: 'eigen', fehl: Date.now() - STD });
   await p.goto(basis + SEITE); await p.waitForSelector('#tsPw', { timeout: 60000 });
   const vorher = await p.evaluate(()=> ({ knopf: !!document.getElementById('tsMsAn'), text: (document.getElementById('tsMsVorher') || {}).textContent || '' }));
   pr('Sperrseite: „Bei Microsoft anmelden“ vor dem Entsperren angeboten', vorher.knopf && /nur einmal entsperren/.test(vorher.text), vorher);
