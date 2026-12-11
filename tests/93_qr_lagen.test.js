@@ -27,9 +27,9 @@ module.exports = async ({ browser, basis, pr })=>{
       return { fuss, hinweis: x.indexOf('Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt') >= 0, png: c.toDataURL('image/png').split(',')[1] };
     }, LAGE);
     if(process.env.BILDER && LAGE) fs.writeFileSync(process.env.BILDER + '/qr_' + LAGE + '.png', Buffer.from(r.png, 'base64'));
-    if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile Mitte', /Empfänger:\|IBAN:/.test(r.fuss), r.fuss); continue; }
+    if(!LAGE){ pr('Ohne Einstellung: Standard ist Fußzeile links (QR vor den Bankdaten)', /Empfänger:\|IBAN:/.test(r.fuss) && r.fuss.indexOf('QR') < 0, r.fuss); continue; }
     pr(LAGE + ': LS-Rechnung mit 30-Tage-Hinweis und Paragraph', r.hinweis);
-    if(LAGE === 'fussmitte') pr('Fußzeile Mitte: Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
+    if(LAGE === 'fussmitte' || LAGE === 'fusslinks') pr(LAGE + ': Empfänger in den Bankdaten direkt über der IBAN', /BIC:\|Empfänger:\|IBAN:/.test(r.fuss) && /\|Dr\. Test\|DE89/.test(r.fuss) && !/Empfänger: Dr/.test(r.fuss), r.fuss);
   }
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3));
   await p.context().close();
