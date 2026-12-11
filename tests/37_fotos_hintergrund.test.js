@@ -11,7 +11,8 @@ module.exports = async ({ browser, basis, pr })=>{
   const fotosDazu = async (n)=>{ const vorher = await p.locator('.doku-foto').count();
     await p.setInputFiles('#dokuGalerie', Array.from({ length: n }, (_, i)=> ({ name: 'b' + i + '.png', mimeType: 'image/png', buffer: bild })));
     await p.waitForFunction((z)=> document.querySelectorAll('.doku-foto').length === z, vorher + n, { timeout: 15000 }); };
-  const oeffneDoku = async (id)=>{ await p.evaluate((id)=>{ dokuOeffnen({ id, name: 'Test, Anna', datum: '2026-11-21', zeit: '10:00', artText: 'Test' }); }, id); await p.waitForSelector('#dokuFertig'); };
+  const oeffneDoku = async (id)=>{ await p.evaluate((id)=>{ { const e = ladeEinstellungen(); e.dokuStil = 'detailliert'; speichereEinstellungen(e); }   // Test nutzt die Verlaufsfelder (detailliert)
+    dokuOeffnen({ id, name: 'Test, Anna', datum: '2026-11-21', zeit: '10:00', artText: 'Test' }); }, id); await p.waitForSelector('#dokuFertig'); };
 
   // 1) drei Fotos, Speichern schließt sofort
   await oeffneDoku('DT1'); await fotosDazu(3);
