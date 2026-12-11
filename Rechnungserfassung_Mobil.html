@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-P6rm7Uf8O9qxuC9fehTf/Jznm49Mms++ma0gw4qglDk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-nJOBJiJtkxhUJtZ4sIg62lVo6MV2DG+Cw6usds9fals=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7633,6 +7633,35 @@ function alphaBedingungenHtml(){
     '<p class="einr-klein">Fassung ' + ALPHA_BED_VERSION + '. Mit dem Häkchen stimmst du als Ärztin/Arzt (Verantwortlicher) zu; der Anbieter hat dem durch Bereitstellung der Weiterleitung zugestimmt.</p>' +
   '</div>';
 }
+// Datenschutzerklaerung fuer den Alpha-Test (Wunsch 11.12.2026): Information nach Art. 13 DSGVO, steht neben den
+// Bedingungen (Zustimmungsfenster, Einrichtung, Einstellungen > Allgemein). Keine Zustimmung noetig -- reine Information.
+const ALPHA_DS_STAND = '11.12.2026';
+const ALPHA_ANBIETER_MAIL = '';   // Kontakt-E-Mail des Anbieters fuer Datenschutzfragen (leer = Hinweis ohne Adresse)
+function alphaDatenschutzHtml(){
+  const A = htmlEsc(ALPHA_ANBIETER), M = ALPHA_ANBIETER_MAIL ? ' (<a href="mailto:' + htmlEsc(ALPHA_ANBIETER_MAIL) + '">' + htmlEsc(ALPHA_ANBIETER_MAIL) + '</a>)' : '';
+  return '<div class="alpha-bed">' +
+    '<h3>Datenschutzerklärung (Alpha-Test)</h3>' +
+    '<p><b>Verantwortlich</b> für die Daten, die beim Anbieter ankommen, ist ' + A + M + '. Für Fragen, Auskunft, Widerspruch oder Widerruf genügt eine formlose E-Mail an ihn.</p>' +
+    '<h3>1. Deine Daten bleiben bei dir</h3>' +
+    '<p>Fälle, Rechnungen, Fahrtenbuch, Fotos und Notizen speichert die App verschlüsselt auf deinem Gerät und lesbar in <b>deinem eigenen OneDrive</b> (Microsoft, dein eigener Vertrag). Der Anbieter hat darauf keinen Zugriff. Die Verbindung zu OneDrive läuft direkt zwischen App und Microsoft.</p>' +
+    '<h3>2. Freischaltung und Briefversand</h3>' +
+    '<p>Die App prüft deinen Freischaltcode bei der Weiterleitung des Anbieters (Microsoft Azure, Rechenzentrum Frankfurt). Schickst du eine Rechnung per Brief, reicht die Weiterleitung das PDF an LetterXpress durch, <b>ohne es zu speichern</b> – dafür gilt die Vereinbarung zur Auftragsverarbeitung in den Bedingungen (Abschnitt 2). Rechtsgrundlage: Vertrag (Art. 6 Abs. 1 lit. b DSGVO).</p>' +
+    '<h3>3. Guthaben, Pro und Zahlungen</h3>' +
+    '<p>Guthaben, Briefe und Pro führt der Server unter einer <b>pseudonymen Kennung</b> (Prüfsumme eines Schlüssels auf deinem Gerät), ohne Namen. Bezahlst du, gibst du die Zahlungsdaten direkt bei Stripe oder PayPal ein; der Server erhält nur Betrag, Status, eine Zahlungsnummer und eine Kennung des Zahlers (beim PayPal-Abo bzw. automatischen Aufladen zusätzlich die PayPal-Freigabe und eine gekürzte E-Mail-Adresse). Damit ist das Konto pseudonym, nicht anonym. Rechtsgrundlage: Vertrag; Belege nach Steuerrecht (Art. 6 Abs. 1 lit. b und c DSGVO).</p>' +
+    '<h3>4. Zugriffsprotokoll</h3>' +
+    '<p>Zu jeder Anfrage speichert der Server IP-Adresse, Zeitpunkt und Art der Anfrage, getrennt von den Konten, und löscht sie nach <b>14 Tagen</b> – zur Abwehr von Angriffen und Missbrauch (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).</p>' +
+    '<h3>5. Nutzungsstatistik</h3>' +
+    '<p>Wie in den Bedingungen (Nr. 7) beschrieben: unter dem Kürzel deines Codes bzw. deines Kontos u. a. Prüfungen des Codes, Briefe (Anzahl, Seiten, Art, Tag, Dienst), aktive Tage, App-Version, Gerätetyp und Basis/Pro/Abo – <b>keine Patientendaten</b>. Einzeldaten 24 Monate, danach nur anonyme Monatssummen. Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO); <b>Widerspruch</b> jederzeit per E-Mail.</p>' +
+    '<h3>6. Name zum Freischaltcode</h3>' +
+    '<p>Mit deiner Einwilligung in den Bedingungen (Nr. 8) ordnet der Anbieter deinem Code deinen Namen und deine E-Mail-Adresse zu – für Rückfragen bei Fehlern und freiwillige Fragebögen. Rechtsgrundlage: Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), <b>Widerruf</b> jederzeit per E-Mail; danach wird die Zuordnung gelöscht.</p>' +
+    '<h3>7. Karten, Adresssuche, Wege</h3>' +
+    '<p>Dafür ruft die App öffentliche Dienste direkt von deinem Gerät auf: Kartenbilder (OpenFreeMap, OpenStreetMap), Adresssuche (Nominatim), Wege (OSRM, routing.openstreetmap.de), Defibrillatoren (Overpass-API). Diese erhalten deine IP-Adresse und den Kartenausschnitt bzw. die gesuchte Adresse, aber keine Patientennamen. Der Anbieter bekommt davon nichts mit.</p>' +
+    '<h3>8. Speicherdauer und deine Rechte</h3>' +
+    '<p>Zugriffsprotokoll 14 Tage · Statistik 24 Monate (danach anonym) · Konto, Guthaben, Briefe bis zur Löschung · Belege nach Steuerrecht · Name zum Code bis zum Widerruf oder Ende des Tests.</p>' +
+    '<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) sowie auf Widerruf einer Einwilligung. Beschweren kannst du dich bei einer Aufsichtsbehörde, z. B. beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg.</p>' +
+    '<p class="einr-klein">Stand ' + ALPHA_DS_STAND + '.</p>' +
+  '</div>';
+}
 function alphaZugestimmt(){ if(window.DEMO_MODUS) return true; const z = LS.get('alpha_zustimmung', null); return !!(z && z.version === ALPHA_BED_VERSION); }
 async function alphaZustimmen(){
   const w = ((typeof iniCacheLaden === 'function' && iniCacheLaden()) || {}).werte || {};
@@ -7645,6 +7674,7 @@ async function alphaZustimmen(){
 }
 function alphaZustimmungHtml(id){
   return '<details class="alpha-text"><summary>Nutzungsbedingungen, Auftragsverarbeitung und Verschwiegenheit lesen</summary>' + alphaBedingungenHtml() + '</details>' +
+    '<details class="alpha-text"><summary>Datenschutzerklärung lesen</summary>' + alphaDatenschutzHtml() + '</details>' +
     '<label class="ts-check einr-check alpha-check"><input type="checkbox" id="' + id + '"> Ich habe die Nutzungsbedingungen, die Vereinbarung zur Auftragsverarbeitung und die Verschwiegenheitsverpflichtung gelesen und stimme zu.</label>';
 }
 // Wer die App schon nutzt und (der aktuellen Fassung) noch nicht zugestimmt hat: Sperrfenster
@@ -17962,6 +17992,8 @@ function betaHaftungHtml(){
         <p>Vor dem Einsatz mit echten Patientendaten wird eine rechtliche bzw. datenschutzrechtliche Beratung
         empfohlen (z. B. Datenschutzbeauftragter, Landesärztekammer).</p>
       </div>
+      <details class="alpha-text"><summary>Nutzungsbedingungen (Fassung ${ALPHA_BED_VERSION})</summary>${alphaBedingungenHtml()}</details>
+      <details class="alpha-text"><summary>Datenschutzerklärung (Stand ${ALPHA_DS_STAND})</summary>${alphaDatenschutzHtml()}</details>
       ${nutzungWahlHtml()}
     </div>`;
 }
@@ -25737,7 +25769,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v627';
+const APP_VERSION = 'v628';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
