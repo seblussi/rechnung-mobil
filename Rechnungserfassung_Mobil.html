@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-lxU2iavncFX35HRfLynWA3IorR4MxNWKD5tmB2XPUwU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-9r4QowgTistfNsh85jWsrEJlWhlkMzYNXiuM53VM9IM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11002,8 +11002,102 @@ function rdTextErsetzen(text, platzhalter, opt){
     (new RegExp('^[' + W + ']').test(k) ? '(?<![' + W + '])' : '') + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (new RegExp('[' + W + ']$').test(k) ? '(?![' + W + '])' : ''));
   return text.replace(new RegExp(muster.join('|'), 'g'), (m)=> werte.get(m));
 }
+// ---------- Benannte Felder (Inhaltssteuerelemente) statt Kuerzel im Text (Wunsch 11.12.2026) ----------
+// Eine Vorlage traegt je Angabe ein Word-Feld mit Tag (z. B. RENU). Die App fuellt Felder nur ueber ihren Tag -- ohne
+// Textsuche -- und loest sie dabei auf (die fertige Rechnung hat keine Felder mehr). Alte Vorlagen mit Kuerzeln im Text
+// stellt rdVorlageAufFelder um (in der App vor jeder Rechnung; gespeichert wird die umgestellte Vorlage mit Sicherung).
+const VORLAGE_FELDER = { DATE: 'Rechnungsdatum', VNAME: 'Empfänger Name', PADRESSE1: 'Empfänger Straße', PADRESSE2: 'Empfänger PLZ Ort', GEDA: 'Geburtsdatum',
+  BNAME: 'Bestatter', BADRESSE1: 'Bestatter Straße', BADRESSE2: 'Bestatter PLZ Ort', BETRAG: 'Betrag', DIAG: 'Diagnose', RENU: 'Rechnungsnummer',
+  ATITEL: 'Arzt Titel', ANAME: 'Arzt Name', AFUNKTION: 'Arzt Funktion', AADRESSE1: 'Arzt Straße', AADRESSE2: 'Arzt PLZ Ort', AEMAIL: 'Arzt E-Mail',
+  BANAME: 'Bankname', BABIC: 'BIC', BAIBAN: 'IBAN', ENAME: 'Kontoinhaber' };
+const RD_FELD_RE = /<w:sdt>(?:(?!<w:sdt>)[\s\S])*?<\/w:sdt>/g;
+function rdFeldTag(sdt){ const m = /<w:tag w:val="([^"]*)"\/>/.exec(sdt); return m ? m[1] : ''; }
+function rdFelderFuellen(xml, platzhalter){
+  if(xml.indexOf('<w:sdt>') < 0) return xml;
+  const werte = new Map(); platzhalter.forEach(([k, v])=>{ if(k && !werte.has(k)) werte.set(k, v == null ? '' : String(v)); });
+  return xml.replace(RD_FELD_RE, (sdt)=>{
+    const tag = rdFeldTag(sdt); if(!werte.has(tag)) return sdt;
+    const inhalt = (sdt.match(/<w:sdtContent>([\s\S]*)<\/w:sdtContent>/) || [])[1] || '';
+    const rPr = ((inhalt.match(/<w:r(?=[ >])[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/) || [])[1]) || ((sdt.match(/<w:sdtPr>[\s\S]*?(<w:rPr>[\s\S]*?<\/w:rPr>)/) || [])[1]) || '';
+    const teile = werte.get(tag).split(/\r\n|\n|\r|\u000b/);
+    const lauf = '<w:r>' + rPr + teile.map((t, i)=> (i ? '<w:br/>' : '') + '<w:t xml:space="preserve">' + rdXml(t) + '</w:t>').join('') + '</w:r>';
+    if(/<w:p[ >]/.test(inhalt)){ const p0 = (inhalt.match(/<w:p[ >][\s\S]*?<\/w:p>/) || [''])[0]; return p0 ? docxAbsatzMitText(p0, werte.get(tag)) : ''; }
+    return lauf;
+  });
+}
+// Kuerzel im Text einer Vorlage zu Feldern machen (nur ganze Woerter, Absaetze mit Objekten/Feldern bleiben)
+function rdVorlageXmlAufFelder(xml, kuerzel){
+  const gefunden = new Set();
+  const W = 'A-Za-z0-9ÄÖÜäöüß';
+  const re = new RegExp('(?<![' + W + '])(' + kuerzel.slice().sort((a, b)=> b.length - a.length).join('|') + ')(?![' + W + '])', 'g');
+  const neu = xml.replace(RD_ABSATZ_RE, (p)=>{
+    if(!/<\/w:p>$/.test(p) || /<w:sdt>|<w:object|<w:drawing|<w:fldChar|<w:instrText|<w:txbxContent/.test(p)) return p;
+    const text = rdAbsatzText(p); re.lastIndex = 0;
+    if(!re.test(text)) return p;
+    const pTag = p.slice(0, p.indexOf('>') + 1), pPr = (p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/) || [''])[0];
+    const ersterRun = p.match(/<w:r(?=[ >])[^>]*>(?:(?!<\/w:r>)[\s\S])*?<w:t(?: [^>]*)?>/);
+    const rPr = ersterRun ? ((ersterRun[0].match(/<w:rPr>[\s\S]*?<\/w:rPr>/) || [''])[0]) : '';
+    const lauf = (t)=> t ? '<w:r>' + rPr + '<w:t xml:space="preserve">' + rdXml(t) + '</w:t></w:r>' : '';
+    let aus = '', ab = 0; re.lastIndex = 0; let m;
+    while((m = re.exec(text))){
+      gefunden.add(m[1]);
+      aus += lauf(text.slice(ab, m.index)) + '<w:sdt><w:sdtPr>' + rPr + '<w:alias w:val="' + rdXml(VORLAGE_FELDER[m[1]] || m[1]) + '"/><w:tag w:val="' + m[1] + '"/></w:sdtPr><w:sdtContent>' + lauf(m[1]) + '</w:sdtContent></w:sdt>';
+      ab = m.index + m[1].length;
+    }
+    return pTag + pPr + aus + lauf(text.slice(ab)) + '</w:p>';
+  });
+  return { xml: neu, gefunden: [...gefunden] };
+}
+// ganze Vorlage (Haupttext, Kopf- und Fusszeilen); liefert die umgestellten Kuerzel
+async function rdVorlageAufFelder(zip){
+  const kuerzel = Object.keys(VORLAGE_FELDER), umgestellt = [];
+  for(const name of Object.keys(zip.files)){
+    if(!/^word\/(document|header\d+|footer\d+)\.xml$/.test(name)) continue;
+    const x = await zip.file(name).async('string');
+    const e = rdVorlageXmlAufFelder(x, kuerzel);
+    if(e.gefunden.length){ zip.file(name, e.xml); umgestellt.push(...e.gefunden); }
+  }
+  return [...new Set(umgestellt)];
+}
+// Felder, die die Vorlage traegt (fuer die Pruefung „Vorlage“)
+async function rdVorlageFelder(zip){
+  const tags = new Set();
+  for(const name of Object.keys(zip.files)) if(/^word\/(document|header\d+|footer\d+)\.xml$/.test(name)) ((await zip.file(name).async('string')).match(RD_FELD_RE) || []).forEach((sdt)=> tags.add(rdFeldTag(sdt)));
+  return [...tags].filter(Boolean);
+}
+// Einmal je Vorlage (nach einer erfolgreich erzeugten Rechnung): Sicherung der alten Vorlage ablegen, dann die
+// umgestellte Vorlage an ihren Platz speichern. Fehler sind harmlos -- die App stellt ohnehin vor jeder Rechnung um.
+async function vorlageFelderSichern(token, art, docm){
+  const pfad = MSGRAPH_PFAD_WORDVORLAGE[art]; if(!pfad || !docm) return;
+  const merk = 'vorlage_felder_' + art;
+  try{ if(LS.get(merk, '') === 'ok') return; }catch(_){ return; }
+  if(window.__vorlageFelderLaeuft) return; window.__vorlageFelderLaeuft = true;
+  try{
+    const zip = await JSZip.loadAsync(docm);
+    const umgestellt = await rdVorlageAufFelder(zip);
+    if(!umgestellt.length){ LS.set(merk, 'ok'); return; }
+    const typ = 'application/vnd.ms-word.document.macroEnabled.12';
+    const name = pfad.split('/').pop(), sich = pfad.replace(/[^/]+$/, '') + 'Sicherung/' + name.replace(/(\.docm)$/i, '_vor_Feldern$1');
+    const kopf = { Authorization: 'Bearer ' + token, 'Content-Type': typ };
+    // Sicherung nur anlegen, wenn es noch keine gibt (die aelteste Fassung bleibt erhalten)
+    let schonDa = false; try{ schonDa = !!(await graphDateiLaden(token, sich)).byteLength; }catch(_){}
+    if(!schonDa){
+      const r1 = await fetch(msGraphPfadUrl(sich) + '/content', { method: 'PUT', headers: kopf, body: new Blob([docm], { type: typ }) });
+      if(!r1.ok) throw new Error('Sicherung HTTP ' + r1.status);
+    }
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: typ });
+    const r2 = await fetch(msGraphPfadUrl(pfad) + '/content', { method: 'PUT', headers: kopf, body: blob });
+    if(!r2.ok) throw new Error('Speichern HTTP ' + r2.status);
+    LS.set(merk, 'ok');
+    appToastAnzeigen('Vorlage ' + art.toUpperCase() + ' auf feste Felder umgestellt (' + umgestellt.length + ' Angaben). Die alte Fassung liegt unter ' + sich.replace(/^Rechnungsapp\//, '') + '.', 6000);
+  }catch(e){ window.__vorlageFelderFehler = (e && e.message) || String(e); try{ console.warn('Vorlage auf Felder:', window.__vorlageFelderFehler); }catch(_){} }
+  finally{ window.__vorlageFelderLaeuft = false; }
+}
 function rdPlatzhalterInXml(xml, platzhalter, opt){
-  return xml.replace(RD_ABSATZ_RE, (p)=>{
+  const felder = new Set(platzhalter.map(([k])=> k));
+  const mitFeld = (p)=> p.indexOf('<w:sdt>') >= 0 && (p.match(RD_FELD_RE) || []).some((sdt)=> felder.has(rdFeldTag(sdt)));
+  return rdFelderFuellen(xml.replace(RD_ABSATZ_RE, (p)=>{
+    if(mitFeld(p)) return p;   // eigene Felder: werden unten ueber ihren Tag gefuellt, nicht per Textsuche
     if(/\/>$/.test(p) && !/<\/w:p>$/.test(p)) return p; // leerer Absatz
     if(/<w:object|<w:drawing|<w:fldChar|<w:instrText|<w:txbxContent/.test(p)) return p;
     const alt = rdAbsatzText(p);
@@ -11018,7 +11112,7 @@ function rdPlatzhalterInXml(xml, platzhalter, opt){
     const teile = String(neu).split(/\r\n|\n|\r|\u000b/);
     const inhalt = teile.map((t, i)=> (i ? '<w:br/>' : '') + `<w:t xml:space="preserve">${rdXml(t)}</w:t>`).join('');
     return `${pTag}${pPr}<w:r>${rPr}${inhalt}</w:r></w:p>`;
-  });
+  }), platzhalter);
 }
 function rdAbsatzEntfernen(xml, enthaelt){
   return xml.replace(RD_ABSATZ_RE, (p)=> (/<\/w:p>$/.test(p) && rdAbsatzText(p).indexOf(enthaelt) >= 0) ? '' : p);
@@ -11034,6 +11128,7 @@ function rdAbsatzEntfernen(xml, enthaelt){
 async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp){
   const ZipKlasse = (typeof JSZip !== 'undefined') ? JSZip : require('jszip');
   const zip = await ZipKlasse.loadAsync(vorlageDocm);
+  await rdVorlageAufFelder(zip);   // alte Vorlage: Kuerzel -> Felder, bevor irgendein Wert eingesetzt wird
   const vorlage = rdVorlageZerlegen(excelZeilen, daten.art);
   const tab = rdTabelleBauen(vorlage, daten);
   if(tab.fehlend.length){
@@ -12065,6 +12160,7 @@ async function betaRechnungErstellenEinzeln(f, meldung, frage, kontext){
   const { docm, excel } = kontext.vorlagen[f.art];
   meldung('Word-Dokument wird erstellt …');
   const erg = await rechnungDocxErzeugen(docm, excel.zeilen, daten, 'blob');
+  vorlageFelderSichern(token, f.art, docm);   // einmalig im Hintergrund: Vorlage mit Feldern statt Kuerzeln speichern
   // Wunsch 29.11.2026: PDF gleich zum Pruefen zeigen -- Ablegen, Hochladen und Eintragen laufen im Hintergrund weiter
   let vorPdf = null;
   if(kontext.pdfFertig && !(erg.warnungen || []).length){
@@ -25595,7 +25691,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v620';
+const APP_VERSION = 'v621';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
