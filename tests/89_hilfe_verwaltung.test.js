@@ -22,7 +22,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const off = texte.find(t=> t.titel === 'Offene Rechnungen') || {}, alle = texte[texte.length - 1];
   pr('Offene Rechnungen: neuer Text', /Listet als noch nicht bezahlt markierte Rechnungen auf\. Mit wenigen Klicks Erinnerung schicken\./.test(off.text || ''), off);
   const z = await p.evaluate(()=>{ const r = tourVerwZeile(); return { haken: !!(r && r.querySelector('.chk').checked), leiste: !!document.querySelector('.gesamt-aktionen') && getComputedStyle(document.querySelector('.gesamt-aktionen')).display !== 'none', unter: r ? r.classList.contains('unter') : null, lokal: r ? !!r.dataset.lokal : null }; });
-  pr('Letzter Schritt: normale Rechnung, Haken gesetzt, Leiste sichtbar, neuer Text', alle.titel === 'Alle Rechnungen' && /Markierte Fälle öffnet ein Optionsmenü\. Nach links wischen löscht\./.test(alle.text) && z.haken && z.leiste && z.lokal === false, { alle, z });
+  pr('Letzter Schritt: normale Rechnung, Haken gesetzt, Leiste sichtbar, neuer Text', alle.titel === 'Alle Rechnungen' && /Markierter Fall öffnet ein Optionsmenü\. Nach links wischen löscht\./.test(alle.text) && z.haken && z.leiste && z.lokal === false, { alle, z });
   if(B) await p.screenshot({ path: B + '/hilfe_alle.png' });
   await p.click('#tourBlase .tour-weiter'); await p.waitForTimeout(500);
   const n = await p.evaluate(()=> ({ tour: !!document.getElementById('tourBlase'), haken: document.querySelectorAll('#gesamtListe .chk:checked').length }));

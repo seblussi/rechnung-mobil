@@ -436,6 +436,32 @@
     location.assign(MS.auth + '/authorize?' + new URLSearchParams({ client_id: MS.client, response_type: 'code', redirect_uri: MS.zurueck, response_mode: 'query',
       scope: MS.scope, state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' }).toString());
   }
+  // „Was ist in Pro enthalten?“ auf der Sperrseite (Wunsch 11.12.2026). Testen/Abschliessen braucht das Konto im Tresor:
+  // der Knopf merkt sich den Wunsch (sessionStorage), nach dem Entsperren oeffnet die App gleich die Pro-Seite.
+  // Die Liste entspricht ansichtKontoPro() in der App -- bei Aenderungen dort hier mitziehen.
+  const PRO_LISTE = [['LS/PT-Rechnungen und GKV-Dokumentation', 1], ['Briefversand über Guthaben', 1], ['Fahrtenbuch', 0], ['Live-Dienstansicht mit Uhr', 0],
+    ['Karten, auch offline', 0], ['Quartalsabrechnungen an vertretene Ärzte', 0], ['Kontoauszug einlesen', 0], ['Erinnerungen an noch nicht bezahlte Rechnungen', 0],
+    ['Quartalsübersicht und Dienststatistik', 0], ['Export als Excel/CSV', 0], ['Fotodokumentation je Fall (z.\u00a0B. Abrechnungsschein, Arztbrief, EKG)', 0]];
+  const PRO_CLIPS_S = [['dienst', 'Live-Dienstansicht mit Uhr'], ['fahrtenbuch', 'Fahrtenbuch'], ['verwaltung', 'Erinnerungen an offene Rechnungen'], ['statistik', 'Quartalsübersicht & Abrechnung']];
+  function proNachEntsperren(){ try{ return sessionStorage.getItem('nach_entsperren_pro') === '1'; }catch(_){ return false; } }
+  function proInfoSeite(fehler){
+    const z = (a)=> a ? '<i class="ts-pro-ok">✓</i>' : '<i class="ts-pro-no">–</i>';
+    seite('<h1>Pro</h1>' +
+      '<div class="ts-pro-tab"><span></span><b>Basis</b><b>Pro</b>' + PRO_LISTE.map(([t, b])=> '<span>' + t + '</span>' + z(b) + z(1)).join('') + '</div>' +
+      '<p class="ts-klein">Briefe sind im Abo nicht enthalten – sie werden immer über das Guthaben bezahlt.</p>' +
+      '<div class="ts-pro-clips">' + PRO_CLIPS_S.map(([d, t])=> '<figure><video muted loop playsinline autoplay preload="metadata" poster="clips/' + d + '.jpg" src="clips/' + d + '.webm"></video><figcaption>' + t + '</figcaption></figure>').join('') + '</div>' +
+      '<p class="ts-pro-preis"><b>30 Tage kostenlos testen</b>, danach 5,00 € / Monat, 13,50 € / Quartal oder 50,00 € / Jahr (12 Monate zum Preis von 10 + 3 Freibriefe).</p>' +
+      '<button type="button" class="btn-primaer ts-voll" id="tsProTesten">Pro testen oder Abo wählen</button>' +
+      '<p class="ts-klein">Dafür zuerst entsperren – danach öffnet sich die Pro-Seite.</p>' +
+      '<button type="button" class="btn-sekundaer ts-voll" id="tsProDemo2">Pro-Demo starten</button>' +
+      '<button type="button" class="ts-link" id="tsProZurueck">Zurück</button>');
+    document.getElementById('tsProTesten').onclick = ()=>{ try{ sessionStorage.setItem('nach_entsperren_pro', '1'); }catch(_){} sperre(fehler); };
+    document.getElementById('tsProDemo2').onclick = ()=> proDemoLos();
+    document.getElementById('tsProZurueck').onclick = ()=> sperre(fehler);
+  }
+  // Alpha: alle haben Pro -- die Karte erscheint nur, wenn das Konto in der Statistik testweise auf Basis gestellt ist (pro_kurz = '0')
+  function proDemoZeigen(){ try{ return localStorage.getItem('pro_kurz') === '0'; }catch(_){ return false; } }
+  function proDemoLos(){ try{ sessionStorage.setItem('demo_modus', '1'); sessionStorage.setItem('demo_frei', '1'); sessionStorage.removeItem('reload_ansicht'); window.__keinMerken = true; }catch(_){ return; } location.reload(); }
   async function sperre(fehler){
     let pk = [], pkGeht = false;
     try{ pkGeht = await Tresor.passkeyUnterstuetzt(); if(pkGeht) pk = await Tresor.passkeys(); }catch(_){}
@@ -452,7 +478,15 @@
       (pkAngebot ? '<label class="ts-check"><input type="checkbox" id="tsPkWunsch"> Danach Fingerabdruck / Face ID einrichten</label>' : '') +
       '<div class="ts-fehler" id="tsFehler">' + esc(fehler || '') + '</div>' +
       '<button type="submit" class="btn-primaer ts-voll" id="tsAuf">Entsperren</button></form>' +
-      '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>');
+      '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>' +
+      // Wunsch 11.12.2026: Blickfang -- Pro in der Demo ausprobieren (Alpha: nur bei testweise auf Basis gestelltem Konto)
+      (proDemoZeigen() ? '<div class="ts-pro-demo" id="tsProDemo"><b><span class="ts-pro-marke">PRO</span>Alle Pro-Funktionen ausprobieren</b>' +
+        '<span>Live-Dienst mit Uhr, Fahrtenbuch, Erinnerungen an offene Rechnungen und Quartalsstatistik – in der Demo mit Beispieldaten. Deine eigenen Daten bleiben dabei gesperrt.</span>' +
+        '<button type="button" class="btn-sekundaer ts-voll" id="tsProDemoKn">Pro-Demo starten</button>' +
+        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : '') +
+      (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : ''));
+    { const k = $('tsProDemoKn'); if(k) k.onclick = ()=> proDemoLos(); }
+    { const k = $('tsProInfo'); if(k) k.onclick = ()=> proInfoSeite(fehler); }
     if($('tsMsAn')) $('tsMsAn').onclick = ()=>{ $('tsMsAn').disabled = true; msVorherAnmelden().finally(()=>{ const b = $('tsMsAn'); if(b) b.disabled = false; }); };
     let uhr = null;
     const warteAnzeigen = ()=>{
