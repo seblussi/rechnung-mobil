@@ -4,7 +4,8 @@ const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
   await oeffnen(p, basis); await appLaeuft(p);
-  await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); ansichtMaske('pt'); });
+  await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); LS.set("live_dienst", null); // ohne laufenden Dienst: neue Faelle leer
+  ansichtMaske('pt'); });
   await p.waitForTimeout(1200);
   const a = await p.evaluate(()=>{ const titel = [...document.querySelectorAll('.abschnitt > .trennlinie')].map(x=> x.textContent.trim());
     const pos = [...document.querySelectorAll('.abschnitt')].find(x=> /Rechnungspositionen/.test(x.querySelector('.trennlinie').textContent));
