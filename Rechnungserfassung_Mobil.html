@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-SS2X7DPwbgOwIl3lf6Qf1dHtkdfVb+1ZNLZuC/4S/9I=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-gzA8YVrJgJBOX8LIE9g7C9Yi8momQ8LBg9Nb98Xsl/Q=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -702,7 +702,9 @@ try{
   @keyframes ktSkel{0%{background-position:100% 0;} 100%{background-position:0 0;}}
   @media (prefers-reduced-motion: reduce){ .kt-skel{animation:none;} }
   /* Wunsch 11.12.2026: beim Aktualisieren kein Balken -- nur ein kleiner Kreis hinter der Überschrift */
-  #app.kt-frisch .kt-gut > .kt-t::after{content:''; display:inline-block; vertical-align:-1px; margin-left:8px; width:11px; height:11px; border-radius:50%; border:2px solid rgba(255,255,255,.35); border-top-color:rgba(255,255,255,.9); animation:ktDreh .8s linear infinite;}
+  /* Ladekreis hinter der Zahl, ohne Platz zu nehmen -- die Zahl springt nicht (Wunsch 12.12.2026) */
+  #app .kt-gut .kt-gross{position:relative; width:fit-content;}
+  #app.kt-frisch .kt-gut .kt-gross::after{content:''; display:inline-block; vertical-align:middle; margin-left:12px; width:14px; height:14px; position:absolute; top:50%; margin-top:-9px; border-radius:50%; border:2px solid rgba(255,255,255,.35); border-top-color:rgba(255,255,255,.9); animation:ktDreh .8s linear infinite;}
   @keyframes ktDreh{to{transform:rotate(360deg);}}
   .kt-gut .kt-skel{background:linear-gradient(90deg, rgba(255,255,255,.16) 25%, rgba(255,255,255,.38) 45%, rgba(255,255,255,.16) 65%); background-size:300% 100%;}
   /* Wunsch 11.12.2026: Blickfang auf der Sperrseite -- Pro in der Demo ausprobieren */
@@ -914,7 +916,7 @@ try{
   .nfp-knoepfe .nfp-ok{margin-left:auto;}
   body.nfp-offen{overflow:hidden;}
   .gkv-zeile{display:flex; gap:10px;}
-  .pt-dz-zeile{display:flex; gap:10px;} .pt-dz-zeile .feld.dz-jetzt-feld{flex:0 0 auto;} .pt-dz-zeile .dz-jetzt{min-height:0 !important; height:39px !important; padding:0 6px !important; margin:0 !important; width:auto; font-size:15px;} .pt-dz-zeile:has(.dz-jetzt) > .feld:first-child{flex:1.45 1 0;}
+  .pt-dz-zeile{display:flex; gap:10px;} .pt-dz-zeile .feld.dz-jetzt-feld{flex:0 0 auto;} .dz-jetzt-abstand{display:block; font-size:12.5px; margin-bottom:3px;} .pt-dz-zeile .dz-jetzt{min-height:0 !important; height:39px !important; padding:0 6px !important; margin:0 !important; width:auto; font-size:15px;} .pt-dz-zeile:has(.dz-jetzt) > .feld:first-child{flex:1.45 1 0;}
   .dz-feld{position:relative; display:flex; align-items:stretch; border:1px solid var(--rand); border-radius:8px; background:var(--karte); overflow:hidden;}
   .dz-feld:focus-within{border-color:var(--akzent, #2c3e50);} .dz-feld:has(.pflichtfeld-fehlt){border:2px solid var(--fehler, #c0392b);}
   .dz-feld > input[type=text]{flex:1 1 auto; min-width:0; border:0 !important; outline:0; box-shadow:none !important; margin:0 !important; background:transparent !important; border-radius:0 !important;}
@@ -7386,6 +7388,8 @@ function setzeTitel(t, zurueckZiel){
   { const pp = document.getElementById('proPlakette'); if(pp) pp.remove(); }   // Plakette nur auf der Startseite
   { const a0 = document.getElementById('app'); if(a0 && a0.dataset.startPad){ a0.style.paddingBottom = ''; a0.dataset.startPad = ''; } if(a0) a0.classList.remove('ds-vergangen'); }   // Startseiten-Anpassung zuruecknehmen
   aktuelleAnsichtIstHauptbildschirm = false;
+  // Konto laedt nebenher: wer schnell weiterwechselt, soll nicht von der verspaeteten Konto-Seite ueberschrieben werden (Fehler 12.12.2026)
+  if(t !== 'Konto'){ try{ const a1 = document.getElementById('app'); if(a1){ delete a1.dataset.konto; a1.classList.remove('kt-frisch'); } }catch(_){} }
   aktuellerZurueckHandler = zurueckZiel || null;
   document.body.classList.remove('einr-pflicht');
   if(zurueckZiel){ btnZurueck.style.visibility='visible'; btnZurueck.onclick = ()=> (typeof navZurueckAusfuehren === 'function' ? navZurueckAusfuehren(()=> zurueckZiel()) : zurueckZiel()); }
@@ -20204,7 +20208,7 @@ function ansichtGkv(bearbeitenId, opt){
       <div class="pt-dz-zeile">
         <div class="feld"><label for="gkvDatumText">Datum</label>${dzFeldInnenHtml('datum', 'gkvDatumText', dzVonNativ('datum', st.datum), 'gkvDatum', st.datum)}</div>
         <div class="feld"><label for="gkvZeitText">Uhrzeit</label>${dzFeldInnenHtml('zeit', 'gkvZeitText', st.zeit, 'gkvZeit', st.zeit)}</div>
-        <div class="feld dz-jetzt-feld"><label aria-hidden="true">&nbsp;</label><button type="button" class="btn-sekundaer dz-jetzt" data-d="gkvDatumText" data-z="gkvZeitText">Jetzt</button></div>
+        <div class="feld dz-jetzt-feld"><span class="dz-jetzt-abstand" aria-hidden="true">&nbsp;</span><button type="button" class="btn-sekundaer dz-jetzt" data-d="gkvDatumText" data-z="gkvZeitText">Jetzt</button></div>
       </div>
       ${dienstWahlFeldHtml('gkvDienst', st.dienst, false)}
       <div class="gkv-zeitinfo" id="gkvZeitInfo"></div>
@@ -29986,7 +29990,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   const dzPaarHtml = (lD, idD, lZ, idZ, jetzt)=> '<div class="pt-dz-zeile">' +
     '<div class="feld"><label for="' + idD + '">' + lD + '</label>' + dzFeldInnenHtml('datum', idD, werte[idD] == null ? '' : String(werte[idD])) + '<div class="warnhinweis" id="' + idD + '_warn"></div></div>' +
     '<div class="feld"><label for="' + idZ + '">' + lZ + '</label>' + dzFeldInnenHtml('zeit', idZ, werte[idZ] == null ? '' : String(werte[idZ])) + '<div class="warnhinweis" id="' + idZ + '_warn"></div></div>' +
-    (jetzt ? '<div class="feld dz-jetzt-feld"><label aria-hidden="true">&nbsp;</label><button type="button" class="btn-sekundaer dz-jetzt" data-d="' + idD + '" data-z="' + idZ + '">Jetzt</button></div>' : '') + '</div>';
+    (jetzt ? '<div class="feld dz-jetzt-feld"><span class="dz-jetzt-abstand" aria-hidden="true">&nbsp;</span><button type="button" class="btn-sekundaer dz-jetzt" data-d="' + idD + '" data-z="' + idZ + '">Jetzt</button></div>' : '') + '</div>';
   function feldHtml(labelText, feldId, opts={}){
     const val = werte[feldId] == null ? '' : String(werte[feldId]);   // Werte aus dem Abgleich koennen auch Zahlen sein
     const grauKlasse = opts.grau ? 'grau' : '';
