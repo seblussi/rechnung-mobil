@@ -15,6 +15,6 @@ module.exports = async ({ browser, basis, pr })=>{
     return { bg: k.backgroundColor, rand: k.borderTopColor };
   });
   if(process.env.BILDER){ const el = await p.$('.sk-karte'); await el.screenshot({ path: process.env.BILDER + '/karte_glas.png' }); }
-  pr('Kartenknöpfe dunkel halbtransparent', /rgba\(24, 28, 34, 0\.55\)/.test(r.bg), r);
+  pr('Kartenknöpfe dunkel: App-Design mit heller Umrandung', /rgba\(255, 255, 255, 0\.6\)/.test(r.rand) && !/rgba\(24, 28, 34/.test(r.bg), r);
   await p.context().close();
 };
