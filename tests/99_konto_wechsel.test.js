@@ -21,7 +21,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const nach = [g.getBoundingClientRect().top, g.getBoundingClientRect().left, t.getBoundingClientRect().height];
     const kreis = getComputedStyle(g, '::after').content;
     return { vor, nach, kreis }; });
-  await p.screenshot({ path: '/home/claude/bilder/konto_ladekreis.png', clip: { x: 0, y: 0, width: 390, height: 260 } });
+  if(require('fs').existsSync('/home/claude/bilder')) await p.screenshot({ path: '/home/claude/bilder/konto_ladekreis.png', clip: { x: 0, y: 0, width: 390, height: 260 } });
   pr('Ladekreis hinter der Zahl, nichts springt', z.kreis !== 'none' && JSON.stringify(z.vor) === JSON.stringify(z.nach), z);
   await p.context().close();
 };

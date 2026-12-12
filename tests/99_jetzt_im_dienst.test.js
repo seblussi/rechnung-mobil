@@ -30,13 +30,13 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ const n = [...document.querySelectorAll('button')].find(b=> /Nein, danke/.test(b.textContent)); if(n) n.click(); document.querySelector('.dz-jetzt').click(); }); await p.waitForTimeout(300);
   const g = await p.evaluate(()=> ({ d: document.getElementById('gkvDatum').value, z: document.getElementById('gkvZeit').value, t: document.getElementById('gkvDatumText').value }));
   await p.evaluate(()=>{ const n = [...document.querySelectorAll('button')].find(b=> /Nein, danke/.test(b.textContent)); if(n) n.click(); });
-  await p.screenshot({ path: '/home/claude/bilder/jetzt_gkv.png', clip: { x: 0, y: 0, width: 390, height: 430 } });
+  if(require('fs').existsSync('/home/claude/bilder')) await p.screenshot({ path: '/home/claude/bilder/jetzt_gkv.png', clip: { x: 0, y: 0, width: 390, height: 430 } });
   await p.evaluate(()=>{ try{ maskenEntwuerfe.ls = null; }catch(_){} ansichtMaske('ls'); });
   await p.waitForTimeout(500);
   await p.evaluate(()=>{ const n = [...document.querySelectorAll('button')].find(b=> /Nein, danke/.test(b.textContent)); if(n) n.click(); document.querySelector('.dz-jetzt').click(); }); await p.waitForTimeout(300);
   const l = await p.evaluate(()=> ({ d: document.getElementById('txtDatumExcel').value, z: document.getElementById('txtZeitLS').value, heute: heuteAlsText(), sterbe: !!document.querySelector('[data-d="txtSterbedatum"]') }));
   await p.evaluate(()=> document.getElementById('txtDatumExcel').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
-  await p.screenshot({ path: '/home/claude/bilder/jetzt_ls.png' });
+  if(require('fs').existsSync('/home/claude/bilder')) await p.screenshot({ path: '/home/claude/bilder/jetzt_ls.png' });
   pr('„Jetzt“ bei GKV: Datum und Uhrzeit eingetragen', /^\d{4}-\d\d-\d\d$/.test(g.d) && /^\d\d:\d\d$/.test(g.z) && /^\d\d\.\d\d\.\d{4}$/.test(g.t), g);
   pr('„Jetzt“ bei LS: Datum und Uhrzeit eingetragen, kein Knopf beim Sterbezeitpunkt', l.d === l.heute && /^\d\d:\d\d$/.test(l.z) && !l.sterbe, l);
   await p.context().close();
