@@ -80,6 +80,9 @@ if [ "$AENDERN" = "1" ]; then
   vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 "150"
   vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 "10"
   vorab PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Festpreis je Brief in Cent (keine Extraseiten)" 0 "499"
+  vorab BONUS_BRIEFE "Freibriefe DienstDoc (einmal je Konto, ab erster Aufladung)" 0 "3"
+  vorab BONUS_BRIEFE_NOTARZT "Freibriefe NotarztDoc (einmal je Konto, ab erster Aufladung)" 0 "2"
+  vorab BONUS_AB_CENT "Freibriefe ab Aufladung von ... Cent" 0 "1500"
   vorab EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   vorab EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
@@ -2344,6 +2347,9 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 150
   frage PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 10
   frage PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Festpreis je Brief in Cent (keine Extraseiten)" 0 499
+  frage BONUS_BRIEFE "Freibriefe DienstDoc (einmal je Konto, ab erster Aufladung)" 0 3
+  frage BONUS_BRIEFE_NOTARZT "Freibriefe NotarztDoc (einmal je Konto, ab erster Aufladung)" 0 2
+  frage BONUS_AB_CENT "Freibriefe ab Aufladung von ... Cent" 0 1500
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   frage EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
