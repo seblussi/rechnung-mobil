@@ -128,7 +128,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="a94ae55bedf0"
+CODE_STAND="a897c66f38f4"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -723,6 +723,9 @@ function erstelleKern(deps) {
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
       if (l.base64_file.length > MAX_PDF_BASE64) return json(413, cors, { status: 413, message: 'Brief zu groß.' });
       const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
+      // Wunsch 13.12.2026: NotarztDoc hat einen Festpreis -- laengere Briefe (z. B. ueber eine eigene Vorlage) werden abgewiesen
+      const maxN = ganz(env.NOTARZT_MAX_SEITEN, 1);
+      if (produkt === 'notarztdoc' && seiten > maxN) return json(400, cors, { status: 400, message: 'Die NotarztDoc verschickt nur Briefe mit ' + (maxN === 1 ? 'einer Seite' : 'höchstens ' + maxN + ' Seiten') + '. Dieser Brief hat ' + seiten + ' Seiten.', zuLang: true });
       let preis = briefPreis(seiten, test, produkt);
       const letter = {
         base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: 'brief.pdf',   // immer neutral (Rechnungsnummer enthaelt Initialen und Datum)
@@ -2218,7 +2221,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'a94ae55bedf0' };
+module.exports = { code: 'a897c66f38f4' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
