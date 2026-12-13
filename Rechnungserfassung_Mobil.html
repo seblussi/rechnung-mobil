@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-yCljJfJG6h8rjxeKSJTBCDFoK/FxCLrMTh0boABycP8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-9M3tYsy/xYfslD1bFPhXxgsBbTo5v5wxkjioyGKiW20=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7531,7 +7531,7 @@ async function appCodePruefen(code){
     finally{ clearTimeout(t); }
   };
   try{
-    const r = await post('_code', { _zugang: code, _geraet: geraetKennung(), _app: window.APP_KONFIG ? 'launch' : 'alpha', _version: APP_VERSION });   // erste Pruefung = Installationsbestaetigung (Statistik)
+    const r = await post('_code', { _zugang: code, _geraet: geraetKennung(), _kontoSchluessel: (typeof kontoSchluessel === 'function' && kontoSchluessel(false)) || undefined, _app: window.APP_KONFIG ? 'launch' : 'alpha', _version: APP_VERSION });   // erste Pruefung = Installationsbestaetigung (Statistik)
     if(r.status === 200) return 'ok';
     const txt = await r.text().catch(()=> '');
     if(r.status === 403 && /Zugangscode/i.test(txt)) return 'falsch';
@@ -7574,7 +7574,7 @@ function appCodeTor(meldung){
     }
     info.textContent = erg === 'falsch' ? 'Dieser Freischaltcode wird nicht angenommen. Bitte genau so eintragen, wie du ihn bekommen hast.'
                      : erg === 'gesperrt' ? 'Zu viele Fehlversuche. Bitte in ' + (window.__appCodeSperreMin || 60) + ' Minuten erneut versuchen.'
-                     : erg === 'grenze' ? (window.__appCodeMeldung || 'Dieser Freischaltcode ist schon auf zwei Geräten in Gebrauch.')
+                     : erg === 'grenze' ? (window.__appCodeMeldung || 'Dieser Freischaltcode gehört schon zu einem anderen Konto.')
                                         : 'Keine Verbindung zur Prüfstelle. Bitte noch einmal versuchen.' + (window.__appCodeDetail ? ' (' + window.__appCodeDetail + ')' : '');
   };
   knopf.onclick = los;
@@ -9673,7 +9673,7 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = 'ee5dc41598c2';
+const AZURE_CODE_STAND = 'a94ae55bedf0';
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
 async function einrFetchZeit(url, opt, ms){
@@ -25837,7 +25837,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v645';
+const APP_VERSION = 'v646';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -27798,15 +27798,19 @@ setTimeout(()=>{ try{ proKurzMerken(); }catch(_){} }, 3000);
 function kontoProKarteHtml(){
   const ps = LS.get('pro_stand', null) || {}, stufe = proStufe(), abo = ps.abo || null;
   const tage = ps.testBis ? Math.max(0, Math.ceil((Date.parse(ps.testBis) - Date.now()) / 86400000)) : 0;
-  let badge, gross, klein, knopf;
-  if(stufe === 'pro' && abo){ badge = 'AKTIV'; gross = abo.takt === 'jahr' ? 'Jahresabo' : abo.takt === 'quartal' ? 'Quartalsabo' : 'Monatsabo';
-    klein = (abo.kuendigt ? 'endet am ' : 'verlängert am ') + isoDe(abo.bis); knopf = '<button type="button" class="kt-pro-knopf kt-pro-rand">Verwalten</button>'; }
-  else if(stufe === 'pro'){ badge = 'AKTIV'; gross = 'Pro ist aktiv'; klein = ''; knopf = ''; }
+  let badge, gross, klein, knopf, klein2 = '';
+  // Wunsch 13.12.2026: bei aktivem Pro dazuschreiben, welches Abo (monatliche, vierteljaehrliche, jaehrliche Abbuchung)
+  if(stufe === 'pro' && abo){ badge = 'AKTIV'; gross = 'Pro ist aktiv';
+    klein = (abo.takt === 'jahr' ? 'Jahresabo – jährliche Abbuchung' : abo.takt === 'quartal' ? 'Quartalsabo – vierteljährliche Abbuchung' : 'Monatsabo – monatliche Abbuchung') +
+      '';
+    klein2 = abo.bis ? (abo.kuendigt ? 'endet am ' : 'verlängert sich am ') + isoDe(String(abo.bis).slice(0, 10)) : '';
+    knopf = '<button type="button" class="kt-pro-knopf kt-pro-rand">Verwalten</button>'; }
+  else if(stufe === 'pro'){ badge = 'AKTIV'; gross = 'Pro ist aktiv'; klein = ps.vorgabe === 'pro' ? 'kostenlos freigeschaltet – ohne Abo' : ''; knopf = ''; }
   else if(stufe === 'test'){ badge = 'TEST'; gross = 'noch ' + tage + (tage === 1 ? ' Tag' : ' Tage') + ' kostenlos'; klein = 'danach ab 4,17 € / Monat'; knopf = '<button type="button" class="kt-pro-knopf">Abo wählen</button>'; }
   else if(!ps.testGenutzt){ badge = 'BASIS'; gross = '30 Tage kostenlos testen'; klein = 'danach ab 4,17 € / Monat'; knopf = '<button type="button" class="kt-pro-knopf" id="ktProTest">Pro testen</button>'; }
   else { badge = 'BASIS'; gross = 'Mehr mit Pro'; klein = 'ab 4,17 € / Monat'; knopf = '<button type="button" class="kt-pro-knopf">Abo wählen</button>'; }
   return '<div class="kt-k kt-pro kt-pro-kurz" id="ktProKarte" role="button" tabindex="0" aria-label="Pro – Details"><div class="kt-pro-kopf"><span class="kt-t">Pro</span><span class="kt-badge">' + badge + '</span></div>' +
-    '<div class="kt-pro-gross">' + htmlEsc(gross) + '</div>' + (klein ? '<small class="kt-pro-klein">' + htmlEsc(klein) + '</small>' : '') +
+    '<div class="kt-pro-gross">' + htmlEsc(gross) + '</div>' + (klein ? '<small class="kt-pro-klein">' + htmlEsc(klein) + '</small>' : '') + (klein2 ? '<small class="kt-pro-klein" style="margin-top:2px;">' + htmlEsc(klein2) + '</small>' : '') +
     // Wunsch 13.12.2026: „Was ist in Pro?“ mit kleinem Abstand unter dem Text, Knopf ganz unten
     '<span class="kt-link kt-pro-mehr">Was ist in Pro?</span><div class="kt-pro-luft"></div>' + knopf + '</div>';
 }

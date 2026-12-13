@@ -125,7 +125,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="ee5dc41598c2"
+CODE_STAND="a94ae55bedf0"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -546,21 +546,13 @@ function erstelleKern(deps) {
   // Gemeinsamer Anfang fuer App-Anfragen: Herkunft, Inhalt lesen, Zugangscode pruefen.
   // Gibt { antwort } (fertig, z. B. Fehler) oder { cors, daten, text } zurueck.
   const AUSHANG_CODE = /^[a-z][0-9]{2}-[a-z0-9]{4}-[a-z0-9]{4}$/;
-  const CODE_GERAETE_MAX = 2;
-  async function codeGeraetPruefen(ps, gr) {
+  // Wunsch 13.12.2026 (geaendert): ein Aushang-Code gehoert genau einem Konto (einer Person). Weitere eigene Geraete
+  // nutzen dasselbe Konto ueber den Kontoschluessel; ein fremdes Konto mit demselben Code wird abgewiesen.
+  async function codeKontoPruefen(ps, kid) {
     try {
-      const g = (await speicher().partition('geraet')).find((x) => x.rowKey === gr);
-      if (g && g.ref && g.ref !== ps) return 'Dieses Gerät ist schon mit einem anderen Freischaltcode freigeschaltet.';
-      const z = (await speicher().partition('codegeraete')).find((x) => x.rowKey === ps);
-      let inh = {}; try { inh = JSON.parse((z && z.inhalt) || '{}'); } catch (_) {}
-      const liste_ = Array.isArray(inh.geraete) ? inh.geraete : [];
-      if (!liste_.includes(gr)) {
-        if (liste_.length >= CODE_GERAETE_MAX) return 'Dieser Freischaltcode wird schon auf zwei Geräten genutzt. Bitte einen eigenen Code verwenden – gerne bei Kolleg*innen nachfragen.';
-        inh.geraete = liste_.concat([gr]);
-        if (z) await speicher().aendern({ partitionKey: 'codegeraete', rowKey: ps, inhalt: JSON.stringify(inh), betrag: inh.geraete.length });
-        else await speicher().anlegen({ partitionKey: 'codegeraete', rowKey: ps, art: 'codegeraete', betrag: 1, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(inh) });
-      }
-      if (!g) await speicher().anlegen({ partitionKey: 'geraet', rowKey: gr, art: 'geraet', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false });
+      const z = (await speicher().partition('codekonto')).find((x) => x.rowKey === ps);
+      if (z && z.ref && z.ref !== kid) return 'Dieser Freischaltcode gehört schon zu einem anderen Konto. Jede Ärztin, jeder Arzt braucht einen eigenen Code – gerne bei Kolleg*innen nachfragen. Ist es dein eigenes zweites Gerät: hier den Kontoschlüssel deines ersten Geräts eingeben (dort: Konto › „Schlüssel zeigen“).';
+      if (!z) await speicher().anlegen({ partitionKey: 'codekonto', rowKey: ps, art: 'codekonto', betrag: 0, zeit: heute(), seiten: 0, ref: kid, status: 'ok', test: false });
     } catch (_) {}
     return '';
   }
@@ -588,12 +580,13 @@ function erstelleKern(deps) {
     if (!c || !gueltig.some((x) => gleich(x, c))) { await fehlversuch(id, t, logVon(context)); return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) }; }
     FEHL.delete(id);
     delete daten[geheimFeld];
-    const ps = sha('code|' + c).slice(0, 8), gr = String((daten && daten._geraet) || '');
-    if (daten && typeof daten === 'object') delete daten._geraet;
-    // Wunsch 13.12.2026: Aushang-Codes (Format a26-xxxx-xxxx) gelten auf hoechstens 2 Geraeten, ein Geraet nimmt nur einen Code
+    const ps = sha('code|' + c).slice(0, 8);
+    const kidCode = daten && typeof daten === 'object' ? kontoId(daten.token || daten._konto || daten._kontoSchluessel) : '';
+    if (daten && typeof daten === 'object') { delete daten._geraet; delete daten._kontoSchluessel; }
+    // Aushang-Codes (Format a26-xxxx-xxxx): genau ein Konto je Code
     const aushang = AUSHANG_CODE.test(c);
-    if (aushang && geheimFeld === '_zugang' && /^[0-9a-f]{16}$/.test(gr) && speicherAn()) {
-      const f = await codeGeraetPruefen(ps, gr);
+    if (aushang && geheimFeld === '_zugang' && kidCode && speicherAn()) {
+      const f = await codeKontoPruefen(ps, kidCode);
       if (f) return { antwort: json(403, cors, { status: 403, message: f, codeGrenze: true }) };
     }
     return { cors, daten, text: JSON.stringify(daten), codePseudonym: ps, aushang };
@@ -2222,7 +2215,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'ee5dc41598c2' };
+module.exports = { code: 'a94ae55bedf0' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
