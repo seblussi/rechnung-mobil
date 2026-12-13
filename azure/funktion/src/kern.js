@@ -111,7 +111,7 @@ function erstelleKern(deps) {
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
   const PRODUKTE = ['dienstdoc', 'notarztdoc'];
   const preise = (produkt) => produkt === 'notarztdoc'
-    ? { brief: ganz(env.PREIS_BRIEF_NOTARZT_CENT, 499), seite: ganz(env.PREIS_SEITE_NOTARZT_CENT, ganz(env.PREIS_SEITE_CENT, 10)), inklusiveSeiten: 1 }
+    ? { brief: ganz(env.PREIS_BRIEF_NOTARZT_CENT, 499), seite: 0, inklusiveSeiten: 1 }   // Wunsch 13.12.2026: Festpreis, keine Extraseiten
     : { brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 };
   // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
   // PayPal erst ab 25 EUR (Gebuehren)
@@ -122,7 +122,8 @@ function erstelleKern(deps) {
   // Wunsch 06.12.2026: Willkommensbonus -- einmal je Konto ab der ersten Aufladung von BONUS_AB_CENT (15 EUR) drei
   // Freibriefe (je Grundpreis eines Briefs; Zusatzseiten zahlt das Guthaben). Erst nach Zahlungseingang (eine
   // Aufladung wird erst gebucht, wenn das Geld da ist); nach einer Ruecklastschrift entfallen die offenen Freibriefe.
-  const bonus = () => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: ganz(env.BONUS_BRIEFE, 3) });
+  // Wunsch 13.12.2026: NotarztDoc nur 2 Freibriefe
+  const bonus = (produkt) => ({ ab: ganz(env.BONUS_AB_CENT, 1500), briefe: produkt === 'notarztdoc' ? ganz(env.BONUS_BRIEFE_NOTARZT, 2) : ganz(env.BONUS_BRIEFE, 3) });
   async function sepaSummen(kid, iban, ohne) {
     const grenze = jetzt() - SEPA_FENSTER_MS;
     let konto = 0, ib = 0;
@@ -256,7 +257,8 @@ function erstelleKern(deps) {
     return sha('konto|' + t);
   }
   async function buchungen(kid) {
-    let alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
+    const roh = await speicher().partition(kid), produkt = ((roh.find((e) => e.art === 'produkt') || {}).ref) || 'dienstdoc';
+    let alle = roh.filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
     // vorgemerkte SEPA-Betraege (ueber dem Limit) nach Ablauf der Ruecklastschrift-Frist freigeben -- nicht nach einer Ruecklastschrift
     const faellig = alle.filter((e) => e.art === 'sepa-vorgemerkt' && Date.parse(e.freiAb) <= jetzt()
       && !alle.some((x) => x.rowKey === 'f-' + e.rowKey.slice(2) || x.rowKey === 'x-' + e.rowKey.slice(2)));
@@ -264,7 +266,7 @@ function erstelleKern(deps) {
       await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
     }
     if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
-    const bo = bonus(), hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
+    const bo = bonus(produkt), hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
     let neu = false;
     if (!hatBonus && bo.briefe > 0 && !rueck) {
       const q = alle.filter((e) => e.art === 'aufladung' && (+e.betrag || 0) >= bo.ab).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
@@ -287,7 +289,7 @@ function erstelleKern(deps) {
       const genutzt = (freibriefKontingente(alle).k.find((q) => q.art === 'bonus') || { genutzt: 0 }).genutzt;
       const zeit = new Date(jetzt()).toISOString();
       await speicher().anlegen({ partitionKey: kid, rowKey: 'g-weg', art: 'bonus-entfallen', betrag: 0, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
-      if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise().brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
+      if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise(produkt).brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
       neu = true;
     }
     if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
@@ -638,7 +640,7 @@ function erstelleKern(deps) {
           preise: preise(produkt), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: await proStand(kid)
         });
