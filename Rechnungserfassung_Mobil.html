@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-0UGq1kf2NmPKN4ZHHGh2bYnVHCHpTwUvsr39XEZxwV0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-LOUZrHPxO22nE3VTOcKsTNMpf7tfmnfh7LGQIOZ7ooc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7527,10 +7527,11 @@ async function appCodePruefen(code){
     finally{ clearTimeout(t); }
   };
   try{
-    const r = await post('_code', { _zugang: code, _app: window.APP_KONFIG ? 'launch' : 'alpha', _version: APP_VERSION });   // erste Pruefung = Installationsbestaetigung (Statistik)
+    const r = await post('_code', { _zugang: code, _geraet: geraetKennung(), _app: window.APP_KONFIG ? 'launch' : 'alpha', _version: APP_VERSION });   // erste Pruefung = Installationsbestaetigung (Statistik)
     if(r.status === 200) return 'ok';
     const txt = await r.text().catch(()=> '');
     if(r.status === 403 && /Zugangscode/i.test(txt)) return 'falsch';
+    if(r.status === 403){ try{ const j = JSON.parse(txt); if(j.codeGrenze){ window.__appCodeMeldung = j.message; return 'grenze'; } }catch(_){} }
     if(r.status === 429){ let m = 60; try{ m = JSON.parse(txt).minuten || m; }catch(_){} window.__appCodeSperreMin = m; return 'gesperrt'; }   // zu viele Fehlversuche (Weiterleitung ab Version 5)
     window.__appCodeDetail = 'HTTP ' + r.status + (txt ? ': ' + txt.slice(0, 80) : '');
     if(r.status === 403 && /^Nicht erlaubt/.test(txt)) return 'netz';   // falsche Herkunft (z. B. lokale Kopie)
@@ -7569,6 +7570,7 @@ function appCodeTor(meldung){
     }
     info.textContent = erg === 'falsch' ? 'Dieser Freischaltcode wird nicht angenommen. Bitte genau so eintragen, wie du ihn bekommen hast.'
                      : erg === 'gesperrt' ? 'Zu viele Fehlversuche. Bitte in ' + (window.__appCodeSperreMin || 60) + ' Minuten erneut versuchen.'
+                     : erg === 'grenze' ? (window.__appCodeMeldung || 'Dieser Freischaltcode ist schon auf zwei Geräten in Gebrauch.')
                                         : 'Keine Verbindung zur Prüfstelle. Bitte noch einmal versuchen.' + (window.__appCodeDetail ? ' (' + window.__appCodeDetail + ')' : '');
   };
   knopf.onclick = los;
@@ -9667,7 +9669,7 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = 'ac795e1d8fa4';
+const AZURE_CODE_STAND = 'c6e816201b97';
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
 async function einrFetchZeit(url, opt, ms){
@@ -12968,10 +12970,16 @@ function lxpAdresseNormal(s){
 }
 // Zugangscode fuer eine fremde (geteilte) Weiterleitung: wird im Inhalt als "_zugang" mitgeschickt,
 // die Weiterleitung prueft ihn und entfernt ihn vor dem Weiterreichen an LetterXpress.
+// Wunsch 13.12.2026: zufaellige Geraete-Kennung (nur fuer die Grenze „Aushang-Code auf hoechstens 2 Geraeten“)
+function geraetKennung(){
+  let g = ''; try{ g = String(LS.get('geraet_id', '') || ''); }catch(_){}
+  if(!/^[0-9a-f]{16}$/.test(g)){ const a = new Uint8Array(8); crypto.getRandomValues(a); g = [...a].map(b=> b.toString(16).padStart(2, '0')).join(''); try{ LS.set('geraet_id', g); }catch(_){} }
+  return g;
+}
 function lxpMitZugang(koerper, w){
   if(!w){ const ini = iniCacheLaden(); w = ini ? ini.werte : {}; }
   const c = String((w && w.BRIEF_ZUGANGSCODE) || '').trim() || (typeof appCodeAktuell === 'function' ? appCodeAktuell() : '');
-  return c ? Object.assign({}, koerper, { _zugang: c }) : koerper;
+  return c ? Object.assign({}, koerper, { _zugang: c, _geraet: geraetKennung() }) : koerper;
 }
 // Sicherheitsbericht L6: Die Sicherheitsrichtlinie der Seite (CSP, connect-src) laesst nur fest eingetragene Adressen zu.
 // Jede andere Weiterleitung wuerde der Browser stumm blockieren ("Failed to fetch") -- deshalb wird das hier
@@ -25825,7 +25833,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v638';
+const APP_VERSION = 'v639';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

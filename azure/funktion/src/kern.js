@@ -191,6 +191,29 @@ function erstelleKern(deps) {
 
   // Gemeinsamer Anfang fuer App-Anfragen: Herkunft, Inhalt lesen, Zugangscode pruefen.
   // Gibt { antwort } (fertig, z. B. Fehler) oder { cors, daten, text } zurueck.
+  const AUSHANG_CODE = /^[a-z][0-9]{2}-[a-z0-9]{4}-[a-z0-9]{4}$/;
+  const CODE_GERAETE_MAX = 2;
+  async function codeGeraetPruefen(ps, gr) {
+    try {
+      const g = (await speicher().partition('geraet')).find((x) => x.rowKey === gr);
+      if (g && g.ref && g.ref !== ps) return 'Dieses Gerät ist schon mit einem anderen Freischaltcode freigeschaltet.';
+      const z = (await speicher().partition('codegeraete')).find((x) => x.rowKey === ps);
+      let inh = {}; try { inh = JSON.parse((z && z.inhalt) || '{}'); } catch (_) {}
+      const liste_ = Array.isArray(inh.geraete) ? inh.geraete : [];
+      if (!liste_.includes(gr)) {
+        if (liste_.length >= CODE_GERAETE_MAX) return 'Dieser Freischaltcode wird schon auf zwei Geräten genutzt. Bitte einen eigenen Code verwenden – gerne bei Kolleg*innen nachfragen.';
+        inh.geraete = liste_.concat([gr]);
+        if (z) await speicher().aendern({ partitionKey: 'codegeraete', rowKey: ps, inhalt: JSON.stringify(inh), betrag: inh.geraete.length });
+        else await speicher().anlegen({ partitionKey: 'codegeraete', rowKey: ps, art: 'codegeraete', betrag: 1, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(inh) });
+      }
+      if (!g) await speicher().anlegen({ partitionKey: 'geraet', rowKey: gr, art: 'geraet', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false });
+    } catch (_) {}
+    return '';
+  }
+  // Freibriefe (Bonus) je Aushang-Code nur einmal: Konto merkt sich seinen Code
+  async function kontoCodeMerken(kid, ps) {
+    try { if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) await speicher().anlegen({ partitionKey: 'kontocode', rowKey: kid, art: 'kontocode', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false }); } catch (_) {}
+  }
   async function eingang(request, context, geheimFeld, geheimListe) {
     const herkunft = request.headers.get('origin') || '';
     const cors = corsKopf(herkunft);
@@ -211,7 +234,15 @@ function erstelleKern(deps) {
     if (!c || !gueltig.some((x) => gleich(x, c))) { await fehlversuch(id, t, logVon(context)); return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) }; }
     FEHL.delete(id);
     delete daten[geheimFeld];
-    return { cors, daten, text: JSON.stringify(daten), codePseudonym: sha('code|' + c).slice(0, 8) };
+    const ps = sha('code|' + c).slice(0, 8), gr = String((daten && daten._geraet) || '');
+    if (daten && typeof daten === 'object') delete daten._geraet;
+    // Wunsch 13.12.2026: Aushang-Codes (Format a26-xxxx-xxxx) gelten auf hoechstens 2 Geraeten, ein Geraet nimmt nur einen Code
+    const aushang = AUSHANG_CODE.test(c);
+    if (aushang && geheimFeld === '_zugang' && /^[0-9a-f]{16}$/.test(gr) && speicherAn()) {
+      const f = await codeGeraetPruefen(ps, gr);
+      if (f) return { antwort: json(403, cors, { status: 403, message: f, codeGrenze: true }) };
+    }
+    return { cors, daten, text: JSON.stringify(daten), codePseudonym: ps, aushang };
   }
 
   // ---------- Konto ----------
@@ -236,9 +267,14 @@ function erstelleKern(deps) {
       // Wunsch 06.12.2026: der Bonus gilt je Zahlungsmittel (Karte, IBAN, PayPal-Konto), nicht nur je Konto -- ein neues
       // Konto (App neu eingerichtet oder exportiert) mit derselben Karte bekommt keinen zweiten Bonus
       const zms = q ? (await speicher().partition('zm')).filter((z) => zmKonten(z).includes(kid)) : [];
-      if (q && !zms.some((z) => z.bonus && z.bonus !== kid)) {
+      // Wunsch 13.12.2026: je Aushang-Code nur einmal die Freibriefe (auch wenn er auf zwei Geraeten laeuft)
+      let codeRow = null;
+      if (q) { try { const kc = (await speicher().partition('kontocode')).find((x) => x.rowKey === kid); if (kc && kc.ref) codeRow = (await speicher().partition('codegeraete')).find((x) => x.rowKey === kc.ref) || null; } catch (_) {} }
+      const codeHatBonus = !!(codeRow && codeRow.bonusKonto && codeRow.bonusKonto !== kid);
+      if (q && !codeHatBonus && !zms.some((z) => z.bonus && z.bonus !== kid)) {
         await speicher().anlegen({ partitionKey: kid, rowKey: 'g-bonus', art: 'bonus', betrag: 0, briefe: bo.briefe, quelle: q.rowKey, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test }); neu = true;
         for (const z of zms) await speicher().aendern({ partitionKey: 'zm', rowKey: z.rowKey, bonus: kid });
+        if (codeRow) await speicher().aendern({ partitionKey: 'codegeraete', rowKey: codeRow.rowKey, bonusKonto: kid });
       }
     }
     if (hatBonus && rueck && !alle.some((e) => e.rowKey === 'g-weg')) {
@@ -562,6 +598,7 @@ function erstelleKern(deps) {
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
+    if (e.aushang && !statistik && daten && daten.token) { const k0 = kontoId(daten.token); if (k0) await kontoCodeMerken(k0, e.codePseudonym); }
     try {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
