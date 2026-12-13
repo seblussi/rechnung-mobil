@@ -112,7 +112,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="c6e816201b97"
+CODE_STAND="f7a9bc4a9836"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -726,8 +726,7 @@ function erstelleKern(deps) {
       const ek = lxpPreisCent(r.j);
       await speicher().aendern(Object.assign({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) }, ek ? { einkauf: ek } : {}));
       await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
-      // reicht es danach nicht mehr fuer einen weiteren Brief -> jetzt schon automatisch aufladen
-      if (!test && stand < preise().brief) { try { if (await autoAufladen(kid, log, 'schwelle')) stand = saldo(await buchungen(kid)); } catch (_) {} }
+      // Wunsch 13.12.2026: kein Aufladen auf Vorrat -- automatisch nur, wenn ein Brief das Guthaben unter 0 € braechte (oben)
       return mitKonto(r, cors, Object.assign({ preis, seiten, guthaben: stand }, frei ? { frei: true, freibriefe: freibriefe(await buchungen(kid)) } : {}));
     }
     const m = /^printjobs\/([0-9]+)$/.exec(pfad);
@@ -1180,7 +1179,7 @@ function erstelleKern(deps) {
         const mail = String((pp && pp.email_address) || '');
         const karte = 'PayPal' + (mail ? ' ' + mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '');
         await autoSchreiben(kid, Object.assign({}, a, { an: true, art: 'paypal', vault: t.j.id, payer, ppSetup: '', pm: '', karte, betrag: a.betragNeu || a.betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
-        if (saldo(await buchungen(kid)) < preise().brief) await autoAufladen(kid, log, 'einrichtung');
+        // Wunsch 13.12.2026: beim Einrichten nicht gleich aufladen -- erst wenn ein Brief das Guthaben unter 0 € braechte
         return json(200, cors, { ok: true, auto: autoFuerApp(await autoLesen(kid)) });
       }
       if (aktion === 'auto-aus') {
@@ -1513,7 +1512,7 @@ function erstelleKern(deps) {
       const karte = pm.card ? String(pm.card.brand || 'Karte').replace(/^./, (c) => c.toUpperCase()) + ' •••• ' + String(pm.card.last4 || '') : 'Karte';
       await autoSchreiben(kid, Object.assign({}, a, { an: true, art: 'karte', vault: '', payer: '', pm: pm.id, kunde: a.kunde || s.customer || '', karte, betrag, betragNeu: 0, hinweis: '', laeuft: '' }));
       // reicht das Guthaben schon jetzt nicht fuer einen Brief -> gleich aufladen
-      if (saldo(await buchungen(kid)) < preise().brief) await autoAufladen(kid, log, 'einrichtung');
+      // Wunsch 13.12.2026: beim Einrichten nicht gleich aufladen -- erst wenn ein Brief das Guthaben unter 0 € braechte
       return { status: 200, body: 'ok' };
     } catch (_) { log('Stripe: Einrichtung fehlgeschlagen'); return { status: 500, body: 'spaeter erneut' }; }
   }
@@ -2191,7 +2190,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'c6e816201b97' };
+module.exports = { code: 'f7a9bc4a9836' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
