@@ -67,6 +67,7 @@ if [ "$AENDERN" = "1" ]; then
   vorab PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0
   vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0
   vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0
+  vorab PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Preis je Brief inkl. 1 Seite in Cent" 0
   vorab EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   vorab EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0
@@ -112,7 +113,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="f7a9bc4a9836"
+CODE_STAND="5b38f6e6e5a6"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -444,7 +445,11 @@ function erstelleKern(deps) {
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   const codes = () => liste(env.ZUGANGSCODES);
-  const preise = () => ({ brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 });
+  // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
+  const PRODUKTE = ['dienstdoc', 'notarztdoc'];
+  const preise = (produkt) => produkt === 'notarztdoc'
+    ? { brief: ganz(env.PREIS_BRIEF_NOTARZT_CENT, 499), seite: ganz(env.PREIS_SEITE_NOTARZT_CENT, ganz(env.PREIS_SEITE_CENT, 10)), inklusiveSeiten: 1 }
+    : { brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 };
   // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
   // PayPal erst ab 25 EUR (Gebuehren)
   // Wunsch 03.12.2026: Alpha (bekannte Kollegen, Herkunft ALPHA_HERKUNFT) bis 50 EUR, Launch 25 EUR
@@ -588,14 +593,14 @@ function erstelleKern(deps) {
     return sha('konto|' + t);
   }
   async function buchungen(kid) {
-    let alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    let alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
     // vorgemerkte SEPA-Betraege (ueber dem Limit) nach Ablauf der Ruecklastschrift-Frist freigeben -- nicht nach einer Ruecklastschrift
     const faellig = alle.filter((e) => e.art === 'sepa-vorgemerkt' && Date.parse(e.freiAb) <= jetzt()
       && !alle.some((x) => x.rowKey === 'f-' + e.rowKey.slice(2) || x.rowKey === 'x-' + e.rowKey.slice(2)));
     for (const v of faellig) {
       await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
     }
-    if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
     const bo = bonus(), hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
     let neu = false;
     if (!hatBonus && bo.briefe > 0 && !rueck) {
@@ -622,7 +627,7 @@ function erstelleKern(deps) {
       if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise().brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
       neu = true;
     }
-    if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt');
+    if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
     const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
     // SEPA „unterwegs“: nur solange weder gutgeschrieben noch erstattet; „fehlgeschlagen“ bleibt als Hinweis stehen
     const angekommen = new Set(alle.filter((e) => /^[az]-/.test(e.rowKey)).map((e) => e.rowKey.slice(2)));
@@ -664,9 +669,19 @@ function erstelleKern(deps) {
     const g = freibriefKontingente(liste_).k.filter((q) => q.rest > 0 && jetzt() < q.bis)[0];
     return g ? new Date(g.bis).toISOString() : '';
   }
-  function briefPreis(seiten, test) {
+  // Produkt eines Kontos: beim ersten Kontakt festgelegt (DienstDoc oder NotarztDoc) und danach nicht mehr umstellbar --
+  // sonst koennte die NotarztDoc den guenstigeren Briefpreis der DienstDoc behaupten
+  async function kontoProdukt(kid, wunsch) {
+    const zeilen = await speicher().partition(kid);
+    const z = zeilen.find((e) => e.art === 'produkt');
+    if (z && PRODUKTE.includes(z.ref)) return z.ref;
+    const p = PRODUKTE.includes(wunsch) ? wunsch : 'dienstdoc';
+    try { await speicher().anlegen({ partitionKey: kid, rowKey: 'produkt', art: 'produkt', betrag: 0, zeit: heute(), seiten: 0, ref: p, status: 'ok', test: false }); } catch (_) {}
+    return p;
+  }
+  function briefPreis(seiten, test, produkt) {
     if (test) return 0;
-    const p = preise();
+    const p = preise(produkt);
     return p.brief + Math.max(0, seiten - p.inklusiveSeiten) * p.seite;
   }
   function lxpAuth(test) {
@@ -692,12 +707,13 @@ function erstelleKern(deps) {
     if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
     if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
     const test = daten._modus === 'test';
+    const produkt = await kontoProdukt(kid, daten._produkt);
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
       if (l.base64_file.length > MAX_PDF_BASE64) return json(413, cors, { status: 413, message: 'Brief zu groß.' });
       const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
-      let preis = briefPreis(seiten, test);
+      let preis = briefPreis(seiten, test, produkt);
       const letter = {
         base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: 'brief.pdf',   // immer neutral (Rechnungsnummer enthaelt Initialen und Datum)
         specification: { color: '1', mode: 'simplex', shipping: 'national' }
@@ -706,12 +722,12 @@ function erstelleKern(deps) {
       // Preis vormerken, dann Guthaben pruefen (zwei gleichzeitige Briefe koennen so nie ueberziehen)
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
       let frei = false;
-      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise().brief); }
+      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise(produkt).brief); }
       const vormerkung = Object.assign({ partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test }, frei ? { frei: true } : {});
       await speicher().anlegen(vormerkung);
       let liste0 = await buchungen(kid);
       // zwei Briefe gleichzeitig um den letzten Freibrief: der zweite zahlt normal
-      if (frei && freibriefe(liste0, true) < 0) { frei = false; preis = briefPreis(seiten, test); await speicher().aendern({ partitionKey: kid, rowKey: rk, betrag: -preis, frei: false }); liste0 = await buchungen(kid); }
+      if (frei && freibriefe(liste0, true) < 0) { frei = false; preis = briefPreis(seiten, test, produkt); await speicher().aendern({ partitionKey: kid, rowKey: rk, betrag: -preis, frei: false }); liste0 = await buchungen(kid); }
       let stand = saldo(liste0);
       // Wunsch 03.12.2026: reicht das Guthaben nicht und ist automatisches Aufladen an -> erst aufladen, dann senden
       if (preis > 0 && stand < 0 && !test && await autoAufladen(kid, log, 'brief')) stand = saldo(await buchungen(kid));
@@ -951,11 +967,12 @@ function erstelleKern(deps) {
       const alpha = istAlpha(request);
       if (aktion === 'stand') {
         const proJetzt = await proStand(kid);
+        const produkt = await kontoProdukt(kid, daten && daten._produkt);
         await kontaktMerken(kid, await speicher().partition(kid), { version: daten && daten.app, ua: (request.headers && request.headers.get('user-agent')) || '', stufe: proJetzt.stufe });
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: preise(), betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
+          preise: preise(produkt), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
@@ -1869,6 +1886,7 @@ function erstelleKern(deps) {
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
       const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
+      if (e.art === 'produkt') { k.produkt = e.ref || ''; continue; }
       if (e.art === 'kontakt') {
         if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit;
         else { k.zuletztAktiv = e.zeit; k.version = e.version || ''; k.geraet = e.geraet || ''; k.widerspruch = e.widerspruch || ''; try { k.aktiveTage = JSON.parse(e.tage || '{}'); } catch (_) { k.aktiveTage = {}; } }
@@ -2190,7 +2208,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'f7a9bc4a9836' };
+module.exports = { code: '5b38f6e6e5a6' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2318,6 +2336,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   [ -n "$(einst PAYPAL_CLIENT_ID)" ] && echo "   PayPal-Zugang geprueft: ok."
   frage PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 150
   frage PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 10
+  frage PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Preis je Brief inkl. 1 Seite in Cent" 0 499
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   frage EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
