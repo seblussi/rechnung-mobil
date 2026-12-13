@@ -337,9 +337,26 @@ function erstelleKern(deps) {
     try { await speicher().anlegen({ partitionKey: kid, rowKey: 'produkt', art: 'produkt', betrag: 0, zeit: heute(), seiten: 0, ref: p, status: 'ok', test: false }); } catch (_) {}
     return p;
   }
-  function briefPreis(seiten, test, produkt) {
-    if (test) return 0;
+  // Wunsch 13.12.2026: Testerpreis -- Konten mit Testcode zahlen nach den Freibriefen fuer die ersten TESTER_BRIEFE (25)
+  // bezahlten Briefe nur den Portopreis (TESTER_PREIS_CENT, 1,49 EUR), danach automatisch den Normalpreis. Nur DienstDoc.
+  async function istTesterKonto(kid) {
+    try {
+      if ((await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) return true;
+      return (await speicher().partition('codekonto')).some((x) => x.ref === kid);
+    } catch (_) { return false; }
+  }
+  async function kontoPreise(kid, produkt, liste) {
     const p = preise(produkt);
+    const tp = ganz(env.TESTER_PREIS_CENT, 149), max = ganz(env.TESTER_BRIEFE, 25);
+    if (produkt === 'notarztdoc' || !max || tp >= p.brief || !(await istTesterKonto(kid))) return p;
+    const b = liste || await buchungen(kid);
+    const bezahlt = b.filter((x) => x.art === 'brief' && !x.frei && !x.test && (+x.betrag || 0) < 0).length;
+    if (bezahlt >= max) return Object.assign({}, p, { testerVorbei: true });
+    return Object.assign({}, p, { brief: tp, normal: p.brief, tester: { preis: tp, max, rest: max - bezahlt } });
+  }
+  function briefPreis(seiten, test, produkt, p0) {
+    if (test) return 0;
+    const p = p0 || preise(produkt);
     return p.brief + Math.max(0, seiten - p.inklusiveSeiten) * p.seite;
   }
   function lxpAuth(test) {
@@ -374,7 +391,8 @@ function erstelleKern(deps) {
       // Wunsch 13.12.2026: NotarztDoc hat einen Festpreis -- laengere Briefe (z. B. ueber eine eigene Vorlage) werden abgewiesen
       const maxN = ganz(env.NOTARZT_MAX_SEITEN, 1);
       if (produkt === 'notarztdoc' && seiten > maxN) return json(400, cors, { status: 400, message: 'Die NotarztDoc verschickt nur Briefe mit ' + (maxN === 1 ? 'einer Seite' : 'höchstens ' + maxN + ' Seiten') + '. Dieser Brief hat ' + seiten + ' Seiten.', zuLang: true });
-      let preis = briefPreis(seiten, test, produkt);
+      const pk = await kontoPreise(kid, produkt);
+      let preis = briefPreis(seiten, test, produkt, pk);
       const letter = {
         base64_file: l.base64_file, base64_file_checksum: l.base64_file_checksum, filename_original: 'brief.pdf',   // immer neutral (Rechnungsnummer enthaelt Initialen und Datum)
         specification: { color: '1', mode: 'simplex', shipping: 'national' }
@@ -383,12 +401,12 @@ function erstelleKern(deps) {
       // Preis vormerken, dann Guthaben pruefen (zwei gleichzeitige Briefe koennen so nie ueberziehen)
       const rk = 'b-' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(4).toString('hex');
       let frei = false;
-      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - preise(produkt).brief); }
+      if (preis > 0 && freibriefe(await buchungen(kid)) > 0) { frei = true; preis = Math.max(0, preis - pk.brief); }
       const vormerkung = Object.assign({ partitionKey: kid, rowKey: rk, art: 'brief', betrag: -preis, zeit: new Date(jetzt()).toISOString(), seiten, ref: '', status: 'vorgemerkt', test }, frei ? { frei: true } : {});
       await speicher().anlegen(vormerkung);
       let liste0 = await buchungen(kid);
       // zwei Briefe gleichzeitig um den letzten Freibrief: der zweite zahlt normal
-      if (frei && freibriefe(liste0, true) < 0) { frei = false; preis = briefPreis(seiten, test, produkt); await speicher().aendern({ partitionKey: kid, rowKey: rk, betrag: -preis, frei: false }); liste0 = await buchungen(kid); }
+      if (frei && freibriefe(liste0, true) < 0) { frei = false; preis = briefPreis(seiten, test, produkt, pk); await speicher().aendern({ partitionKey: kid, rowKey: rk, betrag: -preis, frei: false }); liste0 = await buchungen(kid); }
       let stand = saldo(liste0);
       // Wunsch 03.12.2026: reicht das Guthaben nicht und ist automatisches Aufladen an -> erst aufladen, dann senden
       if (preis > 0 && stand < 0 && !test && await autoAufladen(kid, log, 'brief')) stand = saldo(await buchungen(kid));
@@ -633,7 +651,7 @@ function erstelleKern(deps) {
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: preise(produkt), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
+          preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
