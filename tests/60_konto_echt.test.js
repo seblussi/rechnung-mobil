@@ -349,6 +349,7 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=>{ window.betaEingabe = async ()=> '-3,50'; });
     await p.evaluate((k)=> document.querySelector('[data-guthaben="' + k + '"]').click(), kid.slice(0, 12)); await p.waitForTimeout(1500);
     const summe = (await speicher.partition(kid)).reduce((x, e)=> x + (e.art === 'kontakt' ? 0 : (+e.betrag || 0)), 0);
+    await p.waitForFunction((k)=> { const b = document.querySelector('[data-guthaben="' + k + '"]'); return b && /3,50/.test(b.parentElement.textContent); }, kid.slice(0, 12), { timeout: 10000 }).catch(()=>{});
     const zelle = await p.evaluate((k)=> { const b = document.querySelector('[data-guthaben="' + k + '"]'); return b && b.parentElement.textContent; }, kid.slice(0, 12));
     pr('Statistik (Testmodus): Guthaben „ändern“ setzt das Guthaben, hier −3,50 €', hatKnopf && summe === -350 && /−?-?3,50/.test(zelle), { hatKnopf, summe, zelle });
     if(B){ await p.evaluate((k)=>{ const b = document.querySelector('[data-guthaben="' + k + '"]'); b.scrollIntoView({ block: 'center', inline: 'center' }); }, kid.slice(0, 12)); await p.waitForTimeout(200); await p.screenshot({ path: B + '/kecht_guthaben_aendern.png' }); }
