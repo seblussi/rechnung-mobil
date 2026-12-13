@@ -49,9 +49,21 @@ fi
 # (nur abgelehnte Zugangsdaten werden in Schritt 6 noch einmal abgefragt)
 declare -A VORAB=()
 if [ "$AENDERN" = "1" ]; then
-  vorab() { # vorab NAME "Text" verdeckt(0/1)
-    local ein=""
-    if [ "$3" = "1" ]; then read -r -s -p "   $2 [Enter = unveraendert]: " ein < /dev/tty; echo; else read -r -p "   $2 [Enter = unveraendert]: " ein < /dev/tty; fi
+  # Wunsch 13.12.2026: bei jeder Frage den aktuellen Stand zeigen, damit klar ist, ob sich etwas aendern muss
+  declare -A ALTW=()
+  ALT_APP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$ALT_APP" ]; then
+    while IFS=$'\t' read -r k v; do [ -n "$k" ] && ALTW[$k]="$v"; done < <(az functionapp config appsettings list -g "$RG" -n "$ALT_APP" --query "[].[name,value]" -o tsv 2>/dev/null | tr -d '\r' || true)
+  fi
+  vorab() { # vorab NAME "Text" verdeckt(0/1) [Standard]
+    local ein="" jetzt="${ALTW[$1]:-}" hinweis
+    if [ "$3" = "1" ]; then
+      if [ -n "$jetzt" ]; then hinweis="[jetzt: gesetzt, endet auf ...${jetzt: -4} - Enter = bleibt]"; else hinweis="[jetzt: leer - Enter = bleibt leer]"; fi
+    elif [ -n "$jetzt" ]; then
+      hinweis="[jetzt: $jetzt"; case "$1" in *_CENT) [[ "$jetzt" =~ ^[0-9]+$ ]] && hinweis="$hinweis ($(printf '%d,%02d' $((jetzt / 100)) $((jetzt % 100))) EUR)";; esac; hinweis="$hinweis - Enter = bleibt]"
+    elif [ -n "${4:-}" ]; then hinweis="[jetzt: Standard ${4} - Enter = bleibt]"
+    else hinweis="[jetzt: leer - Enter = bleibt leer]"; fi
+    if [ "$3" = "1" ]; then read -r -s -p "   $2 $hinweis: " ein < /dev/tty; echo; else read -r -p "   $2 $hinweis: " ein < /dev/tty; fi
     ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
     VORAB[$1]="$ein"
@@ -59,22 +71,22 @@ if [ "$AENDERN" = "1" ]; then
   echo "Bitte jetzt alle Angaben (Enter = bleibt, wie es ist):"
   vorab LXP_BENUTZER "LetterXpress-Benutzername" 0
   vorab LXP_APIKEY "LetterXpress-API-Key" 1
-  vorab LXP_MODUS "LetterXpress-Modus fuer echte Briefe (live oder test)" 0
+  vorab LXP_MODUS "LetterXpress-Modus fuer echte Briefe (live oder test)" 0 "live"
   echo "   Zahlarten: Stripe (Karte, SEPA, Apple/Google Pay) und/oder PayPal direkt."
   vorab STRIPE_GEHEIM "Stripe Secret Key (sk_test_... zum Ausprobieren, sk_live_... echt)" 1
   vorab PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   vorab PAYPAL_GEHEIM "PayPal Secret" 1
-  vorab PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0
-  vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0
-  vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0
-  vorab PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Festpreis je Brief in Cent (keine Extraseiten)" 0
+  vorab PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0 "sandbox"
+  vorab PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 "150"
+  vorab PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 "10"
+  vorab PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Festpreis je Brief in Cent (keine Extraseiten)" 0 "499"
   vorab EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   vorab EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
-  vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0
+  vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
   vorab FIRMA_NAME "Firmenname fuer die Belege" 0
   vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
-  vorab KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0
-  vorab UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0
+  vorab KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0 "nein"
+  vorab UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0 "19"
   echo "Danke - das Skript laeuft jetzt ohne weitere Fragen durch."
 fi
 
@@ -2282,7 +2294,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     if [ "$AENDERN" = "0" ]; then [ -z "$alt" ] && [ -n "${4:-}" ] && setzen "$1" "$4"; return 0; fi
     if [ -n "${VORAB[$1]+x}" ]; then ein="${VORAB[$1]}"   # schon am Anfang gefragt
     else
-      local hinweis=""; [ -n "$alt" ] && hinweis=" [Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
+      local hinweis=""; [ -n "$alt" ] && hinweis=" [jetzt: $alt - Enter = behalten]"; [ -n "$alt" ] && [ "$3" = "1" ] && hinweis=" [jetzt: gesetzt - Enter = behalten]"; [ -z "$alt" ] && [ -n "${4:-}" ] && hinweis=" [Enter = ${4}]"
       if [ "$3" = "1" ]; then read -r -s -p "   $2$hinweis: " ein < /dev/tty; echo; else read -r -p "   $2$hinweis: " ein < /dev/tty; fi
       ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
       [ "$3" = "1" ] && [ -n "$ein" ] && echo "   (${#ein} Zeichen erhalten)"
