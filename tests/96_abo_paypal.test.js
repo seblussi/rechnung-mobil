@@ -71,7 +71,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
   await p.evaluate(async ()=>{ try{ betaOverlay.schliessen(); }catch(_){} kontoBonusMerken(await kontoAnfrage('stand')); ansichtKontoPro(); }); await p.waitForTimeout(400);
   let k = await p.evaluate(()=> ({ wahl: [...document.querySelectorAll('[data-aboz]')].map((x)=> x.textContent), an: (document.querySelector('[data-aboz].an') || {}).dataset }));
-  pr('Pro-Seite: Zahlart wählbar (Karte/Apple Pay/Google Pay oder PayPal), Vorgabe Stripe', k.wahl.length === 2 && /PayPal/.test(k.wahl[1]) && k.an && k.an.aboz === 'stripe', k);
+  pr('Pro-Seite: Zahlarten einzeln wählbar (Karte, SEPA, PayPal), Vorgabe Karte', k.wahl.length >= 2 && /^Kredit- oder Debitkarte/.test(k.wahl[0]) && /PayPal/.test(k.wahl[k.wahl.length - 1]) && k.an && k.an.aboz === 'karte', k);
   await p.evaluate(()=> document.querySelector('[data-aboz="paypal"]').click());
   if(B){ await p.evaluate(()=> document.querySelector('.kt-abo-zahlart').scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await p.screenshot({ path: B + '/abo_pp_1_wahl.png' }); }
   await p.evaluate(()=> document.querySelector('[data-abo="jahr"]').click()); await p.waitForTimeout(300);
