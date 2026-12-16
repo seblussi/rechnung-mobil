@@ -19,6 +19,12 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> window.scrollTo(0, 1600)); await p.waitForTimeout(1200);
   const b = await stand();
   pr('Karte läuft beim Blättern mit (bleibt oben im Bild) und zeigt den Dienst oben', b.oben !== null && b.oben >= 60 && b.oben < 160 && b.an > a.an, { a: { oben: a.oben, an: a.an }, b: { oben: b.oben, an: b.an } });
+  // Wunsch 16.12.2026: Steg verbindet den gezeigten Dienst mit der Karte
+  const steg = await p.evaluate(()=>{ const s = document.querySelector('.fbx-tb-steg'), k = document.getElementById('fbxTabKarte'), bl = document.querySelector('.fbx-tb-block.karte-an');
+    if(!s || s.hidden || !bl) return { s: !!s };
+    const rs = s.getBoundingClientRect(), rk = k.getBoundingClientRect(), rb = bl.getBoundingClientRect(), rt = document.querySelector('.fbx-tb-tabelle').getBoundingClientRect();
+    return { y: Math.round(rs.top), kt: Math.round(rk.top), kb: Math.round(rk.bottom), bt: Math.round(rb.top), bb: Math.round(rb.bottom), links: Math.round(rs.left - rt.right), rechts: Math.round(rs.right - k.parentElement.getBoundingClientRect().left), steg: k.classList.contains('steg-an') }; });
+  pr('Steg vom gezeigten Dienst zur Karte: auf Höhe des Dienstes und der Karte, über der Trennlinie', steg.y >= steg.kt && steg.y <= steg.kb && steg.y >= steg.bt && steg.y <= steg.bb && steg.links <= 0 && steg.rechts > 0 && steg.steg, steg);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/fb_tabelle_pc.png' });
   // Wunsch 03.12.2026: Tabelle so breit wie Tage/Liste (die Karte waechst mit); LS/PT-Orte im Hintergrund vorladen
   const breite = await p.evaluate(()=>{ const t = document.querySelector('#fbxInhalt > .fbx-tab').getBoundingClientRect(), m = document.querySelector('.fbx-varianten').getBoundingClientRect(), k = document.getElementById('fbxTabKarte').getBoundingClientRect();

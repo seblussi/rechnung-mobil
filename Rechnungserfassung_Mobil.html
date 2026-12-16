@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-w/c0Ei9Io9Xbn1Q2MQkr/it2poPaPlW8kw1/6rxDCxo=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-zyvWxLTMbXBro9HLJ9UfeL/rykOcqdW/brWijTF7Ac8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2647,6 +2647,14 @@ try{
   .fbx-tab.breit .fbx-tb-tabelle{border-radius:10px 0 0 10px; overflow:hidden;}
   .fbx-tab.breit .fbx-tb-block{border-top:1px solid var(--rand);}
   .fbx-tab.breit .fbx-tb-block.karte-an .fbx-dk{box-shadow:inset 3px 0 0 var(--ls-farbe);}
+  /* Wunsch 16.12.2026: Steg vom Dienst zur Karte, damit klar ist, welcher Dienst gerade rechts gezeigt wird */
+  .fbx-tab.breit{position:relative;}
+  .fbx-tab.breit .fbx-tb-block.karte-an{background:color-mix(in srgb, var(--ls-farbe) 8%, transparent); box-shadow:inset -3px 0 0 var(--ls-farbe);}
+  .fbx-tab.breit .fbx-tb-block.karte-an .fbx-dk{background:color-mix(in srgb, var(--ls-farbe) 20%, var(--grau-feld));}
+  .fbx-tb-steg{position:absolute; z-index:3; width:14px; height:0; border-top:3px solid var(--ls-farbe); pointer-events:none; transition:top .15s ease;}
+  .fbx-tb-steg::after{content:''; position:absolute; top:-7.5px; left:50%; margin-left:-7px; width:12px; height:12px; border-radius:50%; background:var(--ls-farbe); box-shadow:0 0 0 2px var(--karte);}
+  .fbx-tab.breit .fbx-tb-karte.steg-an{padding-left:16px;}
+  .fbx-tab.breit .fbx-tb-karte.steg-an{box-shadow:inset 3px 0 0 var(--ls-farbe);}
   .fbx-tab.breit .fbx-tb-seite{align-self:stretch; border-left:1px solid var(--rand);}
   .fbx-tab.breit .fbx-tb-sticky{position:sticky; top:100px; max-height:calc(100vh - 116px); overflow:auto;}
   .fbx-tab.breit .fbx-tb-block:first-child{border-top:0;}
@@ -5593,7 +5601,20 @@ function fbTabelleKartenAnbinden(inhalt, buch){
   if(box){
     const bloecke = [...inhalt.querySelectorAll('.fbx-tb-block[data-tbdi]')]; if(!bloecke.length) return;
     let akt = -1, t = null;
-    const waehlen = (di)=>{ if(di === akt) return; akt = di; bloecke.forEach(b=> b.classList.toggle('karte-an', +b.dataset.tbdi === di));
+    // Steg: verbindet die Kopfzeile des gezeigten Dienstes mit der Karte (Wunsch 16.12.2026)
+    const tab = box.closest('.fbx-tab'); let steg = tab.querySelector('.fbx-tb-steg');
+    if(!steg){ steg = document.createElement('div'); steg.className = 'fbx-tb-steg'; steg.setAttribute('aria-hidden', 'true'); tab.appendChild(steg); }
+    const stegSetzen = ()=>{
+      const b = bloecke.find(x=> +x.dataset.tbdi === akt); if(!b){ steg.hidden = true; return; }
+      const dk = b.querySelector('.fbx-dk'), rt = tab.getBoundingClientRect(), rb = b.getBoundingClientRect(), rk = box.getBoundingClientRect(), rs = box.parentElement.getBoundingClientRect();
+      const rd = (dk || b).getBoundingClientRect();
+      // auf Hoehe der Kopfzeile; ist sie oben herausgescrollt, am Block entlang bis zur Karte nachrutschen
+      let y = rd.top + rd.height / 2; y = Math.max(y, rk.top + 18, rb.top + 10); y = Math.min(y, rb.bottom - 10, rk.bottom - 18);
+      steg.hidden = rb.bottom < rk.top || rb.top > rk.bottom;
+      steg.style.left = Math.round(rs.left - rt.left - 6) + 'px'; steg.style.top = Math.round(y - rt.top - 1.5) + 'px';
+      box.classList.toggle('steg-an', !steg.hidden);
+    };
+    const waehlen = (di)=>{ if(di === akt){ stegSetzen(); return; } akt = di; bloecke.forEach(b=> b.classList.toggle('karte-an', +b.dataset.tbdi === di)); stegSetzen();
       clearTimeout(t); t = setTimeout(()=>{ if(!document.body.contains(box)) return; box.querySelectorAll('.mini-ebenen').forEach(w=>{ try{ w._mk && w._mk.weg && w._mk.weg(); }catch(_){} });
         box._kl = (box._kl || 0) + 1; fbTagKarteZeichnen(buch.dienste[di], di, box).catch(()=>{}); }, 250); };
     const pruefen = ()=>{
@@ -25853,7 +25874,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v655';
+const APP_VERSION = 'v656';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
