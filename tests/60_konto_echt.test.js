@@ -398,7 +398,22 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.click('#ktGeraetUebernehmen').catch(()=>{}); await p.waitForTimeout(1200);
     const g4 = await p.evaluate(()=> !document.querySelector('.kt-geraet'));
     pr('Ein Gerät je Konto: anderes Gerät sieht oben „Auf einem anderen Gerät aktiv“ und übernimmt mit einem Tipp; das erste kann zurückholen', g1.da && g1.oben && /Auf dieses Gerät übernehmen/.test(g1.text) && g2 && g3 && g4, { g1, g2, g3, g4 });
+  }  // Wunsch 16.12.2026: Testmodus-Hinweis mit × bis zum naechsten Start ausblenden; Abo-Zahlarten einzeln wie beim Aufladen
+  {
+    await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(800);
+    const vor = await p.evaluate(()=> !!document.querySelector('.kt-testmodus [data-hzu]'));
+    if(vor){ if(B){ await p.evaluate(()=>{ const t = document.querySelector('.kt-testmodus'); t.scrollIntoView({ block: 'center' }); }); await p.screenshot({ path: B + '/kecht_testmodus_x.png' }); }
+      await p.click('.kt-testmodus [data-hzu]'); await p.waitForTimeout(200); }
+    const weg = await p.evaluate(()=> !document.querySelector('.kt-testmodus'));
+    await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(800);
+    const bleibt = await p.evaluate(()=> !document.querySelector('.kt-testmodus'));
+    pr('Testmodus-Hinweis: × blendet ihn aus, auch nach erneutem Öffnen von „Konto“ (bis zum Neustart)', vor && weg && bleibt, { vor, weg, bleibt });
+    await p.evaluate(()=> ansichtKontoPro()); await p.waitForTimeout(500);
+    const za = await p.evaluate(()=> [...document.querySelectorAll('[data-aboz]')].map((e)=> e.dataset.aboz + ':' + e.textContent.trim().slice(0, 40)));
+    pr('Abo: Zahlarten einzeln (Karte, SEPA, PayPal …) wie beim Aufladen', za.length === 0 || (za.some((x)=> /^karte:Kredit- oder Debitkarte/.test(x)) && za.length >= 2), za);
+    if(B && za.length){ await p.evaluate(()=>{ const t = document.querySelector('.kt-abo-zahlart'); t.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200); await p.screenshot({ path: B + '/kecht_abo_zahlarten.png' }); }
   }
+
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };

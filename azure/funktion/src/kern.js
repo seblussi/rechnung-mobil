@@ -862,6 +862,8 @@ function erstelleKern(deps) {
         const ersteZahlung = pa ? plusMonate(Math.max(testEnde, jetzt()), pa.monate) : testEnde;
         const sx = await stripeAnfrage('/v1/checkout/sessions', 'POST', Object.assign({
           mode: 'subscription', locale: 'de', client_reference_id: kid,
+          // Wunsch 16.12.2026: gewaehlte Zahlart (Karte inkl. Apple/Google Pay oder SEPA) direkt vorgeben
+          ...(['card', 'sepa_debit'].includes(String(daten.methode || '')) ? { payment_method_types: [String(daten.methode)] } : {}),
           success_url: zurueck + '#konto-abo', cancel_url: zurueck + '#konto-abgebrochen',
           line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: preis, recurring: { interval: t.interval, interval_count: t.anzahl },
             product_data: { name: 'Pro (' + t.name + ')' + (takt === 'jahr' && aboPreise().freibriefeJahr ? ' inkl. ' + aboPreise().freibriefeJahr + ' Freibriefe je Abo-Jahr' : '') } } }],
