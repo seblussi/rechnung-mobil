@@ -139,6 +139,19 @@ module.exports = async ({ browser, basis, pr })=>{
   if(B){ await p.waitForTimeout(1200); await p.screenshot({ path: B + '/kecht_5.png' }); }
   await p.evaluate(()=>{ const e = document.getElementById('betaPdfAnsicht'); const z = e && e.querySelector('button'); if(z) z.click(); });
 
+  // Wunsch 16.12.2026: Belege ab dem zweiten Kalenderjahr mit Jahr-Auswahl
+  { const kidJ = [...tab.values()].find((e)=> e.art === 'aufladung' && /^[0-9a-f]{64}$/.test(e.partitionKey)).partitionKey, vj = new Date().getFullYear() - 1;
+    const ohne = await p.evaluate(async ()=>{ await ansichtKontoEcht(); await new Promise((r)=> setTimeout(r, 400)); return !!document.getElementById('ktBelegJahr'); });
+    await speicher.anlegen({ partitionKey: kidJ, rowKey: 'a-vorjahr', art: 'aufladung', betrag: 1000, zeit: vj + '-11-03T10:00:00.000Z', seiten: 0, ref: '', status: 'ok', test: false });
+    await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(700);
+    const j1 = await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); return w && { opt: [...w.options].map((o)=> o.value), wert: w.value, belege: document.querySelectorAll('[data-beleg]').length, text: w.closest('.kt-k').textContent }; });
+    await p.evaluate((vj)=>{ const w = document.getElementById('ktBelegJahr'); w.value = String(vj); w.dispatchEvent(new Event('change')); }, vj); await p.waitForTimeout(700);
+    const j2 = await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); return w && { wert: w.value, belege: document.querySelectorAll('[data-beleg]').length, text: w.closest('.kt-k').textContent }; });
+    pr('Belege: Jahr-Auswahl erst ab dem zweiten Kalenderjahr; Vorjahr zeigt nur dessen Beleg und Jahresübersicht', !ohne && j1 && j1.opt.length === 2 && j1.wert === String(vj + 1) && j1.belege >= 1 && !/3\.11\.20/.test(j1.text)
+      && j2 && j2.wert === String(vj) && j2.belege === 1 && /3\.11\.20/.test(j2.text) && new RegExp('Jahresübersicht ' + vj).test(j2.text), { ohne, j1, j2 });
+    if(B){ await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); if(w) w.closest('.kt-k').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_belegjahr.png' }); }
+    tab.delete(kidJ + '|a-vorjahr'); await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(500); }
+
   // anderes (leeres) Konto: Guthaben reicht nicht -> klare Meldung, nichts verschickt
   const vorher = lxpAnfragen.length;
   const leer = await p.evaluate(async ()=>{
