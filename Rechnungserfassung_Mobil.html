@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TbrvWRHsrxdmOfBsudUFi4vuNSNsrLBEALb5GfgObeQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-00lbiqd2Ovg5gYcmzGJU2T7eehsX3nhn05rYo2mDdUc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -12976,7 +12976,7 @@ async function iniAenderungenSchreiben(aenderungen, basisWerte, opt){
 // Alpha: Weiterleitung des Anbieters (geschuetzt durch persoenliche Zugangscodes) -- ohne eigenen Eintrag wird sie benutzt
 const LXP_WEITERLEITUNG_STANDARD = 'https://lxp-weiterleitung-19p.azurewebsites.net/api';
 // der fruehere eigene Werte-Dienst (lxp-weiterleitung-sergej-…) ist geloescht (16.12.2026); die Werte liefert die Standard-Weiterleitung
-const EBM_DIENST = LXP_WEITERLEITUNG_STANDARD;
+const EBM_DIENST = '';   // kein eigener Werte-Dienst mehr
 function lxpAdresseNormal(s){
   s = String(s || '').trim().replace(/\s+/g, '').replace(/\/+$/, '');
   if(!s) return '';
@@ -13103,7 +13103,7 @@ async function verbindungenPruefen(ausgabe, opts){
     zeigen('EBM-Werte werden abgerufen');
     try{
       const j = await zeit(60000, ebmWerteOnlineHolen());
-      const alt = j._ueber === EBM_DIENST && j._ueber !== url;
+      const alt = !!EBM_DIENST && j._ueber === EBM_DIENST && j._ueber !== url;
       const teile = [];
       if(j.ow) teile.push('Orientierungswert ' + ebmCent(j.ow) + ' Ct');
       if(j.wege && Object.keys(j.wege).length) teile.push(Object.keys(j.wege).length + ' Wegepauschalen' + (j.wegeAb ? ' ab ' + isoDe(j.wegeAb) : ''));
@@ -18638,7 +18638,7 @@ async function ebmWerteOnlineHolen(){
   const ziele = [];
   try{ ziele.push(lxpBasisUrl()); }catch(_){}
   // seit Weiterleitung 7 (03.12.2026) auch beim Anbieter; der alte Werte-Dienst bleibt Rueckfall
-  [LXP_WEITERLEITUNG_STANDARD, EBM_DIENST].forEach((u)=>{ if(!ziele.includes(u)) ziele.push(u); });
+  [LXP_WEITERLEITUNG_STANDARD, EBM_DIENST].forEach((u)=>{ if(u && !ziele.includes(u)) ziele.push(u); });
   let netz = false;
   for(const basis of ziele){
     let r;

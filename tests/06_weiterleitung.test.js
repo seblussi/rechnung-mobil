@@ -7,7 +7,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await oeffnen(p, basis);
   const r = await p.evaluate(async ()=>{
     const o = {}, fremd = 'https://lxp-weiterleitung-fremd123.azurewebsites.net/api';
-    o.fest = lxpAdresseFreigegeben(LXP_WEITERLEITUNG_STANDARD) && lxpAdresseFreigegeben(EBM_DIENST); o.fremd = lxpAdresseFreigegeben(fremd); o.unsinn = lxpAdresseFreigegeben('kein url');
+    o.fest = lxpAdresseFreigegeben(LXP_WEITERLEITUNG_STANDARD) && lxpAdresseFreigegeben(LXP_WEITERLEITUNG_STANDARD); o.fremd = lxpAdresseFreigegeben(fremd); o.unsinn = lxpAdresseFreigegeben('kein url');
     // Gegenprobe: Der Browser blockiert die fremde Adresse tatsächlich (ohne die Prüfung bliebe nur "Failed to fetch")
     try{ await fetch(fremd + '/v3/_version', { method: 'POST', body: '{}' }); o.fetch = 'durchgelassen'; }catch(e){ o.fetch = 'blockiert'; }
     await new Promise((r)=> setTimeout(r, 300)); o.csp = (window.__csp || []).filter((x)=> /connect-src/.test(x) && /fremd123/.test(x)).length;
