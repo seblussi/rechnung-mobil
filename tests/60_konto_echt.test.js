@@ -147,9 +147,18 @@ module.exports = async ({ browser, basis, pr })=>{
     const j1 = await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); return w && { opt: [...w.options].map((o)=> o.value), wert: w.value, belege: document.querySelectorAll('[data-beleg]').length, text: w.closest('.kt-k').textContent }; });
     await p.evaluate((vj)=>{ const w = document.getElementById('ktBelegJahr'); w.value = String(vj); w.dispatchEvent(new Event('change')); }, vj); await p.waitForTimeout(700);
     const j2 = await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); return w && { wert: w.value, belege: document.querySelectorAll('[data-beleg]').length, text: w.closest('.kt-k').textContent }; });
-    pr('Belege: Jahr-Auswahl erst ab dem zweiten Kalenderjahr; Vorjahr zeigt nur dessen Beleg und Jahresübersicht', !ohne && j1 && j1.opt.length === 2 && j1.wert === String(vj + 1) && j1.belege >= 1 && !/3\.11\.20/.test(j1.text)
+    pr('Belege: Jahr-Auswahl; Vorjahr zeigt nur dessen Beleg und Jahresübersicht', ohne && j1 && j1.opt.length === 2 && j1.wert === String(vj + 1) && j1.belege >= 1 && !/3\.11\.20/.test(j1.text)
       && j2 && j2.wert === String(vj) && j2.belege === 1 && /3\.11\.20/.test(j2.text) && new RegExp('Jahresübersicht ' + vj).test(j2.text), { ohne, j1, j2 });
     if(B){ await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); if(w) w.closest('.kt-k').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_belegjahr.png' }); }
+    // Quartal: Q4 des Vorjahres zeigt den Beleg vom 03.11., Q1 keinen; nochmal tippen = ganzes Jahr
+    await p.evaluate(()=> document.querySelector('[data-belegq="4"]').click()); await p.waitForTimeout(700);
+    const q4 = await p.evaluate(()=>{ const k = document.getElementById('ktBelegJahr').closest('.kt-k'); return { belege: document.querySelectorAll('[data-beleg]').length, an: document.querySelector('[data-belegq="4"]').classList.contains('an'), text: k.textContent }; });
+    await p.evaluate(()=> document.querySelector('[data-belegq="1"]').click()); await p.waitForTimeout(700);
+    const q1 = await p.evaluate(()=>{ const k = document.getElementById('ktBelegJahr').closest('.kt-k'); return { belege: document.querySelectorAll('[data-beleg]').length, text: k.textContent }; });
+    await p.evaluate(()=> document.querySelector('[data-belegq="1"]').click()); await p.waitForTimeout(700);
+    const ganz = await p.evaluate(()=> ({ belege: document.querySelectorAll('[data-beleg]').length, an: document.querySelectorAll('[data-belegq].an').length }));
+    pr('Belege: Q1–Q4 wie im Fahrtenbuch (Q4 Vorjahr: 1 Beleg, Q1: keiner, erneut tippen = ganzes Jahr)', q4.belege === 1 && q4.an && q1.belege === 0 && new RegExp('In Q1 ' + vj + ' keine Aufladung').test(q1.text) && ganz.belege === 1 && ganz.an === 0, { q4, q1, ganz });
+    if(B){ await p.evaluate(()=> document.querySelector('[data-belegq="4"]').click()); await p.waitForTimeout(700); await p.evaluate(()=>{ const w = document.getElementById('ktBelegJahr'); w.closest('.kt-k').scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_beleg_quartal.png' }); }
     tab.delete(kidJ + '|a-vorjahr'); await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(500); }
 
   // anderes (leeres) Konto: Guthaben reicht nicht -> klare Meldung, nichts verschickt
