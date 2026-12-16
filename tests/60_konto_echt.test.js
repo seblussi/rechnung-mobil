@@ -367,6 +367,24 @@ module.exports = async ({ browser, basis, pr })=>{
     pr('Statistik (Testmodus): Guthaben „ändern“ setzt das Guthaben, hier −3,50 €', hatKnopf && summe === -350 && /−?-?3,50/.test(zelle), { hatKnopf, summe, zelle });
     if(B){ await p.evaluate((k)=>{ const b = document.querySelector('[data-guthaben="' + k + '"]'); b.scrollIntoView({ block: 'center', inline: 'center' }); }, kid.slice(0, 12)); await p.waitForTimeout(200); await p.screenshot({ path: B + '/kecht_guthaben_aendern.png' }); }
   }
+  // Wunsch 16.12.2026: Rabattaktionen in der App (Karte „Aktionen“, Aktionscode, Werbecode, Extramonate an den Abo-Preisen)
+  {
+    const tag = (d)=> new Date(Date.now() + d * 864e5).toISOString().slice(0, 10), von = tag(-1), bis = tag(30);
+    Object.assign(env, { AKTION_AUFLADEN: '1000:1:' + von + ':' + bis, AKTION_BRIEFPREIS: '99:' + von + ':' + bis, AKTION_CODES: 'TEST27:2:' + bis, WERBEN_BRIEFE: '1', AKTION_PRO: '0:1:2:' + von + ':' + bis });
+    await p.evaluate(()=> ansichtKontoEcht()); await p.waitForFunction(()=> !!document.querySelector('.kt-aktionen'), null, { timeout: 8000 }).catch(()=>{});
+    const k1 = await p.evaluate(()=>{ const a = document.querySelector('.kt-aktionen'); return { a: a ? a.textContent : '', preis: app.textContent }; });
+    pr('Aktionen: Karte mit Aktionspreis, Aufladeaktion, Pro-Extramonaten, Aktionscode und Werbecode; Preiszeile „Aktionspreis“', /Aktionspreis: 0,99 € statt 1,50 € je Brief/.test(k1.a) && /Ab 10,00 € aufladen: 1 Freibrief geschenkt/.test(k1.a)
+      && /Quartalsabo \+1 Monat · Jahresabo \+2 Monate/.test(k1.a) && /Aktionscode einlösen/.test(k1.a) && /DD-[0-9A-F]{6}/.test(k1.a) && /0,99 €\/Brief Aktionspreis statt 1,50 €/.test(k1.preis), k1.a);
+    await p.fill('#ktAktionscode', 'test27'); await p.click('#ktAktionscodeLos'); await p.waitForTimeout(1500);
+    const k2 = await p.evaluate(()=> app.textContent);
+    pr('Aktionscode einlösen: Bewegung „Aktionscode TEST27: 2 Freibriefe“', /Aktionscode TEST27: 2 Freibriefe/.test(k2), k2.slice(0, 300));
+    if(B){ await p.evaluate(()=>{ const a = document.querySelector('.kt-aktionen'); if(a) a.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_aktionen.png' }); }
+    await p.evaluate(()=> ansichtKontoPro()); await p.waitForTimeout(500);
+    const k3 = await p.evaluate(()=> ({ em: [...document.querySelectorAll('[data-abo] em.kt-aktion-preis')].map((e)=> e.closest('[data-abo]').dataset.abo + ':' + e.textContent), an: !!document.querySelector('.kt-preise-an') }));
+    pr('Pro-Seite: „+1 Monat geschenkt“ (Quartal), „+2 Monate geschenkt“ (Jahr), Monat ohne', !k3.an || (k3.em.length === 2 && k3.em.includes('quartal:+1 Monat geschenkt') && k3.em.includes('jahr:+2 Monate geschenkt')), k3);
+    if(B && k3.an){ await p.evaluate(()=>{ const a = document.querySelector('.kt-preise'); if(a) a.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_aktion_pro.png' }); }
+    ['AKTION_AUFLADEN', 'AKTION_BRIEFPREIS', 'AKTION_CODES', 'WERBEN_BRIEFE', 'AKTION_PRO'].forEach((x)=> delete env[x]);
+  }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };

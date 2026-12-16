@@ -43,6 +43,26 @@ function sha(s) { return crypto.createHash('sha256').update(String(s)).digest('h
 // erkannt, aber aus der Tabelle bzw. einer Sicherung allein laesst sich keine Zahlung (und damit keine Person) zuordnen.
 function zahlRef(id) { return sha('zahlung|' + id).slice(0, 40); }
 
+// Wunsch 16.12.2026 (Absicherung): die Seiten zusaetzlich mit pdf.js zaehlen -- ein praepariertes PDF kann Seiten vor
+// dem Suchmuster unten verstecken. Es gilt die hoehere Zahl; laesst sich das PDF nicht lesen, wird der Brief abgelehnt.
+let pdfjsKern = null;
+async function pdfSeitenGeprueft(buf, env) {
+  const roh = pdfSeiten(buf);
+  const pp = env && env.PDF_PRUEFUNG != null ? env.PDF_PRUEFUNG : process.env.PDF_PRUEFUNG;
+  if (pp === 'aus') return { seiten: Math.max(1, roh), roh, pdfjs: roh };   // nur fuer Tests mit Attrappen-PDFs
+  if (!pdfjsKern) {
+    try { pdfjsKern = await import(process.env.PDFJS_PFAD || 'pdfjs-dist/legacy/build/pdf.mjs'); }
+    // pdf.js fehlt (Installation unvollstaendig): Suchmuster allein; der Preisvergleich mit LetterXpress sichert weiter ab
+    catch (_) { return { seiten: Math.max(1, roh), roh, pdfjs: roh, ohnePdfjs: true }; }
+  }
+  try {
+    const doc = await pdfjsKern.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, stopAtErrors: true, verbosity: 0 }).promise;
+    const n = doc.numPages;
+    try { await doc.destroy(); } catch (_) {}
+    if (!(n > 0)) return { fehler: 'keine Seiten', roh };
+    return { seiten: Math.max(1, roh, n), roh, pdfjs: n };
+  } catch (e) { return { fehler: String((e && e.message) || e).slice(0, 120), roh }; }
+}
 // Seitenzahl eines PDF: Seitenobjekte zaehlen, auch in komprimierten Objektstroemen (pdf-lib speichert so).
 function pdfSeiten(buf) {
   const s = buf.toString('latin1');
@@ -113,6 +133,26 @@ function erstelleKern(deps) {
   const preise = (produkt) => produkt === 'notarztdoc'
     ? { brief: ganz(env.PREIS_BRIEF_NOTARZT_CENT, 499), seite: 0, inklusiveSeiten: 1 }   // Wunsch 13.12.2026: Festpreis, keine Extraseiten
     : { brief: ganz(env.PREIS_BRIEF_CENT, 150), seite: ganz(env.PREIS_SEITE_CENT, 10), inklusiveSeiten: 1 };
+  // ---------- Rabattaktionen (Wunsch 13./16.12.2026) ----------
+  // Jede Aktion je Konto einmal; Zeitraeume als Kalendertage (von/bis einschliesslich, deutsche Zeit grob per UTC+1).
+  //   AKTION_AUFLADEN   = "2500:1:2027-01-01:2027-01-31"   ab Betrag (Cent) : Freibriefe : von : bis
+  //   AKTION_BRIEFPREIS = "99:2027-01-01:2027-01-31"        Briefpreis (Cent, nur DienstDoc) : von : bis
+  //   AKTION_CODES      = "WINTER26:2:2027-01-31;…"         Code : Freibriefe : gueltig bis (je Code einmal je Konto, ab der ersten Aufladung)
+  //   AKTION_PRO        = "0:1:2:2027-01-01:2027-01-31"     geschenkte Monate Monat : Quartal : Jahr : von : bis
+  //   WERBEN_BRIEFE / WERBEN_MAX                            Kolleg*innen werben: Freibriefe je Seite, hoechstens je Werber
+  const aktTag = (t, ende) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '').trim()); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) - 3600e3 + (ende ? 864e5 - 1 : 0) : 0; };
+  const aktRaum = (von, bis) => { const a = aktTag(von), b = aktTag(bis, true); return a && b && b > a ? { von: String(von).trim(), bis: String(bis).trim(), a, b } : null; };
+  const aktLaeuft = (x) => !!(x && jetzt() >= x.a && jetzt() <= x.b);
+  const aktTeile = (v) => String(v || '').split(':').map((x) => x.trim());
+  function aktionAufladen() { const t = aktTeile(env.AKTION_AUFLADEN), z = aktRaum(t[2], t[3]), ab = ganz(t[0], 0), briefe = ganz(t[1], 0); return z && ab > 0 && briefe > 0 ? Object.assign({ id: 'auf-' + z.von, ab, briefe }, z) : null; }
+  function aktionBriefpreis() { const t = aktTeile(env.AKTION_BRIEFPREIS), z = aktRaum(t[1], t[2]); return z && t[0] !== '' && /^\d+$/.test(t[0]) ? Object.assign({ id: 'bp-' + z.von, preis: +t[0] }, z) : null; }
+  function aktionPro() { const t = aktTeile(env.AKTION_PRO), z = aktRaum(t[3], t[4]); if (!z) return null; const m = { monat: ganz(t[0], 0), quartal: ganz(t[1], 0), jahr: ganz(t[2], 0) }; return m.monat || m.quartal || m.jahr ? Object.assign({ id: 'pro-' + z.von, monate: m }, z) : null; }
+  function aktionCodes() {
+    return String(env.AKTION_CODES || '').split(/[;,\n]/).map(aktTeile).filter((t) => /^[A-Za-z0-9-]{3,30}$/.test(t[0] || '') && ganz(t[1], 0) > 0 && aktTag(t[2]))
+      .map((t) => ({ code: t[0].toUpperCase(), briefe: ganz(t[1], 0), bis: t[2], b: aktTag(t[2], true) }));
+  }
+  const werbenBriefe = () => ganz(env.WERBEN_BRIEFE, 0), werbenMax = () => ganz(env.WERBEN_MAX, 10);
+  const plusMonate = (t, n) => { const d = new Date(t); const tag = d.getUTCDate(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n); d.setUTCDate(Math.min(tag, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate())); return d.getTime(); };
   // Wunsch 03.12.2026: hoechstens 25 EUR per SEPA in 8 Wochen -- je Konto UND je IBAN (ueber alle Konten);
   // PayPal erst ab 25 EUR (Gebuehren)
   // Wunsch 03.12.2026: Alpha (bekannte Kollegen, Herkunft ALPHA_HERKUNFT) bis 50 EUR, Launch 25 EUR
@@ -252,6 +292,7 @@ function erstelleKern(deps) {
   async function buchungen(kid) {
     const roh = await speicher().partition(kid), produkt = ((roh.find((e) => e.art === 'produkt') || {}).ref) || 'dienstdoc';
     let alle = roh.filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
+    // 'geworben' (Werber-Verweis) bleibt in der Partition fuer die Pruefung oben, erscheint aber nicht in den Bewegungen
     // vorgemerkte SEPA-Betraege (ueber dem Limit) nach Ablauf der Ruecklastschrift-Frist freigeben -- nicht nach einer Ruecklastschrift
     const faellig = alle.filter((e) => e.art === 'sepa-vorgemerkt' && Date.parse(e.freiAb) <= jetzt()
       && !alle.some((x) => x.rowKey === 'f-' + e.rowKey.slice(2) || x.rowKey === 'x-' + e.rowKey.slice(2)));
@@ -285,18 +326,39 @@ function erstelleKern(deps) {
       if (genutzt) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-nach', art: 'bonus-nachberechnet', betrag: -genutzt * preise(produkt).brief, briefe: genutzt, zeit, seiten: 0, ref: '', status: 'ok', test: !!hatBonus.test });
       neu = true;
     }
+    // Aufladeaktion: erste passende Aufladung im Zeitraum -> Freibriefe (je Konto und Aktion einmal, ohne Ablauf)
+    const aa = aktionAufladen();
+    if (aa && !rueck && !alle.some((e) => e.rowKey === 'k-' + aa.id)) {
+      const q = alle.filter((e) => e.art === 'aufladung' && (+e.betrag || 0) >= aa.ab && Date.parse(e.zeit) >= aa.a && Date.parse(e.zeit) <= aa.b).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
+      if (q) { await speicher().anlegen({ partitionKey: kid, rowKey: 'k-' + aa.id, art: 'aktion-frei', betrag: 0, briefe: aa.briefe, grund: 'Aufladeaktion', quelle: q.rowKey, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test }); neu = true; }
+    }
+    // Kolleg*innen werben: mit der ersten Aufladung des neuen Kontos bekommen beide Seiten Freibriefe
+    const gw = alle.find((e) => e.art === 'geworben'), wb = werbenBriefe();
+    if (gw && wb > 0 && !rueck && !alle.some((e) => e.rowKey === 'k-werben')) {
+      const q = alle.filter((e) => e.art === 'aufladung').sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
+      if (q) {
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'k-werben', art: 'aktion-frei', betrag: 0, briefe: wb, grund: 'Empfehlung einer Kollegin/eines Kollegen', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test });
+        const w = String(gw.ref || '');
+        if (/^[0-9a-f]{64}$/.test(w) && w !== kid) {
+          const schon = (await speicher().partition(w)).filter((e) => /^k-geworben-/.test(e.rowKey)).length;
+          if (schon < werbenMax()) await speicher().anlegen({ partitionKey: w, rowKey: 'k-geworben-' + kid.slice(0, 16), art: 'aktion-frei', betrag: 0, briefe: wb, grund: 'Kolleg*in geworben', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!q.test });
+        }
+        neu = true;
+      }
+    }
     if (neu) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
     const erledigt = new Set(alle.filter((e) => /^[fx]-/.test(e.rowKey)).map((e) => 'v-' + e.rowKey.slice(2)));
     // SEPA „unterwegs“: nur solange weder gutgeschrieben noch erstattet; „fehlgeschlagen“ bleibt als Hinweis stehen
     const angekommen = new Set(alle.filter((e) => /^[az]-/.test(e.rowKey)).map((e) => e.rowKey.slice(2)));
     alle = alle.filter((e) => e.art !== 'sepa-unterwegs' || e.status === 'fehlgeschlagen' || !angekommen.has(e.sref));
-    return alle.map((e) => Object.assign({
+    return alle.filter((e) => e.art !== 'geworben').map((e) => Object.assign({
       id: e.rowKey, art: e.art, betrag: +e.betrag || 0, zeit: e.zeit, seiten: +e.seiten || 0,
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
       e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
-      e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' ? { briefe: +e.briefe || 0 } : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}, e.art === 'aufladung' && e.auto ? { auto: true } : {}))
+      e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' || e.art === 'aktion-frei' ? { briefe: +e.briefe || 0 } : {},
+      e.art === 'aktion-frei' || e.art === 'aktion-pro' ? Object.assign({ grund: e.grund || '' }, e.wartet ? { wartet: true } : {}, e.monate ? { monate: +e.monate } : {}) : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}, e.art === 'aufladung' && e.auto ? { auto: true } : {}))
       .sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
   }
   const saldo = (liste_) => liste_.reduce((s, b) => s + b.betrag, 0);
@@ -306,8 +368,9 @@ function erstelleKern(deps) {
   // Genutzte Freibriefe verbrauchen zuerst das Kontingent, das am fruehesten verfaellt (und zum Zeitpunkt galt).
   function freibriefKontingente(liste_) {
     const weg = liste_.some((x) => x.art === 'bonus-entfallen');
-    const k = liste_.filter((x) => (x.art === 'bonus' && !weg) || x.art === 'abo-frei')
-      .map((x) => ({ art: x.art, von: Date.parse(x.zeit), bis: x.art === 'abo-frei' ? Date.parse(x.bis) : freibriefeBis(x), rest: +x.briefe || 0, genutzt: 0 }))
+    const geladen = liste_.some((x) => x.art === 'aufladung');
+    const k = liste_.filter((x) => (x.art === 'bonus' && !weg) || x.art === 'abo-frei' || (x.art === 'aktion-frei' && (geladen || !x.wartet)))
+      .map((x) => ({ art: x.art, von: x.art === 'aktion-frei' ? 0 : Date.parse(x.zeit), bis: x.art === 'abo-frei' ? Date.parse(x.bis) : x.art === 'aktion-frei' ? 8.64e15 : freibriefeBis(x), rest: +x.briefe || 0, genutzt: 0 }))
       .sort((a, b) => a.bis - b.bis);
     const storniert = new Set(liste_.filter((x) => x.art === 'storno').map((x) => x.ref));
     let ohne = 0;
@@ -346,13 +409,15 @@ function erstelleKern(deps) {
     } catch (_) { return false; }
   }
   async function kontoPreise(kid, produkt, liste) {
-    const p = preise(produkt);
+    const p0 = preise(produkt), bp = aktionBriefpreis();
+    // Briefpreis-Aktion (nur DienstDoc): guenstiger als normal -> Aktionspreis, mit Normalpreis und Ende zur Anzeige
+    const p = bp && produkt !== 'notarztdoc' && aktLaeuft(bp) && bp.preis < p0.brief ? Object.assign({}, p0, { brief: bp.preis, normal: p0.brief, aktion: { preis: bp.preis, bis: bp.bis } }) : p0;
     const tp = ganz(env.TESTER_PREIS_CENT, 149), max = ganz(env.TESTER_BRIEFE, 25);
     if (produkt === 'notarztdoc' || !max || tp >= p.brief || !(await istTesterKonto(kid))) return p;
     const b = liste || await buchungen(kid);
     const bezahlt = b.filter((x) => x.art === 'brief' && !x.frei && !x.test && (+x.betrag || 0) < 0).length;
     if (bezahlt >= max) return Object.assign({}, p, { testerVorbei: true });
-    return Object.assign({}, p, { brief: tp, normal: p.brief, tester: { preis: tp, max, rest: max - bezahlt } });
+    return Object.assign({}, p, { brief: tp, normal: p.normal || p.brief, tester: { preis: tp, max, rest: max - bezahlt } }, p.aktion ? { aktion: undefined } : {});
   }
   function briefPreis(seiten, test, produkt, p0) {
     if (test) return 0;
@@ -387,7 +452,10 @@ function erstelleKern(deps) {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
       if (l.base64_file.length > MAX_PDF_BASE64) return json(413, cors, { status: 413, message: 'Brief zu groß.' });
-      const seiten = Math.max(1, pdfSeiten(Buffer.from(l.base64_file, 'base64')));
+      const pg = await pdfSeitenGeprueft(Buffer.from(l.base64_file, 'base64'), env);
+      if (pg.fehler) { log('Brief abgelehnt: PDF nicht lesbar (' + pg.fehler + ')'); return json(400, cors, { status: 400, message: 'Der Brief ist kein einwandfrei lesbares PDF und wird deshalb nicht verschickt.', pdfFehler: true }); }
+      const seiten = pg.seiten;
+      if (pg.roh !== pg.pdfjs) log('Seitenzahl uneinheitlich: Suchmuster ' + pg.roh + ', pdf.js ' + pg.pdfjs + ' -> ' + seiten);
       // Wunsch 13.12.2026: NotarztDoc hat einen Festpreis -- laengere Briefe (z. B. ueber eine eigene Vorlage) werden abgewiesen
       const maxN = ganz(env.NOTARZT_MAX_SEITEN, 1);
       if (produkt === 'notarztdoc' && seiten > maxN) return json(400, cors, { status: 400, message: 'Die NotarztDoc verschickt nur Briefe mit ' + (maxN === 1 ? 'einer Seite' : 'höchstens ' + maxN + ' Seiten') + '. Dieser Brief hat ' + seiten + ' Seiten.', zuLang: true });
@@ -420,6 +488,16 @@ function erstelleKern(deps) {
       if (!lxpOk(r.status, r.j)) { await speicher().loeschen(kid, rk); return mitKonto(r, cors, { preis: 0, guthaben: stand + preis }); }
       const ek = lxpPreisCent(r.j);
       await speicher().aendern(Object.assign({ partitionKey: kid, rowKey: rk, status: 'ok', ref: lxpAuftragsnummer(r.j) }, ek ? { einkauf: ek } : {}));
+      // Wunsch 16.12.2026 (Absicherung): berechnet LetterXpress mehr Seiten als hier gezaehlt (Einkaufspreis hoeher als
+      // erwartet), wird die Differenz nachgebucht und das Konto zur Pruefung gesperrt (Freigabe durch den Betreiber).
+      const sollEk = einkaufGeschaetzt(seiten), ekSeite = ganz(env.EINKAUF_SEITE_CENT, 0);
+      if (!test && ek && sollEk && ekSeite && ek >= sollEk + Math.ceil(ekSeite / 2)) {
+        const lxpSeiten = seiten + Math.max(1, Math.round((ek - sollEk) / ekSeite));
+        const nach = Math.max(0, briefPreis(lxpSeiten, test, produkt, pk) - briefPreis(seiten, test, produkt, pk));
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'n-' + rk.slice(2), art: 'brief-nach', betrag: -nach, zeit: new Date(jetzt()).toISOString(), seiten: lxpSeiten - seiten, ref: lxpAuftragsnummer(r.j), status: 'ok', test: false });
+        await kontoSperren(kid, 'Seitenzahl ' + seiten + ', LetterXpress ' + lxpSeiten);
+        log('Seitenzahl abweichend: gezaehlt ' + seiten + ', LetterXpress ' + lxpSeiten + ' -> nachgebucht ' + nach + ' Cent, Konto gesperrt');
+      }
       await briefStatMerken('konto', kid.slice(0, 12), stat, seiten, test);
       // Wunsch 13.12.2026: kein Aufladen auf Vorrat -- automatisch nur, wenn ein Brief das Guthaben unter 0 € braechte (oben)
       return mitKonto(r, cors, Object.assign({ preis, seiten, guthaben: stand }, frei ? { frei: true, freibriefe: freibriefe(await buchungen(kid)) } : {}));
@@ -645,6 +723,7 @@ function erstelleKern(deps) {
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
       const alpha = istAlpha(request);
       if (aktion === 'stand') {
+        try { await proAktionBestand(kid, log); } catch (e) { log('Pro-Aktion: ' + ((e && e.message) || e)); }
         const proJetzt = await proStand(kid);
         const produkt = await kontoProdukt(kid, daten && daten._produkt);
         await kontaktMerken(kid, await speicher().partition(kid), { version: daten && daten.app, ua: (request.headers && request.headers.get('user-agent')) || '', stufe: proJetzt.stufe });
@@ -656,8 +735,34 @@ function erstelleKern(deps) {
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
-          pro: await proStand(kid)
+          pro: await proStand(kid), aktionen: await aktionenFuerApp(kid, b, produkt)
         });
+      }
+      // Rabattaktionen: Aktionscode einloesen (je Code einmal je Konto; Freibriefe zaehlen ab der ersten Aufladung)
+      if (aktion === 'aktionscode') {
+        if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
+        const code = String(daten.code || '').trim().toUpperCase();
+        const c = aktionCodes().find((x) => x.code === code && jetzt() <= x.b);
+        if (!c) return json(404, cors, { status: 404, message: 'Diesen Aktionscode gibt es nicht (mehr).' });
+        const roh = await speicher().partition(kid);
+        if (roh.some((e) => e.rowKey === 'k-c-' + code)) return json(409, cors, { status: 409, message: 'Diesen Aktionscode hast du schon eingelöst.' });
+        const geladen = roh.some((e) => e.art === 'aufladung');
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'k-c-' + code, art: 'aktion-frei', betrag: 0, briefe: c.briefe, grund: 'Aktionscode ' + code, wartet: !geladen, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+        const b2 = await buchungen(kid);
+        return json(200, cors, { ok: true, briefe: c.briefe, wartet: !geladen, freibriefe: freibriefe(b2) });
+      }
+      // Kolleg*innen werben: Werbecode eines anderen Kontos eintragen (nur vor der ersten Aufladung, einmal)
+      if (aktion === 'werben') {
+        if (!(werbenBriefe() > 0)) return json(404, cors, { status: 404, message: 'Die Empfehlungsaktion läuft gerade nicht.' });
+        const code = String(daten.code || '').trim().toUpperCase();
+        const w = (await speicher().partition('werbecode')).find((e) => e.rowKey === code);
+        if (!w || !/^[0-9a-f]{64}$/.test(String(w.ref || ''))) return json(404, cors, { status: 404, message: 'Diesen Empfehlungscode gibt es nicht.' });
+        if (w.ref === kid) return json(400, cors, { status: 400, message: 'Das ist dein eigener Empfehlungscode.' });
+        const roh = await speicher().partition(kid);
+        if (roh.some((e) => e.art === 'geworben')) return json(409, cors, { status: 409, message: 'Für dieses Konto ist schon ein Empfehlungscode eingetragen.' });
+        if (roh.some((e) => e.art === 'aufladung')) return json(409, cors, { status: 409, message: 'Ein Empfehlungscode lässt sich nur vor der ersten Aufladung eintragen.' });
+        await speicher().anlegen({ partitionKey: kid, rowKey: 'geworben', art: 'geworben', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: w.ref, status: 'ok', test: false });
+        return json(200, cors, { ok: true, briefe: werbenBriefe() });
       }
       // Wunsch 07.12.2026: Pro 30 Tage testen -- einmal je Konto, ohne Zahlungsdaten, endet von selbst
       if (aktion === 'pro-test') {
@@ -708,7 +813,9 @@ function erstelleKern(deps) {
         const takt = ABO_TAKTE[z.ppAboTakt] ? z.ppAboTakt : 'monat';
         const mail = String((pp && pp.email_address) || '');
         // laufender 30-Tage-Test: erste Zahlung erst an dessen Ende
-        const testBis = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
+        const pa = await proAktionFuer(kid, takt);
+        const testBis = pa ? plusMonate(Math.max(z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0, jetzt()), pa.monate) : (z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0);
+        if (pa) await proAktionMerken(kid, pa, takt);
         await proSchreiben(kid, { aboSub: 'pp-' + tk.j.id, aboArt: 'paypal', aboVault: tk.j.id, aboPayer: payer, aboKonto: mail ? mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '',
           aboTakt: takt, aboKuendigt: false, aboFehl: 0, ppAboSetup: '', aboStatus: testBis > jetzt() ? 'trialing' : 'neu', aboBis: testBis > jetzt() ? new Date(testBis).toISOString() : new Date(jetzt()).toISOString() });
         await aboVerlauf(kid, 'abgeschlossen', { takt, test: env.PAYPAL_MODUS !== 'live' });
@@ -738,14 +845,18 @@ function erstelleKern(deps) {
         if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
         const t = ABO_TAKTE[takt], preis = aboPreise()[takt];
         const kunde = z.aboKunde || ((await autoLesen(kid)) || {}).kunde || '';
+        // Rabattaktion: geschenkte Monate vor der ersten Abbuchung (zusaetzlich zu einem laufenden Test)
+        const pa = await proAktionFuer(kid, takt);
+        const testEnde = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
+        const ersteZahlung = pa ? plusMonate(Math.max(testEnde, jetzt()), pa.monate) : testEnde;
         const sx = await stripeAnfrage('/v1/checkout/sessions', 'POST', Object.assign({
           mode: 'subscription', locale: 'de', client_reference_id: kid,
           success_url: zurueck + '#konto-abo', cancel_url: zurueck + '#konto-abgebrochen',
           line_items: [{ quantity: 1, price_data: { currency: 'eur', unit_amount: preis, recurring: { interval: t.interval, interval_count: t.anzahl },
             product_data: { name: 'Pro (' + t.name + ')' + (takt === 'jahr' && aboPreise().freibriefeJahr ? ' inkl. ' + aboPreise().freibriefeJahr + ' Freibriefe je Abo-Jahr' : '') } } }],
-          metadata: Object.assign({ konto: kid, takt, abo: '1' }, alpha ? { alpha: '1' } : {}),
-          // laufender 30-Tage-Test: erste Zahlung erst nach dessen Ende (Stripe verlangt mind. 48 h Vorlauf)
-          subscription_data: Object.assign({ metadata: { konto: kid, takt } }, (() => { const tb = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0; return tb - jetzt() > 2 * 864e5 ? { trial_end: Math.floor(tb / 1000) } : {}; })()),
+          metadata: Object.assign({ konto: kid, takt, abo: '1' }, alpha ? { alpha: '1' } : {}, pa ? { aktion: pa.id, aktionMonate: String(pa.monate) } : {}),
+          // laufender 30-Tage-Test bzw. Pro-Aktion: erste Zahlung erst danach (Stripe verlangt mind. 48 h Vorlauf)
+          subscription_data: Object.assign({ metadata: { konto: kid, takt } }, ersteZahlung - jetzt() > 2 * 864e5 ? { trial_end: Math.floor(ersteZahlung / 1000) } : {}),
           custom_text: { submit: { message: 'Das Abo verlängert sich automatisch und ist jederzeit zum Ende der Laufzeit kündbar (in der App unter „Abo verwalten“).' } }
         }, kunde ? { customer: kunde } : {}));
         if (!sx.ok || !sx.j || !sx.j.url) { log('Stripe: Abo-Checkout nicht angelegt (' + sx.status + ')'); return json(502, cors, { status: 502, message: 'Zahlungsseite gerade nicht erreichbar.' }); }
@@ -1322,6 +1433,52 @@ function erstelleKern(deps) {
   // Je Konto ein Eintrag in der Partition 'pro': Teststart, Vorgabe des Betreibers (pro/basis, z. B. zum Testen der
   // Basisversion in der Alpha) und spaeter das Abo. Stufe: Vorgabe > Abo > Test > Basis.
   const PRO_TEST_TAGE = () => ganz(env.PRO_TEST_TAGE, 30);
+  // ---------- Rabattaktionen: Pro-Extramonate, Werbecode, Anzeige in der App ----------
+  async function proAktionFuer(kid, takt) {
+    const ap = aktionPro();
+    if (!aktLaeuft(ap)) return null;
+    const n = ap.monate[takt] || 0;
+    if (!n || (await speicher().partition(kid)).some((e) => e.rowKey === 'k-' + ap.id)) return null;
+    return { id: ap.id, monate: n };
+  }
+  async function proAktionMerken(kid, pa, takt) {
+    try { await speicher().anlegen({ partitionKey: kid, rowKey: 'k-' + pa.id, art: 'aktion-pro', betrag: 0, monate: pa.monate, grund: 'Pro-Aktion (' + ((ABO_TAKTE[takt] || {}).name || takt) + ')', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); } catch (_) {}
+  }
+  // laufendes Abo im Aktionszeitraum: die Extramonate schieben die naechste Abbuchung nach hinten (einmal je Konto)
+  async function proAktionBestand(kid, log) {
+    const z = await proLesen(kid);
+    if (!aboAktiv(z) || z.aboKuendigt) return;
+    const pa = await proAktionFuer(kid, z.aboTakt || 'monat');
+    if (!pa) return;
+    const neuBis = plusMonate(Math.max(Date.parse(z.aboBis) || 0, jetzt()), pa.monate);
+    if (z.aboArt === 'paypal') { await proSchreiben(kid, { aboBis: new Date(neuBis).toISOString() }); }
+    else {
+      const r = await stripeAnfrage('/v1/subscriptions/' + encodeURIComponent(z.aboSub), 'POST', { trial_end: Math.floor(neuBis / 1000), proration_behavior: 'none' });
+      if (!r.ok) { log('Stripe: Pro-Aktion nicht verlaengert (' + r.status + ')'); return; }
+      await proSchreiben(kid, { aboBis: new Date(neuBis).toISOString(), aboStatus: 'trialing' });
+    }
+    await proAktionMerken(kid, pa, z.aboTakt || 'monat');
+    await aboVerlauf(kid, 'aktion', { takt: z.aboTakt, bis: new Date(neuBis).toISOString(), test: false });
+  }
+  function werbecodeVon(kid) { return 'DD-' + kid.slice(0, 6).toUpperCase(); }
+  async function werbecodeMerken(kid) {
+    const c = werbecodeVon(kid);
+    try { if (!(await speicher().partition('werbecode')).some((e) => e.rowKey === c)) await speicher().anlegen({ partitionKey: 'werbecode', rowKey: c, art: 'werbecode', betrag: 0, zeit: heute(), seiten: 0, ref: kid, status: 'ok', test: false }); } catch (_) {}
+    return c;
+  }
+  async function aktionenFuerApp(kid, b, produkt) {
+    const roh = await speicher().partition(kid), hat = (rk) => roh.some((e) => e.rowKey === rk);
+    const aa = aktionAufladen(), bp = aktionBriefpreis(), ap = aktionPro(), wb = werbenBriefe();
+    const geladen = b.some((x) => x.art === 'aufladung');
+    return {
+      aufladen: aktLaeuft(aa) ? { ab: aa.ab, briefe: aa.briefe, bis: aa.bis, erhalten: hat('k-' + aa.id) } : null,
+      briefpreis: aktLaeuft(bp) && produkt !== 'notarztdoc' ? { preis: bp.preis, normal: preise(produkt).brief, bis: bp.bis } : null,
+      pro: aktLaeuft(ap) && produkt !== 'notarztdoc' ? { monate: ap.monate, bis: ap.bis, erhalten: hat('k-' + ap.id) } : null,
+      codes: aktionCodes().some((c) => jetzt() <= c.b),
+      werben: wb > 0 && produkt !== 'notarztdoc' ? { code: await werbecodeMerken(kid), briefe: wb, geworben: roh.filter((e) => /^k-geworben-/.test(e.rowKey)).length, max: werbenMax(),
+        eingetragen: roh.some((e) => e.art === 'geworben'), moeglich: !geladen && !roh.some((e) => e.art === 'geworben') } : null
+    };
+  }
   async function proLesen(kid) { return (await speicher().partition('pro')).find((e) => e.rowKey === kid) || {}; }
   async function proSchreiben(kid, felder) {
     const alt = await proLesen(kid);
@@ -1432,6 +1589,7 @@ function erstelleKern(deps) {
         if (!/^[0-9a-f]{64}$/.test(kid) || !s.subscription) return { status: 200, body: 'ohne Konto' };
         const takt = ABO_TAKTE[s.metadata && s.metadata.takt] ? s.metadata.takt : 'monat';
         const alt = await proLesen(kid);
+        if (s.metadata && s.metadata.aktion && ganz(s.metadata.aktionMonate, 0) > 0) await proAktionMerken(kid, { id: String(s.metadata.aktion).slice(0, 40), monate: ganz(s.metadata.aktionMonate, 0) }, takt);
         await proSchreiben(kid, { aboSub: String(s.subscription), aboKunde: String(s.customer || alt.aboKunde || ''), aboTakt: takt, aboStatus: alt.aboSub === String(s.subscription) && alt.aboStatus ? alt.aboStatus : 'active' });
         await aboVerlauf(kid, 'abgeschlossen', { takt, test: !s.livemode });
         return { status: 200, body: 'ok' };
