@@ -68,6 +68,7 @@ Du findest sie im Azure-Portal unter *Funktions-App › Umgebungsvariablen*.
 | `AKTION_CODES` | Aktionscodes `CODE:Freibriefe:gültig-bis; …` – je Code einmal je Konto, die Freibriefe zählen ab der ersten Aufladung |
 | `AKTION_PRO` | Pro-Extramonate `Monat:Quartal:Jahr:von:bis`, z. B. `0:1:2:…` – bei einer Abo-Buchung im Zeitraum bzw. für laufende Abos: so viele Monate vor der nächsten Abbuchung geschenkt (je Konto einmal) |
 | `WERBEN_BRIEFE`, `WERBEN_MAX` | Kolleg*innen werben: Freibriefe für beide Seiten, sobald das neue Konto zum ersten Mal auflädt; höchstens `WERBEN_MAX` je Werber (Standard 10). 0 = aus |
+| `ONEDRIVE_KONTEN` | Hash des Kontoschlüssels, für den die Launch-Version den OneDrive-Abgleich freischaltet (nur der Betreiber). Das Skript fragt den Schlüssel ab und speichert nur den Hash |
 | `SEPA_LIMIT_CENT` | höchstens so viel per SEPA in 8 Wochen, je Konto und je IBAN (Standard `2500`); darüber nur Karte, Apple Pay, Google Pay |
 | `SEPA_LIMIT_ALPHA_CENT`, `ALPHA_HERKUNFT` | SEPA-Limit für die Alpha (Standard `5000`) und deren Adresse (Standard `https://seblussi.github.io`) |
 | `PAYPAL_AB_CENT` | PayPal erst ab diesem Betrag (Standard `2500`, wegen der Gebühren) |

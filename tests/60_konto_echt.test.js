@@ -385,6 +385,20 @@ module.exports = async ({ browser, basis, pr })=>{
     if(B && k3.an){ await p.evaluate(()=>{ const a = document.querySelector('.kt-preise'); if(a) a.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(300); await p.screenshot({ path: B + '/kecht_aktion_pro.png' }); }
     ['AKTION_AUFLADEN', 'AKTION_BRIEFPREIS', 'AKTION_CODES', 'WERBEN_BRIEFE', 'AKTION_PRO'].forEach((x)=> delete env[x]);
   }
+  // Wunsch 16.12.2026: ein Geraet je Konto -- anderes Geraet sieht den Hinweis und kann jederzeit uebernehmen
+  {
+    const alt = await p.evaluate(()=> geraetKennung());
+    const anders = async (g)=>{ await p.evaluate((g)=>{ LS.set('geraet_id', g); return 1; }, g); await p.evaluate(()=> ansichtKontoEcht()); await p.waitForTimeout(900); };
+    await anders('f'.repeat(16));
+    const g1 = await p.evaluate(()=>{ const k = document.querySelector('.kt-geraet'); return { da: !!k, text: k ? k.textContent : '', oben: !!k && k === document.querySelector('.kt-k') }; });
+    if(B && g1.da){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: B + '/kecht_anderes_geraet.png' }); }
+    await p.click('#ktGeraetUebernehmen').catch(()=>{}); await p.waitForTimeout(1200);
+    const g2 = await p.evaluate(()=> !document.querySelector('.kt-geraet'));
+    await anders(alt); const g3 = await p.evaluate(()=> !!document.querySelector('.kt-geraet'));
+    await p.click('#ktGeraetUebernehmen').catch(()=>{}); await p.waitForTimeout(1200);
+    const g4 = await p.evaluate(()=> !document.querySelector('.kt-geraet'));
+    pr('Ein Gerät je Konto: anderes Gerät sieht oben „Auf einem anderen Gerät aktiv“ und übernimmt mit einem Tipp; das erste kann zurückholen', g1.da && g1.oben && /Auf dieses Gerät übernehmen/.test(g1.text) && g2 && g3 && g4, { g1, g2, g3, g4 });
+  }
   pr('keine Seitenfehler', !p.fehler.length && !p.csp.length, { f: p.fehler, csp: p.csp });
   await p.context().close();
 };

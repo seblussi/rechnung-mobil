@@ -138,7 +138,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="e07e1b25f130"
+CODE_STAND="b006b1f8e0b3"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -635,6 +635,7 @@ function erstelleKern(deps) {
     delete daten[geheimFeld];
     const ps = sha('code|' + c).slice(0, 8);
     const kidCode = daten && typeof daten === 'object' ? kontoId(daten.token || daten._konto || daten._kontoSchluessel) : '';
+    const geraet = daten && typeof daten === 'object' && /^[0-9a-f]{16}$/.test(String(daten._geraet || '')) ? String(daten._geraet) : '';
     if (daten && typeof daten === 'object') { delete daten._geraet; delete daten._kontoSchluessel; }
     // Aushang-Codes (Format a26-xxxx-xxxx): genau ein Konto je Code
     const aushang = AUSHANG_CODE.test(c);
@@ -642,7 +643,7 @@ function erstelleKern(deps) {
       const f = await codeKontoPruefen(ps, kidCode);
       if (f) return { antwort: json(403, cors, { status: 403, message: f, codeGrenze: true }) };
     }
-    return { cors, daten, text: JSON.stringify(daten), codePseudonym: ps, aushang };
+    return { cors, daten, text: JSON.stringify(daten), codePseudonym: ps, aushang, geraet };
   }
 
   // ---------- Konto ----------
@@ -803,13 +804,15 @@ function erstelleKern(deps) {
   }
 
   // Brief ueber das Betreiberkonto (Inhalt mit "_konto" statt "auth")
-  async function kontoBrief(pfad, methode, daten, cors, log, stat) {
+  async function kontoBrief(pfad, methode, daten, cors, log, stat, geraet) {
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     const kid = kontoId(daten._konto);
     if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
     if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
     const test = daten._modus === 'test';
     const produkt = await kontoProdukt(kid, daten._produkt);
+    // Wunsch 16.12.2026: echte Briefe nur vom aktiven Geraet des Kontos (Testbriefe gehen immer)
+    if (pfad === 'printjobs' && methode === 'POST' && !test && !(await geraetBindung(kid, geraet)).aktiv) return json(409, cors, { status: 409, message: GERAET_ANDERS, geraetAnders: true });
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
@@ -1024,7 +1027,7 @@ function erstelleKern(deps) {
       if (!METHODEN.includes(methode)) return json(400, cors, { status: 400, message: 'Methode nicht erlaubt' });
       if (methode !== 'POST' && !/\/[0-9]+$/.test(pfad)) return json(400, cors, { status: 400, message: 'Auftragsnummer fehlt' });
       if ('_konto' in daten) {
-        try { return await kontoBrief(pfad, methode, daten, cors, log, stat); }
+        try { return await kontoBrief(pfad, methode, daten, cors, log, stat, e.geraet); }
         catch (err) { log('Konto: Fehler beim Speicher'); return json(500, cors, { status: 500, message: 'Konto vorübergehend nicht erreichbar. Es wurde nichts verschickt oder abgebucht.' }); }
       }
       const erlaubt = liste(env.ERLAUBTE_LXP_NUTZER).map((s) => s.toLowerCase());
@@ -1084,11 +1087,18 @@ function erstelleKern(deps) {
       const kid = kontoId(daten && daten.token);
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
       const alpha = istAlpha(request);
+      if (aktion === 'geraet-uebernehmen') {
+        if (!e.geraet) return json(400, cors, { status: 400, message: 'Gerätekennung fehlt – bitte die App aktualisieren.' });
+        const neu = await geraetUebernehmen(kid, e.geraet);
+        log('Konto ' + kid.slice(0, 12) + ': Gerät ' + (neu ? 'übernommen' : 'war schon aktiv'));
+        return json(200, cors, { ok: true, gewechselt: neu });
+      }
       if (aktion === 'stand') {
         try { await proAktionBestand(kid, log); } catch (e) { log('Pro-Aktion: ' + ((e && e.message) || e)); }
-        const proJetzt = await proStand(kid);
+        const gb = await geraetBindung(kid, e.geraet);
+        const proRoh = await proStand(kid), proJetzt = gb.aktiv ? proRoh : Object.assign({}, proRoh, { stufe: 'basis', anderesGeraet: true });
         const produkt = await kontoProdukt(kid, daten && daten._produkt);
-        await kontaktMerken(kid, await speicher().partition(kid), { version: daten && daten.app, ua: (request.headers && request.headers.get('user-agent')) || '', stufe: proJetzt.stufe });
+        await kontaktMerken(kid, await speicher().partition(kid), { version: daten && daten.app, ua: (request.headers && request.headers.get('user-agent')) || '', stufe: proRoh.stufe });
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
@@ -1097,7 +1107,8 @@ function erstelleKern(deps) {
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
-          pro: await proStand(kid), aktionen: await aktionenFuerApp(kid, b, produkt)
+          pro: proJetzt, aktionen: await aktionenFuerApp(kid, b, produkt),
+          geraet: { aktiv: gb.aktiv, seit: gb.seit || '' }, onedrive: onedriveFrei(kid)
         });
       }
       // Rabattaktionen: Aktionscode einloesen (je Code einmal je Konto; Freibriefe zaehlen ab der ersten Aufladung)
@@ -1795,6 +1806,26 @@ function erstelleKern(deps) {
   // Je Konto ein Eintrag in der Partition 'pro': Teststart, Vorgabe des Betreibers (pro/basis, z. B. zum Testen der
   // Basisversion in der Alpha) und spaeter das Abo. Stufe: Vorgabe > Abo > Test > Basis.
   const PRO_TEST_TAGE = () => ganz(env.PRO_TEST_TAGE, 30);
+  // ---------- Ein Geraet je Konto (Wunsch 16.12.2026) ----------
+  // Pro und Briefversand gelten nur auf dem zuletzt uebernommenen Geraet. Ein Wechsel geht jederzeit (Knopf in der App)
+  // und wird fuer die Statistik notiert; ohne Geraete-Kennung (alte App-Versionen) bleibt alles wie bisher.
+  async function geraetBindung(kid, geraet) {
+    if (!geraet) return { aktiv: true, ohne: true };
+    const b = (await speicher().partition('geraetbindung')).find((e) => e.rowKey === kid);
+    if (!b) { try { await speicher().anlegen({ partitionKey: 'geraetbindung', rowKey: kid, art: 'geraet', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: geraet, status: 'ok', test: false }); } catch (_) {} return { aktiv: true, seit: new Date(jetzt()).toISOString() }; }
+    return { aktiv: b.ref === geraet, seit: b.zeit };
+  }
+  async function geraetUebernehmen(kid, geraet) {
+    const b = (await speicher().partition('geraetbindung')).find((e) => e.rowKey === kid), t = new Date(jetzt()).toISOString();
+    if (b && b.ref === geraet) return false;
+    if (b) await speicher().aendern({ partitionKey: 'geraetbindung', rowKey: kid, ref: geraet, zeit: t });
+    else await speicher().anlegen({ partitionKey: 'geraetbindung', rowKey: kid, art: 'geraet', betrag: 0, zeit: t, seiten: 0, ref: geraet, status: 'ok', test: false });
+    if (b) await speicher().anlegen({ partitionKey: 'geraetwechsel', rowKey: kid.slice(0, 16) + '-' + jetzt() + '-' + crypto.randomBytes(3).toString('hex'), art: 'geraetwechsel', betrag: 0, zeit: t, seiten: 0, ref: kid, status: 'ok', test: false });
+    return true;
+  }
+  const GERAET_ANDERS = 'Dieses Konto ist gerade auf einem anderen Gerät aktiv. Unter „Konto“ kannst du es auf dieses Gerät übernehmen.';
+  // OneDrive-Abgleich in der Launch-Version nur fuer freigegebene Konten (Wunsch 16.12.2026: nur der Betreiber)
+  const onedriveFrei = (kid) => liste(env.ONEDRIVE_KONTEN).map((x) => x.toLowerCase()).includes(kid);
   // ---------- Rabattaktionen: Pro-Extramonate, Werbecode, Anzeige in der App ----------
   async function proAktionFuer(kid, takt) {
     const ap = aktionPro();
@@ -2152,6 +2183,12 @@ function erstelleKern(deps) {
         o.verlauf = alle.filter((e) => e.partitionKey === 'aboverlauf').sort((x, y) => String(y.zeit).localeCompare(String(x.zeit))).slice(0, 100)
           .map((e) => ({ zeit: e.zeit, kennung: String(e.konto || '').slice(0, 12), was: e.was, takt: e.takt || '', bis: e.bis || '', test: !!e.test }));
         return o; })(),
+      // Wunsch 16.12.2026: Geraetewechsel je Konto; auffaellig = mehr als einer in 30 Tagen
+      geraetwechsel: (()=>{ const w = alle.filter((e) => e.partitionKey === 'geraetwechsel'), grenze = jetzt() - 30 * 864e5, je = {};
+        w.forEach((e) => { const k = String(e.ref || ''); (je[k] = je[k] || []).push(String(e.zeit || '')); });
+        const konten = Object.entries(je).map(([k, z]) => { z.sort(); return { kennung: k.slice(0, 12), anzahl: z.length, anzahl30: z.filter((t) => Date.parse(t) >= grenze).length, zuletzt: z[z.length - 1] }; })
+          .sort((a, b) => b.anzahl30 - a.anzahl30 || b.zuletzt.localeCompare(a.zuletzt));
+        return { gesamt: w.length, letzte30: w.filter((e) => Date.parse(e.zeit) >= grenze).length, konten: konten.slice(0, 100), auffaellig: konten.filter((k) => k.anzahl30 > 1) }; })(),
       durchleitung: durchleitungAuswerten(durch),
       briefe: briefstatAuswerten(briefstat),
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
@@ -2407,7 +2444,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'e07e1b25f130' };
+module.exports = { code: 'b006b1f8e0b3' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2548,6 +2585,18 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage AKTION_PRO "Pro-Extramonate  Monat:Quartal:Jahr:von:bis" 0 "" abschaltbar
   frage WERBEN_BRIEFE "Kolleg*innen werben: Freibriefe je Seite (0 = aus)" 0 0
   frage WERBEN_MAX "Kolleg*innen werben: hoechstens so viele Freibriefe je Werber" 0 10
+  # Wunsch 16.12.2026: OneDrive-Abgleich in der Launch-Version nur fuer freigegebene Konten (der Betreiber).
+  # Gespeichert wird nur der Hash des Kontoschluessels (wie ihn die Weiterleitung selbst bildet), nie der Schluessel.
+  if [ "$AENDERN" != "0" ]; then
+    od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
+    [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
+    read -r -s -p "   OneDrive-Abgleich freischalten: Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty; echo
+    od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
+    elif printf '%s' "$od_s" | grep -Eq '^[A-Za-z0-9_-]{32,128}$'; then
+      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   OneDrive-Abgleich fuer dieses Konto freigeschaltet."
+    elif [ -n "$od_s" ]; then echo "   Das sieht nicht wie ein Kontoschluessel aus – nichts geaendert."; fi
+  fi
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   frage EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
