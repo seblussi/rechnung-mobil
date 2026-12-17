@@ -38,6 +38,15 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ LS.set('quer_layout', true); const e = ladeEinstellungen(); e.querLayout = true; speichereEinstellungen(e); ansichtEinstellungen(); }); await p.waitForTimeout(800);
   const b = await p.evaluate(()=>({ breit: einstBreit(), seite: einstSeite, beide: !!document.querySelector('.e2-uebersicht').offsetParent && !!document.querySelector('.e2-seite:not([hidden])') }));
   pr('PC/quer: zweispaltig, erste Seite gleich offen', !b.breit || (b.seite && b.beide), b);
+  // Wunsch 17.12.2026: Statistik fuer den Betreiber in der Leiste rechts neben Konto
+  await p.setViewportSize({ width: 412, height: 900 });
+  await p.evaluate(()=>{ LS.set('quer_layout', false); const e = ladeEinstellungen(); e.querLayout = false; speichereEinstellungen(e); schliesseEinstellungen(); });
+  const n = await p.evaluate(()=>{ LS.set('konto_vorschau', true); LS.set('betreiber', true); designGlobalNav();
+    const btns = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav); const mit = btns.slice();
+    LS.set('betreiber', false); designGlobalNav(); const ohne = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav);
+    LS.set('betreiber', true); designGlobalNav(); return { mit, ohne }; });
+  pr('Betreiber: „Statistik“ in der Leiste direkt rechts neben Konto, sonst nicht', n.mit.indexOf('statistik') === n.mit.indexOf('konto') + 1 && !n.ohne.includes('statistik'), n);
+  if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/leiste_statistik.png' });
   pr('Keine Skriptfehler', fehler.length === 0, fehler);
   await p.context().close();
 };
