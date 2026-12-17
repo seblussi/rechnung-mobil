@@ -86,13 +86,22 @@ if [ "$AENDERN" = "1" ]; then
   vorab TESTER_PREIS_CENT "Testerpreis je Brief in Cent (Konten mit Testcode, nach den Freibriefen)" 0 "149"
   vorab TESTER_BRIEFE "Testerpreis fuer wie viele bezahlte Briefe je Konto (0 = aus)" 0 "25"
   # Wunsch 16.12.2026: Rabattaktionen (je Konto einmal; leer = keine Aktion, "aus" = beenden)
-  echo "   Rabattaktionen: Daten als JJJJ-MM-TT. Leer lassen = keine Aktion, \"aus\" = laufende Aktion beenden."
-  vorab AKTION_AUFLADEN "Aufladeaktion  ab-Cent:Freibriefe:von:bis  (z. B. 2500:1:2027-01-01:2027-01-31)" 0
-  vorab AKTION_BRIEFPREIS "Briefpreis-Aktion  Cent:von:bis  (z. B. 99:2027-01-01:2027-01-31)" 0
-  vorab AKTION_CODES "Aktionscodes  CODE:Freibriefe:gueltig-bis; ...  (z. B. WINTER27:2:2027-02-28)" 0
-  vorab AKTION_PRO "Pro-Extramonate  Monat:Quartal:Jahr:von:bis  (z. B. 0:1:2:2027-01-01:2027-01-31)" 0
-  vorab WERBEN_BRIEFE "Kolleg*innen werben: Freibriefe je Seite (0 = aus)" 0 "0"
-  vorab WERBEN_MAX "Kolleg*innen werben: hoechstens so viele Freibriefe je Werber" 0 "10"
+  # Wunsch 17.12.2026: erst eine Sammelfrage -- wer keine Aktion will, muss sich nicht durch die Einzelfragen klicken
+  akt_n=0; for k in AKTION_AUFLADEN AKTION_BRIEFPREIS AKTION_CODES AKTION_PRO; do [ -n "${ALTW[$k]:-}" ] && akt_n=$((akt_n + 1)); done
+  [ -n "${ALTW[WERBEN_BRIEFE]:-}" ] && [ "${ALTW[WERBEN_BRIEFE]}" != "0" ] && akt_n=$((akt_n + 1))
+  read -r -p "   Rabattaktionen oder Kolleg*innen werben einrichten/aendern? [jetzt: $( [ "$akt_n" = "0" ] && echo keine aktiv || echo "$akt_n aktiv") - j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in
+    j|J|ja|Ja|JA|y|Y)
+      echo "   Rabattaktionen: Daten als JJJJ-MM-TT. Leer lassen = keine Aktion, \"aus\" = laufende Aktion beenden."
+      vorab AKTION_AUFLADEN "Aufladeaktion  ab-Cent:Freibriefe:von:bis  (z. B. 2500:1:2027-01-01:2027-01-31)" 0
+      vorab AKTION_BRIEFPREIS "Briefpreis-Aktion  Cent:von:bis  (z. B. 99:2027-01-01:2027-01-31)" 0
+      vorab AKTION_CODES "Aktionscodes  CODE:Freibriefe:gueltig-bis; ...  (z. B. WINTER27:2:2027-02-28)" 0
+      vorab AKTION_PRO "Pro-Extramonate  Monat:Quartal:Jahr:von:bis  (z. B. 0:1:2:2027-01-01:2027-01-31)" 0
+      vorab WERBEN_BRIEFE "Kolleg*innen werben: Freibriefe je Seite (0 = aus)" 0 "0"
+      vorab WERBEN_MAX "Kolleg*innen werben: hoechstens so viele Freibriefe je Werber" 0 "10";;
+    *) echo "   Aktionen bleiben, wie sie sind."
+      for k in AKTION_AUFLADEN AKTION_BRIEFPREIS AKTION_CODES AKTION_PRO WERBEN_BRIEFE WERBEN_MAX; do VORAB[$k]=""; done;;
+  esac
   vorab EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   vorab EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   vorab AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
