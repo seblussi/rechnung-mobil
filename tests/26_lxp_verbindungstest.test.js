@@ -42,7 +42,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Code-Stand passt: „Azure-Update angekommen“, alles in Ordnung', /Azure-Update angekommen/.test(stand) && /✓ Alles in Ordnung/.test(stand) && /Orientierungswert 12,7404 Ct/.test(stand), stand.slice(0, 500));
   pr('anderer Code-Stand: Hinweis Skript ausführen bzw. App aktualisieren', /läuft mit einem anderen Stand/.test(alt) && /Aufmerksamkeit/.test(alt), alt.slice(0, 400));
   pr('403 (App-Adresse nicht erlaubt): klare Meldung', /lehnt diese App ab \(HTTP 403\)/.test(herkunft) && /ERLAUBTE_HERKUNFT/.test(herkunft), herkunft.slice(0, 300));
-  await p.evaluate(()=>{ const ab = document.getElementById('verbindungenErgebnis').closest('.abschnitt'); const k = ab.querySelector('.trennlinie'); if(k && !ab.classList.contains('offen')) k.click(); document.getElementById('verbindungenErgebnis').innerHTML = ''; });
+  await p.evaluate(()=>{ einstGeheZu('verbindungenErgebnis'); document.getElementById('verbindungenErgebnis').innerHTML = ''; });   // Einstellungen als Unterseiten (17.12.2026)
   await p.evaluate(async ()=>{ const echt = window.fetch; window.fetch = async (url, opt)=>{ const u = String(url);
       if(/_version$/.test(u)) return new Response(JSON.stringify({ weiterleitung: 7, zugangscode: true, code: AZURE_CODE_STAND }), { status: 200 });
       if(/printjobs$/.test(u)) return new Response('{"status":400}', { status: 400 });
