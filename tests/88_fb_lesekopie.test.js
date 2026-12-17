@@ -66,7 +66,7 @@ module.exports = async ({ browser, basis, pr })=>{
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/fb_offline.png' });
   await p.evaluate(()=>{ ansichtEinstellungen && ansichtEinstellungen(); });
   await p.waitForTimeout(800);
-  const st = await p.evaluate(()=>{ document.querySelectorAll('.app-toast, .toast, [class*="toast"]').forEach(t=> t.remove()); const c = document.getElementById('chkFreigabe2J'); if(c){ const a = c.closest('.abschnitt'); const k = a.querySelector('.trennlinie'); if(k) k.click(); a.scrollIntoView({ block: 'start' }); } return { da: !!c, an: c && c.checked }; });
+  const st = await p.evaluate(()=>{ document.querySelectorAll('.app-toast, .toast, [class*="toast"]').forEach(t=> t.remove()); const c = document.getElementById('chkFreigabe2J'); if(c){ einstGeheZu(c); c.closest('.e2-block').scrollIntoView({ block: 'start' }); } return { da: !!c, an: c && c.checked }; });
   pr('Einstellung „älter als 2 Jahre freigeben“ da, standardmäßig an', st.da && st.an, st);
   if(process.env.BILDER){ await p.waitForTimeout(400); await p.screenshot({ path: process.env.BILDER + '/speicher_einstellung.png' }); }
   pr('keine Seitenfehler', !p.fehler.length, p.fehler);

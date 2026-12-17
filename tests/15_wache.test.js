@@ -5,7 +5,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { echt: true });
   await oeffnen(p, basis, { einrichten: true });
   await p.evaluate(async ()=>{ await ansichtEinstellungen(); });
-  const aufklappen = ()=> p.evaluate(()=>{ const ab = document.getElementById('praxisNeu').closest('.abschnitt'); if(ab.classList.contains('zu')) ab.querySelector('.trennlinie').click(); document.getElementById('praxisNeu').scrollIntoView({ block: 'center' }); });
+  const aufklappen = ()=> p.evaluate(()=>{ einstGeheZu('praxisNeu'); document.getElementById('praxisNeu').scrollIntoView({ block: 'center' }); });
   await p.waitForSelector('#praxisNeu', { state: 'attached' }); await aufklappen(); await p.waitForTimeout(300);
   // erste Wache: Adresse in die beiden Felder
   const zeilen = ()=> p.$$('.praxis-zeile');
