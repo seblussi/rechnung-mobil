@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="dc348123e29a"
+CODE_STAND="b643b5ef42d9"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -880,7 +880,19 @@ function erstelleKern(deps) {
     if (m && (methode === 'PUT' || methode === 'DELETE')) {
       const liste_ = await buchungen(kid);
       const b = liste_.find((x) => x.art === 'brief' && x.ref === m[1] && x.status === 'ok');
-      if (!b) return json(403, cors, { status: 403, message: 'Dieser Auftrag gehört nicht zu diesem Konto.' });
+      if (!b) {
+        // Wunsch 17.12.2026: Alarm. Gehoert der Auftrag einem anderen Konto (und nicht demselben Geraet, z. B. nach einem
+        // Kontowechsel) -> sofort sperren; unbekannte Nummer -> Alarm, ab dem dritten Mal in 24 Stunden gesperrt.
+        const fremd = (await speicher().alle()).find((x) => x.art === 'brief' && x.ref === m[1] && /^[0-9a-f]{64}$/.test(x.partitionKey) && x.partitionKey !== kid);
+        if (fremd) {
+          const bind = (await speicher().partition('geraetbindung')).find((e) => e.rowKey === fremd.partitionKey);
+          if (!(geraet && bind && bind.ref === geraet)) await alarm(kid, 'wollte einen fremden Auftrag ' + (methode === 'DELETE' ? 'stornieren' : 'ändern'), log, true);
+        } else {
+          const vorher = (await speicher().partition('alarm')).filter((x) => x.ref === kid && Date.parse(x.zeit) > jetzt() - 864e5).length;
+          await alarm(kid, 'fragte eine unbekannte Auftragsnummer an', log, vorher >= 2);
+        }
+        return json(403, cors, { status: 403, message: 'Dieser Auftrag gehört nicht zu diesem Konto.' });
+      }
       const inhalt = { auth: lxpAuth(b.test) };
       if (methode === 'PUT' && daten.letter && /^\d{4}-\d{2}-\d{2}$/.test(String(daten.letter.dispatch_date || ''))) inhalt.letter = { dispatch_date: daten.letter.dispatch_date };
       let r;
@@ -892,6 +904,7 @@ function erstelleKern(deps) {
       }
       return mitKonto(r, cors, { guthaben: saldo(liste_) });
     }
+    await alarm(kid, 'unerlaubte Anfrage (' + methode + ' ' + String(pfad).slice(0, 40) + ')', log, true);   // Wunsch 17.12.2026
     return json(404, cors, { status: 404, message: 'Unbekannter Pfad' });
   }
 
@@ -1075,7 +1088,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1087,7 +1100,8 @@ function erstelleKern(deps) {
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
-      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
+      if (aktion === 'push') return json(200, cors, await betreiberPush(daten || {}, log));
+      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
@@ -1556,6 +1570,75 @@ function erstelleKern(deps) {
   async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
   async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
   async function kontoSperren(kid, grund) { await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+
+  // ---------- Alarm (Wunsch 17.12.2026) ----------
+  // Ein Kontoschluessel fragt etwas ab, was die App nie tut (unbekannter Pfad, fremder Auftrag): Eintrag "alarm",
+  // Konto gesperrt (der Betreiber entsperrt es in der Statistik), Push-Nachricht an die Geraete des Betreibers.
+  // Web Push (RFC 8291/8292) ohne Zusatzpaket; der VAPID-Schluessel entsteht beim ersten Gebrauch im Speicher.
+  const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64uLesen = (x) => Buffer.from(String(x || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  const PUSH_DIENSTE = /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)\//i;
+  async function vapid() {
+    const alt = (await speicher().partition('vapid')).find((e) => e.rowKey === 'k');
+    if (alt && alt.ref) { const jwk = JSON.parse(alt.ref); return { jwk, oeffentlich: b64u(Buffer.concat([Buffer.from([4]), b64uLesen(jwk.x), b64uLesen(jwk.y)])) }; }
+    const jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+    await speicher().anlegen({ partitionKey: 'vapid', rowKey: 'k', art: 'vapid', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: JSON.stringify(jwk), status: 'ok', test: false });
+    return vapid();   // legen zwei gleichzeitig an, gilt der gespeicherte
+  }
+  function pushVerschluesseln(abo, text) {
+    const ua = b64uLesen(abo.keys.p256dh), auth = b64uLesen(abo.keys.auth);
+    const ecdh = crypto.createECDH('prime256v1'), asPub = ecdh.generateKeys(), geteilt = ecdh.computeSecret(ua);
+    const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest(), eins = Buffer.from([1]);
+    const ikm = hmac(hmac(auth, geteilt), Buffer.concat([Buffer.from('WebPush: info\0'), ua, asPub, eins]));
+    const salz = crypto.randomBytes(16), prk = hmac(salz, ikm);
+    const cek = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), eins])).subarray(0, 16);
+    const nonce = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), eins])).subarray(0, 12);
+    const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+    const inhalt = Buffer.concat([c.update(Buffer.concat([Buffer.from(String(text), 'utf8'), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+    const kopf = Buffer.alloc(21); salz.copy(kopf, 0); kopf.writeUInt32BE(4096, 16); kopf[20] = asPub.length;
+    return Buffer.concat([kopf, asPub, inhalt]);
+  }
+  async function pushSenden(abo, text) {
+    const v = await vapid(), aud = new URL(abo.endpoint).origin;
+    const kj = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), nj = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:' + (env.PUSH_KONTAKT || 'alarm@dienstdoc.de') }));
+    const sig = crypto.sign('sha256', Buffer.from(kj + '.' + nj), { key: crypto.createPrivateKey({ key: v.jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
+    return holeFetch()(abo.endpoint, { method: 'POST', body: pushVerschluesseln(abo, text), headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',
+      Authorization: 'vapid t=' + kj + '.' + nj + '.' + b64u(sig) + ', k=' + v.oeffentlich } });
+  }
+  async function pushAnAlle(titel, text, log) {
+    let n = 0;
+    for (const a of await speicher().partition('push')) {
+      try {
+        const r = await pushSenden(JSON.parse(a.ref), JSON.stringify({ titel, text, ziel: 'statistik' }));
+        if (r && (r.status === 404 || r.status === 410)) await speicher().loeschen('push', a.rowKey); else if (r && r.status < 300) n++;
+      } catch (e) { log('Push: ' + ((e && e.message) || e)); }
+    }
+    return n;
+  }
+  async function alarm(kid, grund, log, sperren) {
+    const zeit = new Date(jetzt()).toISOString();
+    await speicher().anlegen({ partitionKey: 'alarm', rowKey: zeit.replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(3).toString('hex'), art: 'alarm', betrag: 0, zeit, seiten: 0, ref: kid, grund: String(grund).slice(0, 200), gesperrt: !!sperren, status: 'ok', test: false });
+    if (sperren && !(await kontoGesperrt(kid))) await kontoSperren(kid, 'Alarm: ' + String(grund).slice(0, 80));
+    log('ALARM Konto ' + kid.slice(0, 12) + ': ' + grund + (sperren ? ' (gesperrt)' : ''));
+    await pushAnAlle('DienstDoc-Alarm', 'Konto ' + kid.slice(0, 12) + ': ' + grund + (sperren ? ' – Konto gesperrt.' : ''), log);
+  }
+  async function alarmeListe() {
+    const sp = new Set((await speicher().partition('sperre')).map((e) => e.rowKey));
+    return (await speicher().partition('alarm')).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(0, 50)
+      .map((e) => ({ zeit: e.zeit, kennung: String(e.ref).slice(0, 12), grund: e.grund || '', gesperrt: sp.has(e.ref) }));
+  }
+  async function betreiberPush(d, log) {
+    const v = await vapid();
+    if (d.abo) {
+      const a = d.abo, ep = String(a.endpoint || '');
+      if (!PUSH_DIENSTE.test(ep) || !a.keys || b64uLesen(a.keys.p256dh).length !== 65 || b64uLesen(a.keys.auth).length !== 16) return { ok: false, message: 'Push-Anmeldung ungültig.' };
+      await speicher().ersetzen({ partitionKey: 'push', rowKey: crypto.createHash('sha256').update(ep).digest('hex').slice(0, 32), art: 'push', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0,
+        ref: JSON.stringify({ endpoint: ep, keys: { p256dh: a.keys.p256dh, auth: a.keys.auth } }), status: 'ok', test: false });
+    }
+    if (d.abmelden) await speicher().loeschen('push', crypto.createHash('sha256').update(String(d.abmelden)).digest('hex').slice(0, 32));
+    const gesendet = d.test ? await pushAnAlle('DienstDoc-Alarm (Test)', 'So sieht ein Alarm aus. Es ist nichts passiert.', log) : undefined;
+    return { ok: true, oeffentlich: v.oeffentlich, geraete: (await speicher().partition('push')).length, gesendet };
+  }
   async function sepaGesperrt(kid) { return (await speicher().partition('zm')).some((z) => z.sperre && zmKonten(z).includes(kid)); }
   // vor der Gutschrift: erstatten statt gutschreiben?
   async function zahlungPruefen(kid, typ, fp) {
@@ -2058,7 +2141,8 @@ function erstelleKern(deps) {
   async function kontoZurKennung(k) {
     const kennung = String(k || '').toLowerCase();
     if (!/^[0-9a-f]{12,64}$/.test(kennung)) return { fehler: 'Kennung ungültig.' };
-    const treffer = [...new Set((await speicher().alle()).map((e) => e.partitionKey).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
+    // auch gesperrte Konten ohne eigene Eintraege (Alarm-Sperre, Wunsch 17.12.2026)
+    const treffer = [...new Set((await speicher().alle()).map((e) => (e.partitionKey === 'sperre' ? e.rowKey : e.partitionKey)).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
     if (treffer.length !== 1) return { fehler: treffer.length ? 'Kennung nicht eindeutig.' : 'Konto nicht gefunden.' };
     return { kid: treffer[0] };
   }
@@ -2455,7 +2539,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'dc348123e29a' };
+module.exports = { code: 'b643b5ef42d9' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
