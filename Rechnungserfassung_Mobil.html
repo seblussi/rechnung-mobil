@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-WyzAbxGvER+9tejrs34+TIdkvwxtAxt+AhtOphO1lP4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-cBFgY0ZTKlOCnCgi3sNkCMn/DiaUUNCkpGfGqjGg5fo=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -371,7 +371,22 @@ try{
   .beta-pdf-inhalt{margin:auto; flex:none;}   /* kleiner als der Bildschirm: mittig; groesser: scrollbar ohne Abschneiden */
   .beta-pdf-seiten canvas{display:block; width:100%; margin:0 0 2.5%; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.4);}
   .beta-pdf-seiten canvas:last-child{margin-bottom:0;}   /* unten derselbe Rand wie oben und seitlich */
-  .beta-pdf-seiten .leer-hinweis{color:#eee;}
+  .beta-pdf-seiten .bs-reiter{ position:sticky; top:0; z-index:5; display:flex; gap:4px; padding:6px; margin:0 0 10px; background:var(--karte); border:1px solid var(--rand); border-radius:12px; overflow-x:auto; }
+.bs-reiter button{ flex:1 0 auto; font:inherit; font-size:14px; padding:8px 10px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; white-space:nowrap; }
+.bs-reiter button.an{ background:var(--akzent, #2563eb); color:#fff; font-weight:600; }
+.bs-punkt{ display:inline-block; min-width:18px; padding:0 5px; margin-left:4px; border-radius:9px; background:#c0392b; color:#fff; font-size:12px; line-height:18px; text-align:center; }
+.bs-kacheln{ display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+.bs-kachel{ font:inherit; text-align:left; padding:10px; border:1px solid var(--rand); border-radius:10px; background:transparent; color:inherit; cursor:pointer; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.bs-kachel b{ font-size:18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bs-kachel span{ font-size:12px; opacity:.75; }
+.bs-kachel.warn{ border:2px solid #c0392b; }
+.bs-kachel.warn b{ color:#c0392b; }
+.bs-meld{ list-style:none; margin:0; padding:0; }
+.bs-meld li{ padding:8px 10px; margin:0 0 6px; border-radius:8px; border-left:4px solid #94a3b8; background:rgba(148,163,184,.12); cursor:pointer; font-size:14px; }
+.bs-meld li.rot{ border-left-color:#c0392b; background:rgba(192,57,43,.10); }
+.bs-meld li.gelb{ border-left-color:#d97706; background:rgba(217,119,6,.10); }
+.bs-meld small{ opacity:.7; margin-right:4px; }
+.leer-hinweis{color:#eee;}
   /* Einstellungen: einklappbare Abschnitte */
   .abschnitt.einklappbar > .trennlinie{cursor:pointer; display:flex; align-items:center; gap:8px; user-select:none;}
   .abschnitt.einklappbar > .trennlinie::after{content:'\25BE'; margin-left:auto; font-size:15px; line-height:1; transition:transform .2s ease;}
@@ -9782,7 +9797,7 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = 'e03fd4bf90b7';
+const AZURE_CODE_STAND = 'd409bb34b11e';
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
 async function einrFetchZeit(url, opt, ms){
@@ -26083,7 +26098,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v663';
+const APP_VERSION = 'v664';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28352,6 +28367,64 @@ async function kontoJahresuebersicht(s, jahr){
   }catch(e){ appToastAnzeigen('Übersicht nicht möglich: ' + e.message, 4000); }
 }
 // ---------- Statistik fuer den Betreiber (pseudonym je Konto, Zugriffe je IP der letzten 24 Stunden) ----------
+// Wunsch 18.12.2026: Statistik in Reiter (Übersicht · Sicherheit · Finanzen · Konten); Übersicht = Dashboard mit den
+// wichtigsten Zahlen und allen sicherheitsrelevanten Meldungen; Tipp auf eine Meldung -> Reiter Sicherheit
+const BS_REITER = [['ueb', 'Übersicht'], ['sich', 'Sicherheit'], ['fin', 'Finanzen'], ['konten', 'Konten']];
+function bsMeldungen(j){
+  const m = [], dz = (z)=>{ const x = new Date(z); return isNaN(x) ? '' : x.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+  (j.alarme || []).forEach((x)=> m.push({ stufe: x.gesperrt ? 'rot' : 'gelb', zeit: x.zeit, text: 'Alarm ' + x.kennung + ': ' + x.grund + (x.gesperrt ? ' – Konto gesperrt' : ' – wieder frei') }));
+  const gw = j.geraetwechsel && j.geraetwechsel.auffaellig || [];
+  if(gw.length) m.push({ stufe: 'gelb', text: gw.length + (gw.length === 1 ? ' Konto wechselt' : ' Konten wechseln') + ' öfter als einmal in 30 Tagen das Gerät (Teilen des Kontos?)' });
+  const z = j.zugriffe;
+  if(z && z.abgelehnt >= 50) m.push({ stufe: 'gelb', text: z.abgelehnt + ' abgelehnte Anfragen in 24 Stunden (' + z.ipAdressen + ' IP-Adressen)' });
+  const gesperrt = (j.kontenDetail || []).filter((k)=> k.gesperrt).length;
+  if(gesperrt) m.push({ stufe: 'info', text: gesperrt + (gesperrt === 1 ? ' Konto ist' : ' Konten sind') + ' gesperrt' });
+  const lxpG = j.lxpGuthaben && (j.lxpGuthaben.balance != null ? j.lxpGuthaben.balance : j.lxpGuthaben.guthaben);
+  if(lxpG != null && +lxpG < 20) m.push({ stufe: 'gelb', text: 'Guthaben bei LetterXpress nur noch ' + betaEuro(+lxpG) + ' – Briefe könnten liegen bleiben', reiter: 'fin' });
+  if(j.vorgemerkt) m.push({ stufe: 'info', text: j.vorgemerkt + ' Brief(e) hängen in „wird verarbeitet“', reiter: 'fin' });
+  m.forEach((x)=>{ x.zeitText = x.zeit ? dz(x.zeit) : ''; });
+  return m.sort((a, b)=> ({ rot: 0, gelb: 1, info: 2 }[a.stufe] - { rot: 0, gelb: 1, info: 2 }[b.stufe]) || String(b.zeit || '').localeCompare(String(a.zeit || '')));
+}
+function bsReiterEinrichten(j){
+  const karten = [...app.querySelectorAll(':scope > .kt-k')], titel = (k)=> ((k.querySelector('.kt-t') || {}).textContent || '').replace(/^⚠\s*/, '');
+  const zu = (k)=>{ const t = titel(k); if(k.id === 'bsAlarme' || /^(Gerätewechsel|Zugriffe)/.test(t)) return 'sich'; if(/^(Überblick|Umsatz|Pro-Abos|Je Monat)/.test(t)) return 'fin'; if(/^Je Konto/.test(t)) return 'konten'; return 'fin'; };
+  const f = j.finanzen || {}, gw = j.geraetwechsel || {}, z = j.zugriffe, meld = bsMeldungen(j);
+  const offen = (j.alarme || []).filter((x)=> x.gesperrt).length, briefe = (j.monate || []).reduce((s, m)=> s + (+m.briefe || 0), 0);
+  const abos = j.abos ? (+j.abos.monat || 0) + (+j.abos.quartal || 0) + (+j.abos.jahr || 0) : null;
+  const lxpG = j.lxpGuthaben && (j.lxpGuthaben.balance != null ? j.lxpGuthaben.balance : j.lxpGuthaben.guthaben);
+  const kachel = (wert, text, warn, ziel)=> '<button type="button" class="bs-kachel' + (warn ? ' warn' : '') + '" data-ziel="' + ziel + '"><b>' + wert + '</b><span>' + text + '</span></button>';
+  const ueb = document.createElement('div'); ueb.className = 'bs-seite'; ueb.dataset.reiter = 'ueb';
+  ueb.innerHTML = '<div class="kt-k"><div class="kt-t">Auf einen Blick</div><div class="bs-kacheln">' +
+      kachel(offen, offen === 1 ? 'Alarm offen' : 'Alarme offen', offen > 0, 'sich') +
+      kachel(gw.auffaellig ? gw.auffaellig.length : 0, 'auffällige Gerätewechsel', gw.auffaellig && gw.auffaellig.length, 'sich') +
+      kachel(z ? z.abgelehnt : '–', 'abgelehnt (24 h)', z && z.abgelehnt >= 50, 'sich') +
+      kachel(j.konten, 'Konten', false, 'konten') +
+      kachel(abos == null ? '–' : abos, 'Pro-Abos aktiv', false, 'fin') +
+      kachel(briefe, 'Briefe gesamt', false, 'fin') +
+      kachel(f.umsatz == null ? '–' : kontoCent(f.umsatz), 'Umsatz', false, 'fin') +
+      kachel(f.gewinn == null ? '–' : kontoCent(f.gewinn), 'Gewinn brutto', false, 'fin') +
+      kachel(lxpG != null ? betaEuro(+lxpG) : '–', 'Guthaben LetterXpress', lxpG != null && +lxpG < 20, 'fin') +
+    '</div></div>' +
+    '<div class="kt-k"><div class="kt-t">Sicherheitsmeldungen</div>' +
+      (meld.length ? '<ul class="bs-meld">' + meld.slice(0, 12).map((x)=> '<li class="' + x.stufe + '" data-ziel="' + (x.reiter || 'sich') + '">' + (x.zeitText ? '<small>' + x.zeitText + '</small> ' : '') + htmlEsc(x.text) + '</li>').join('') + '</ul>'
+        : '<p class="kt-h" style="margin-top:0;">✓ Keine Auffälligkeiten.</p>') +
+      '<p class="kt-h" id="bsPushKurz"></p></div>';
+  const leiste = document.createElement('div'); leiste.className = 'bs-reiter'; leiste.setAttribute('role', 'tablist');
+  leiste.innerHTML = BS_REITER.map(([k, t])=> '<button type="button" role="tab" data-r="' + k + '">' + t + (k === 'sich' && offen ? ' <span class="bs-punkt">' + offen + '</span>' : '') + '</button>').join('');
+  const seiten = {}; BS_REITER.forEach(([k])=>{ if(k === 'ueb'){ seiten[k] = ueb; return; } const d = document.createElement('div'); d.className = 'bs-seite'; d.dataset.reiter = k; seiten[k] = d; });
+  karten.forEach((k)=> seiten[zu(k)].appendChild(k));
+  const knr = app.querySelector(':scope > .bs-knr');
+  app.prepend(leiste); BS_REITER.forEach(([k])=> app.insertBefore(seiten[k], knr || null));
+  const zeigen = (r)=>{ LS.set('bs_reiter', r); leiste.querySelectorAll('[data-r]').forEach((b)=>{ const an = b.dataset.r === r; b.classList.toggle('an', an); b.setAttribute('aria-selected', an ? 'true' : 'false'); });
+    BS_REITER.forEach(([k])=>{ seiten[k].hidden = k !== r; }); window.scrollTo(0, 0); };
+  leiste.onclick = (e)=>{ const b = e.target.closest('[data-r]'); if(b) zeigen(b.dataset.r); };
+  ueb.onclick = (e)=>{ const b = e.target.closest('[data-ziel]'); if(b) zeigen(b.dataset.ziel); };
+  // Push-Stand auch in der Übersicht (der Schalter selbst steht unter Sicherheit → Alarme)
+  const pt = document.getElementById('bsPushText'), pk = ueb.querySelector('#bsPushKurz');
+  if(pt && pk){ const sp = ()=>{ pk.textContent = pt.textContent; }; sp(); new MutationObserver(sp).observe(pt, { childList: true, characterData: true, subtree: true }); }
+  const start = String(LS.get('bs_reiter', '') || '');
+  zeigen(offen ? 'ueb' : (BS_REITER.some(([k])=> k === start) ? start : 'ueb'));
+}
 async function ansichtBetreiberStatistik(opt){
   opt = opt || {};
   setzeTitel('Statistik', ()=> ansichtStart());
@@ -28464,6 +28537,7 @@ async function ansichtBetreiberStatistik(opt){
         : '<p class="kt-h">Kein Zugriffsprotokoll eingerichtet.</p>') + '</div>' + svZeile + '</div>' +
     '<div class="bs-knr"><button type="button" class="btn-sekundaer" id="bsNeuLaden">Neu laden</button><button type="button" class="btn-sekundaer" id="bsVergessen">Schlüssel vergessen</button></div>';
   document.getElementById('bsNeuLaden').onclick = ()=> ansichtBetreiberStatistik();
+  bsReiterEinrichten(j);   // Wunsch 18.12.2026: Reiter + Uebersicht mit Sicherheitsmeldungen
   { const su = document.getElementById('bsSuche'); if(su) su.oninput = ()=>{ const q = su.value.toLowerCase().replace(/[^0-9a-f]/g, '');
     app.querySelectorAll('[data-sperre]').forEach(b=>{ const tr = b.closest('tr'); if(tr) tr.style.display = !q || b.dataset.sperre.includes(q) ? '' : 'none'; }); }; }
   // Wunsch 03.12.2026: Notiz je Konto (beim Verlassen des Felds gespeichert, auf dem Server)
