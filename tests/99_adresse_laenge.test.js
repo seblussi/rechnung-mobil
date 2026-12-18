@@ -41,6 +41,9 @@ module.exports = async ({ browser, basis, pr })=>{
     const pdf2 = await pdfLokalErzeugen((await rechnungDocxErzeugen(docm, excel.zeilen, d2, 'blob')).inhalt);
     const lib = await pdfjsLaden(), dd = await lib.getDocument({ data: new Uint8Array(await pdf2.arrayBuffer()) }).promise, tc = await (await dd.getPage(1)).getTextContent();
     const rechts = tc.items.filter((i)=> i.str.trim() && i.transform[4] > 330).map((i)=> i.str.trim());
+    const datumY = async (pdf)=>{ const d_ = await lib.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()) }).promise, t_ = await (await d_.getPage(1)).getTextContent(); const it = t_.items.find((i)=> /^Datum/.test(i.str.trim())); return it ? Math.round(it.transform[5] * 10) / 10 : null; };
+    const d4 = fallRechnungsdaten(fall, ladeEinstellungen()); d4.arzt = Object.assign({}, d2.arzt, { praxis: '' });
+    const yOhne = await datumY(await pdfLokalErzeugen((await rechnungDocxErzeugen(docm, excel.zeilen, d4, 'blob')).inhalt)), yMit = await datumY(pdf2);
     let sperreArzt = null; const d3 = fallRechnungsdaten(fall, ladeEinstellungen()); d3.arzt = Object.assign({}, d3.arzt, { name: 'Maximilian-Alexander Mustermann-Schoenberger von und zu Hohenstein' });
     try{ await rechnungDocxErzeugen(docm, excel.zeilen, d3, 'blob'); }catch(e){ sperreArzt = e.message; }
     const altPr = window.rechnungZeilenPruefen; window.rechnungZeilenPruefen = ()=>{};
@@ -53,11 +56,12 @@ module.exports = async ({ browser, basis, pr })=>{
     const k = document.createElement('div'); k.className = 'beta-erg'; k.style.cssText = 'margin:12px;'; document.getElementById('app').prepend(k);
     if(res && (res.fehler || []).length) betaInlineHinweis(k, '✗ ' + res.fehler.join('\n'));
     await new Promise(r=> setTimeout(r, 200)); k.scrollIntoView({ block: 'center' });
-    return { sperre, sperreArzt, rechts: rechts.slice(0, 4), gesendet, fehler: res.fehler, schleife: /briefFensterMeldung\(o\.e\.name, fp\)/.test(document.documentElement.innerHTML) || String(betaBriefeVersenden).includes('briefFensterMeldung(o.e.name, fp)') };
+    return { yOhne, yMit, sperre, sperreArzt, rechts: rechts.slice(0, 4), gesendet, fehler: res.fehler, schleife: /briefFensterMeldung\(o\.e\.name, fp\)/.test(document.documentElement.innerHTML) || String(betaBriefeVersenden).includes('briefFensterMeldung(o.e.name, fp)') };
   });
   pr('Zu langer Bestatter: keine PDF, klare Meldung mit dem Feld', /^Rechnung nicht erstellt – zu lang für den Brief: Bestatter \(etwa \d+ Zeichen zu lang\)/.test(f.sperre || ''), f.sperre);
   pr('Zu langer Arztname: keine PDF, Hinweis auf die Einstellungen', /Arztname \(Einstellungen\)/.test(f.sperreArzt || ''), f.sperreArzt);
   pr('Praxis/MVZ steht in der PDF über „Dr. med. Name“', f.rechts.indexOf('MVZ Ortenau') >= 0 && /^Dr\. med\. Max Muster/.test(f.rechts[f.rechts.indexOf('MVZ Ortenau') + 1] || ''), f.rechts);
+  pr('Praxiszeile verschiebt Datum und Rechnungstext nicht (nimmt eine Leerzeile)', f.yOhne != null && Math.abs(f.yOhne - f.yMit) < 3, [f.yOhne, f.yMit]);
   pr('Vor dem Versand: Brief mit zu langer Zeile wird nicht verschickt, klare Meldung', f.schleife && f.fehler.some((x)=> /nicht verschickt – Zeile zu lang, ragt rechts aus dem Fenster/.test(x)), f);
   if(B){ await p.waitForTimeout(300); await p.screenshot({ path: B + '/versand_gestoppt.png' }); }
   await p.context().close();

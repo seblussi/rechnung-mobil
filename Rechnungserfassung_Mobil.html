@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-cBFgY0ZTKlOCnCgi3sNkCMn/DiaUUNCkpGfGqjGg5fo=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Kr6/3AgyR60VUUd81UmDGjUdGui+2oBD5DrR1tNACA4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11319,6 +11319,14 @@ function rdAbsatzEntfernen(xml, enthaelt){
 // Liefert {blob|uint8, summe, warnungen}
 // Wunsch 18.12.2026: Text unter das Sichtfenster des Kuverts (45-90 mm von oben). Die Diagnose stand bei 86 mm und waere
 // durch das Fenster lesbar gewesen. Auch schon gespeicherte Vorlagen bekommen beim Erzeugen den Abstand (ca. 98 mm).
+// Wunsch 18.12.2026: die Praxis/MVZ-Zeile oben rechts nimmt den Platz einer der Leerzeilen unter der E-Mail –
+// Datum, Rechnungsnummer und Rechnungstext bleiben an derselben Stelle
+function rdPraxisAusgleich(doc){
+  const i = doc.indexOf('>AEMAIL<'); if(i < 0) return doc;
+  const e = doc.indexOf('</w:p>', i); if(e < 0) return doc;
+  const rest = doc.slice(e + 6), m = /^<w:p\b[^>]*>(?:<w:pPr>(?:(?!<\/w:p>|<w:r[ >]).)*<\/w:pPr>)?<\/w:p>/.exec(rest);
+  return m ? doc.slice(0, e + 6) + rest.slice(m[0].length) : doc;
+}
 function rdSichtfensterAbstand(doc){
   const ziele = [[/<w:tag w:val="DIAG"\/>/, 680], [/>Für die Leichenschau bei </, 400]];
   return doc.replace(RD_ABSATZ_RE, (p)=>{
@@ -11385,6 +11393,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
 
   // Hauptdokument
   let doc = rdSichtfensterAbstand(await zip.file('word/document.xml').async('string'));
+  if(String((daten.arzt || {}).praxis || '').trim()) doc = rdPraxisAusgleich(doc);   // Praxiszeile: Datum bleibt, wo es war
   const objPara = (doc.match(RD_ABSATZ_RE) || []).filter(p=> p.indexOf('<w:object') >= 0).map(p=> [p])[0];
   if(!objPara) throw new Error('In der Word-Vorlage wurde die verknüpfte Excel-Tabelle nicht gefunden.');
   const relIds = (objPara[0].match(/r:id="(rId\d+)"/g) || []).map(s=> s.slice(6, -1));
@@ -25162,6 +25171,7 @@ async function aerzteDocxErzeugen(vorlage, daten){
     ['AADRESSE2', a.adresse2 || ''], ['AEMAIL', a.email || '']];
   const fuss = [['BANAME', a.bank || ''], ['BABIC', String(a.bic || '').replace(/\s/g, '').toUpperCase()], ['BAIBAN', ibanFormat(a.iban || '')], ['ENAME', a.kontoinhaber || '']];
   let doc = await zip.file('word/document.xml').async('string');
+  if(String((daten.arzt || {}).praxis || '').trim()) doc = rdPraxisAusgleich(doc);   // Praxiszeile: Datum bleibt
   doc = rdPlatzhalterInXml(doc, [['Privatrechnung', 'Rechnung']], { ganzerAbsatz: true });   // nur die Ueberschrift
   // Tabelle der Dienste: Zeile mit DIENSTDAT (+ leere Zeilen bis "SUMME") je Dienst
   const tStart = doc.lastIndexOf('<w:tbl>', doc.indexOf('DIENSTDAT'));
@@ -26098,7 +26108,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v664';
+const APP_VERSION = 'v665';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
