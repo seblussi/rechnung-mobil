@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-1mdGgfTU/fk+kU8vbKiWohU5Ca2pnwSu6ccuctReveU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-ffu1dA8uoqzZF8i/Uter1KD9ve3xll+Va8lA91hniSA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -1703,6 +1703,8 @@ try{
     .einst2 .e2-seiten, .einst2.zeigt-seite .e2-seiten{display:block; max-width:760px;}
     .einst2 .e2-stitel{display:flex;}
   }
+  .adr-zu-lang{color:var(--warnung-text, #b3261e); font-size:12.5px; margin:5px 0 0; line-height:1.35;}
+  input.adr-lang{border-color:var(--warnung-text, #b3261e) !important;}
   .leer-hinweis{text-align:center; color:var(--text-schwach); font-size:14px; padding:30px 10px;}
 
   /* Fahrdienst-Auswertung (Werkzeug "Fahrtenbuch öffnen") -- Diensttage-
@@ -12500,11 +12502,47 @@ function briefStatDaten(e){
     return s;
   }catch(_){ return null; }
 }
+// ---------- Anschrift passt ins Kuvert-Fenster? Hinweis schon beim Tippen (Wunsch 18.12.2026) ----------
+// Gemessen wird mit derselben Schrift wie in der PDF (Arimo, 11 pt), nicht nach Zeichenzahl: „WWW“ ist viel breiter als „iii“.
+// Kein harter Stopp beim Tippen (der Bestatter ist z. B. nicht immer Empfaenger); vor dem Versand prueft briefFensterPruefen.
+const FENSTER_ZEILE_MM = 82.5;   // Anschrift beginnt bei 21,3 mm, Fenster endet bei 105 mm (1 mm Sicherheitsrand)
+const ADR_FELDER = {
+  txtName: (v, ls)=>{ let vn = v; try{ const n = nameAufteilen(v); if(n.vorname && n.nachname) vn = n.vorname + ' ' + n.nachname; }catch(_){} return (ls ? 'Nachlass im Sterbefall ' : '') + vn; },
+  txtBName: (v)=> 'c/o Bestattungsinstitut ' + v,
+  txtPAdresse1: (v)=> v, txtPAdresse2: (v)=> v, txtAdresse1: (v)=> v, txtAdresse2: (v)=> v, txtSterbeAdr1: (v)=> v, txtSterbeAdr2: (v)=> v
+};
+let adrMessKontext = null;
+function adrZeileMm(text){
+  if(!adrMessKontext) adrMessKontext = document.createElement('canvas').getContext('2d');
+  adrMessKontext.font = '11pt "Arimo Rechnung", Arimo, Arial, sans-serif';
+  return adrMessKontext.measureText(String(text)).width * 25.4 / 96;
+}
+function adrFeldPruefen(el){
+  const f = el && ADR_FELDER[el.id]; if(!f) return;
+  const v = String(el.value || '').trim(), zeile = v ? f(v, !!document.getElementById('txtBName')) : '';
+  const mm = zeile ? adrZeileMm(zeile) : 0;
+  let h = el.parentElement && el.parentElement.querySelector(':scope > .adr-zu-lang');
+  if(mm <= FENSTER_ZEILE_MM){ if(h) h.remove(); el.classList.remove('adr-lang'); return; }
+  const zuviel = Math.max(1, Math.ceil((mm - FENSTER_ZEILE_MM) / (mm / zeile.length)));
+  if(!h){ h = document.createElement('div'); h.className = 'adr-zu-lang'; el.insertAdjacentElement('afterend', h); }
+  h.textContent = 'Zu lang für das Fenster im Briefumschlag – bitte um etwa ' + zuviel + ' Zeichen kürzen (z. B. abkürzen).';
+  el.classList.add('adr-lang');
+}
+function adrAllePruefen(){ for(const id of Object.keys(ADR_FELDER)){ const el = document.getElementById(id); if(el) adrFeldPruefen(el); } }
+try{
+  for(const ev of ['input', 'change', 'focusout']) document.addEventListener(ev, (e)=>{ if(e.target && ADR_FELDER[e.target.id]) adrFeldPruefen(e.target); }, true);
+  let adrTakt = 0;
+  new MutationObserver(()=>{ if(adrTakt) return; adrTakt = setTimeout(()=>{ adrTakt = 0; if(document.getElementById('txtName')) adrAllePruefen(); }, 300); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  if(document.fonts && document.fonts.load) document.fonts.load('11pt "Arimo Rechnung"').catch(()=>{});
+}catch(_){}
+
 // ---------- Sichtfenster-Pruefung (Wunsch 18.12.2026) ----------
 // Vor jedem Versand wird die fertige PDF (Seite 1) gelesen: Die Anschrift muss ganz im Sichtfenster liegen
 // (DIN 5008, Form B: 20 mm von links, 45 mm von oben, 85 x 45 mm; hoechstens 6 Zeilen), und im Fenster darf nichts
 // stehen, was nicht zur Anschrift gehoert (z. B. die Diagnose). Sonst wird der Brief nicht verschickt.
 const SICHTFENSTER_MM = { links: 20, oben: 45, rechts: 105, unten: 90, sicherRechts: 104, sicherUnten: 92, luecke: 9, maxZeilen: 6 };
+function briefFensterMeldung(name, fp){ return name + ': nicht verschickt – ' + fp.probleme.join('; ') + '. Bitte die Anschrift kürzen (z. B. Namen oder Bestatter abkürzen) und die Rechnung neu erstellen.'; }
 async function briefFensterPruefen(pdfBlob){
   let doc;
   try{ const lib = await pdfjsLaden(); doc = await lib.getDocument({ data: new Uint8Array(await pdfBlob.arrayBuffer()), isEvalSupported: false }).promise; }
@@ -12697,7 +12735,7 @@ async function betaBriefeVersenden(liste, frage, opts){
       let antwort;
       try{
         const fp = await briefFensterPruefen(o.e.pdfBlob);   // Wunsch 18.12.2026
-        if(!fp.ok){ ergebnis.fehler.push(o.e.name + ': nicht verschickt – ' + fp.probleme.join('; ') + '. Bitte die Anschrift kürzen (z. B. Namen oder Bestatter abkürzen) und die Rechnung neu erstellen.'); continue; }
+        if(!fp.ok){ ergebnis.fehler.push(briefFensterMeldung(o.e.name, fp)); continue; }
         antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.renu || 'Rechnung', test, opts.versandDatumIso, briefStatDaten(o.e));   // Dateiname bei LetterXpress: Rechnungsnummer, nie der Patientenname (Wunsch 29.11.2026)
       }catch(err){ ergebnis.fehler.push(o.e.name + ': ' + (err.message || err)); continue; }
       if(!vermerken){ ergebnis.gesendet.push(o.e); continue; }
@@ -26008,7 +26046,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v661';
+const APP_VERSION = 'v662';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
