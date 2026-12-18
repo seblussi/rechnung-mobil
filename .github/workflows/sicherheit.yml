@@ -1,0 +1,73 @@
+# Sicherheitspruefung (Wunsch 18.12.2026): jede Woche und auf Knopfdruck
+#  1. Eingebaute Bibliotheken gegen die Schwachstellen-Datenbank OSV pruefen (werkzeuge/bibliotheken_pruefen.js)
+#  2. OWASP-ZAP-Basisscan (passiv, greift nichts an) gegen die Alpha und – falls Zugang hinterlegt – gegen die Launch
+# Ergebnisse: Zusammenfassung im Lauf; bei Funden ein GitHub-Issue (GitHub schickt dazu eine E-Mail).
+# Launch-Scan braucht in den Repo-Secrets ein Cloudflare-Access-Diensttoken: CF_ACCESS_CLIENT_ID, CF_ACCESS_CLIENT_SECRET
+name: Sicherheit
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  bibliotheken:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Bibliotheken pruefen
+        id: bib
+        run: |
+          set +e
+          node werkzeuge/bibliotheken_pruefen.js --markdown > bericht.md; code=$?
+          cat bericht.md >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit 0
+      - name: Issue bei bekannter Luecke
+        if: steps.bib.outputs.code == '1'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh issue create --title "Sicherheitsluecke in einer eingebauten Bibliothek ($(date +%F))" --body-file bericht.md
+      - name: Pruefung fehlgeschlagen
+        if: steps.bib.outputs.code == '2'
+        run: exit 1
+  zap-alpha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ZAP-Basisscan Alpha
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: 'https://seblussi.github.io/rechnung-mobil/Rechnungserfassung_Mobil.html'
+          rules_file_name: '.zap/regeln.tsv'
+          issue_title: 'ZAP-Scan Alpha'
+          fail_action: false
+          allow_issue_writing: true
+  zap-launch:
+    runs-on: ubuntu-latest
+    env:
+      CFID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      CFSEC: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ohne Zugang kein Launch-Scan
+        if: env.CFID == ''
+        run: echo "Kein Cloudflare-Access-Diensttoken hinterlegt – Launch-Scan uebersprungen." >> "$GITHUB_STEP_SUMMARY"
+      - name: ZAP-Basisscan Launch
+        if: env.CFID != ''
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: 'https://rechnung-launch.sebastian-fried.workers.dev/Rechnungserfassung_Mobil.html'
+          rules_file_name: '.zap/regeln.tsv'
+          issue_title: 'ZAP-Scan Launch'
+          fail_action: false
+          allow_issue_writing: true
+          cmd_options: >-
+            -z "-config replacer.full_list(0).description=cfid -config replacer.full_list(0).enabled=true
+            -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=CF-Access-Client-Id
+            -config replacer.full_list(0).replacement=${{ secrets.CF_ACCESS_CLIENT_ID }}
+            -config replacer.full_list(1).description=cfsec -config replacer.full_list(1).enabled=true
+            -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstr=CF-Access-Client-Secret
+            -config replacer.full_list(1).replacement=${{ secrets.CF_ACCESS_CLIENT_SECRET }}"
