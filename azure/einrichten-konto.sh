@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="d409bb34b11e"
+CODE_STAND="6e35e47493b8"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1089,8 +1089,21 @@ function erstelleKern(deps) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
     const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
+    // Wunsch 18.12.2026: Betreiber-Funktionen auch ohne Statistik-Schluessel -- mit dem eigenen Konto (Zugangscode + Kontoschluessel),
+    // wenn dieses Konto im Skript als Betreiber-Konto eingetragen ist (ONEDRIVE_KONTEN, nur der Hash)
+    let perKonto = false;
+    if (statistik && request.method !== 'OPTIONS') {
+      const roh = await request.text(); let d0 = null; try { d0 = JSON.parse(roh); } catch (_) {}
+      perKonto = !!(d0 && typeof d0 === 'object' && !d0.schluessel && d0.token && d0._zugang);
+      const r0 = request; request = { method: r0.method, headers: r0.headers, params: r0.params, query: r0.query, text: async () => roh };
+    }
+    const e = await eingang(request, context, statistik && !perKonto ? 'schluessel' : '_zugang', statistik && !perKonto ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
+    if (perKonto) {
+      const kb = kontoId(e.daten && e.daten.token);
+      if (!kb || !onedriveFrei(kb)) { log('Betreiber-Zugang abgelehnt: Konto ' + String(kb).slice(0, 12)); return json(403, e.cors, { status: 403, message: 'Nur für das Betreiber-Konto.' }); }
+      delete e.daten.token;
+    }
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     if (e.aushang && !statistik && daten && daten.token) { const k0 = kontoId(daten.token); if (k0) await kontoCodeMerken(k0, e.codePseudonym); }
@@ -1135,7 +1148,7 @@ function erstelleKern(deps) {
           preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), aboFrei: (() => { const q = freibriefKontingente(b).k.filter((x) => x.art === 'abo-frei' && jetzt() < x.bis && x.rest > 0); return q.length ? { rest: q.reduce((n, x) => n + x.rest, 0), bis: new Date(q[0].bis).toISOString() } : null; })(), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: proJetzt, aktionen: await aktionenFuerApp(kid, b, produkt),
           geraet: { aktiv: gb.aktiv, seit: gb.seit || '' }, onedrive: onedriveFrei(kid)
@@ -2624,7 +2637,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'd409bb34b11e' };
+module.exports = { code: '6e35e47493b8' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2812,14 +2825,16 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage WERBEN_MAX "Kolleg*innen werben: hoechstens so viele Freibriefe je Werber" 0 10
   # Wunsch 16.12.2026: OneDrive-Abgleich in der Launch-Version nur fuer freigegebene Konten (der Betreiber).
   # Gespeichert wird nur der Hash des Kontoschluessels (wie ihn die Weiterleitung selbst bildet), nie der Schluessel.
-  if [ "$AENDERN" != "0" ]; then
+  # Wunsch 18.12.2026: das Betreiber-Konto (Menuepunkt Statistik, OneDrive) wird immer abgefragt, solange keines eingetragen ist
+  if [ "$AENDERN" != "0" ] || [ -z "$(einst ONEDRIVE_KONTEN)" ]; then
     od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
     [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
-    read -r -s -p "   OneDrive-Abgleich freischalten: Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty; echo
+    echo "   Dein Betreiber-Konto: nur dieses Konto bekommt in der App den Menuepunkt Statistik (ohne Statistik-Schluessel) und den OneDrive-Abgleich."
+    read -r -s -p "   Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty || od_s=""; echo
     od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
     elif printf '%s' "$od_s" | grep -Eq '^[A-Za-z0-9_-]{32,128}$'; then
-      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   OneDrive-Abgleich fuer dieses Konto freigeschaltet."
+      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   Betreiber-Konto eingetragen (Statistik und OneDrive-Abgleich)."
     elif [ -n "$od_s" ]; then echo "   Das sieht nicht wie ein Kontoschluessel aus – nichts geaendert."; fi
   fi
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
