@@ -6,6 +6,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
   const r = await p.evaluate(async ()=>{
     const out = {};
+    window.rechnungZeilenPruefen = ()=>{};   // Sperre vor der PDF hier aus: geprueft wird die Pruefung vor dem Versand
     const pdfAus = async (art, aendern)=>{
       const token = await msGraphTokenHolen();
       const docm = await (await fetch('./starter/' + (art === 'pt' ? 'Vorlage_Abrechnung_Privatpatienten_Makros_v4.docm' : 'Vorlage_Abrechnung_Leichenschau_Makros_v4.docm'))).arrayBuffer();

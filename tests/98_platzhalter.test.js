@@ -18,6 +18,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const excel = await excelVorlageZeilenLaden(token, ART);
     const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
     const daten = fallRechnungsdaten(f, ladeEinstellungen());
+    window.rechnungZeilenPruefen = ()=>{};   // Breitensperre aus: hier geht es nur um Platzhalter-Text
     daten.vname = 'RENU DATE BETRAG ANAME'; daten.bname = 'Bestattungen VNAME GEDA'; daten.badresse1 = 'BAIBAN-Str. 1';
     const erg = await rechnungDocxErzeugen(docm, excel.zeilen, daten, 'blob');
     const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer());
