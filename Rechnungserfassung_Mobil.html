@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-3GmeGDzP133JPW4ZoT1+C+G9QQSPqOU/0dl5/60mPPk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-jpDAkPKsdWFvfOathUbCtDBkAbBocosmq44ZemM78X4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -13399,6 +13399,29 @@ async function verbindungenPruefen(ausgabe, opts){
     }catch(e){ eb.zeilen.push({ text: e.message || String(e), ok: e && e.nichtVerfuegbar ? null : false }); }
   }
 
+  // 4b. Karten über Azure Maps (Wunsch 18.12.2026): Ortssuche und Route über die Weiterleitung testen
+  if(url && online){
+    const km = neu('Karten (Azure Maps)');
+    zeigen('Azure Maps wird geprüft');
+    km.zeilen.push({ text: 'In dieser App: ' + (typeof geoAzureAn === 'function' && geoAzureAn() ? 'eingeschaltet – Adresssuche und Routen laufen über Azure Maps.' : 'aus – Adresssuche und Routen laufen über OpenStreetMap (Einstellungen › Karten).'), ok: null });
+    const geo = async (u)=>{ const r = await holen(url + '/konto/geo', lxpMitZugang({ url: u }, w), 30000); return { r, j: await r.json().catch(()=> null) }; };
+    try{
+      const { r, j } = await geo('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent('Hauptstraße 1, 77652 Offenburg'));
+      if(r.status === 503) km.zeilen.push({ text: 'An der Weiterleitung ist kein Azure-Maps-Schlüssel eingerichtet – Einrichtungsskript ausführen.', ok: false });
+      else if(r.status === 404) km.zeilen.push({ text: 'Die Weiterleitung kennt Azure Maps noch nicht – Einrichtungsskript ausführen.', ok: false });
+      else if(!r.ok) km.zeilen.push({ text: 'Ortssuche über Azure Maps: HTTP ' + r.status + (j && j.message ? ' – ' + j.message : '') + '.', ok: false });
+      else {
+        const t = Array.isArray(j) && j[0];
+        km.zeilen.push(t ? { text: 'Ortssuche: Testadresse gefunden (' + (+t.lat).toFixed(3) + ', ' + (+t.lon).toFixed(3) + ').', ok: true } : { text: 'Ortssuche: keine Treffer für die Testadresse.', ok: false });
+        if(t){
+          const ro = await geo('https://router.project-osrm.org/route/v1/driving/7.9407,48.4723;7.8421,47.9990?overview=false');
+          const rt = ro.r.ok && ro.j && ro.j.routes && ro.j.routes[0];
+          km.zeilen.push(rt ? { text: 'Route: Offenburg → Freiburg ' + Math.round(rt.distance / 1000) + ' km.', ok: true } : { text: 'Route über Azure Maps: HTTP ' + ro.r.status + '.', ok: false });
+        }
+      }
+    }catch(e){ km.zeilen.push({ text: 'Azure Maps nicht erreichbar: ' + (e.message || e), ok: false }); }
+  }
+
   // 5. OneDrive und Sicherung
   const od = neu('OneDrive und Sicherung');
   if(typeof APP_KONFIG !== 'undefined' && APP_KONFIG.onedriveSync && typeof Sync !== 'undefined'){
@@ -26140,7 +26163,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v667';
+const APP_VERSION = 'v668';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

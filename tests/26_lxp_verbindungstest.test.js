@@ -11,6 +11,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const echt = window.fetch;
     window.fetch = async (url, opt)=>{
       const u = String(url);
+      if(/konto\/geo$/.test(u)){ const b = JSON.parse(opt.body); return new Response(JSON.stringify(/nominatim/.test(b.url) ? [{ lat: '48.4723', lon: '7.9407' }] : { routes: [{ distance: 64000 }] }), { status: 200 }); }
       if(/_version$/.test(u)){
         if(fall === 'herkunft') return new Response('Nicht erlaubt', { status: 403 });
         return new Response(JSON.stringify({ weiterleitung: fall === 'stand' || fall === 'altstand' ? 7 : 6, zugangscode: fall !== 'ohne', code: fall === 'stand' ? AZURE_CODE_STAND : fall === 'altstand' ? 'aaaaaaaaaaaa' : undefined }), { status: 200 });
@@ -40,10 +41,12 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('kein Code an der Weiterleitung: Hinweis aufs Skript', /noch kein Freischaltcode hinterlegt/.test(ohne), ohne.slice(0, 300));
   const stand = await lauf('stand'), alt = await lauf('altstand'), herkunft = await lauf('herkunft');
   pr('Code-Stand passt: „Azure-Update angekommen“, alles in Ordnung', /Azure-Update angekommen/.test(stand) && /✓ Alles in Ordnung/.test(stand) && /Orientierungswert 12,7404 Ct/.test(stand), stand.slice(0, 500));
+  pr('Karten (Azure Maps): Ortssuche und Route über die Weiterleitung geprüft', /Karten \(Azure Maps\)/.test(stand) && /Testadresse gefunden/.test(stand) && /Offenburg → Freiburg 64 km/.test(stand), stand.slice(stand.indexOf('Karten'), stand.indexOf('Karten') + 300));
   pr('anderer Code-Stand: Hinweis Skript ausführen bzw. App aktualisieren', /läuft mit einem anderen Stand/.test(alt) && /Aufmerksamkeit/.test(alt), alt.slice(0, 400));
   pr('403 (App-Adresse nicht erlaubt): klare Meldung', /lehnt diese App ab \(HTTP 403\)/.test(herkunft) && /ERLAUBTE_HERKUNFT/.test(herkunft), herkunft.slice(0, 300));
   await p.evaluate(()=>{ einstGeheZu('verbindungenErgebnis'); document.getElementById('verbindungenErgebnis').innerHTML = ''; });   // Einstellungen als Unterseiten (17.12.2026)
   await p.evaluate(async ()=>{ const echt = window.fetch; window.fetch = async (url, opt)=>{ const u = String(url);
+      if(/konto\/geo$/.test(u)){ const b = JSON.parse(opt.body); return new Response(JSON.stringify(/nominatim/.test(b.url) ? [{ lat: '48.4723', lon: '7.9407' }] : { routes: [{ distance: 64000 }] }), { status: 200 }); }
       if(/_version$/.test(u)) return new Response(JSON.stringify({ weiterleitung: 7, zugangscode: true, code: AZURE_CODE_STAND }), { status: 200 });
       if(/printjobs$/.test(u)) return new Response('{"status":400}', { status: 400 });
       if(/graph\.microsoft\.com/.test(u)) return new Response(JSON.stringify({ driveType: 'personal', owner: { user: { displayName: 'Demo' } } }), { status: 200 });
