@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="b643b5ef42d9"
+CODE_STAND="e03fd4bf90b7"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1101,6 +1101,13 @@ function erstelleKern(deps) {
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
       if (aktion === 'push') return json(200, cors, await betreiberPush(daten || {}, log));
+      if (aktion === 'geo') {   // Wunsch 18.12.2026: ohne Kontoschluessel, ohne Protokoll; hoechstens 120 Anfragen je Minute und Geraet
+        const sl = (e.geraet || e.codePseudonym || 'x') + '|' + Math.floor(jetzt() / 60000);
+        const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
+        if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
+        try { const g = await geoAnfrage(daten && daten.url); return json(g.status, cors, g.body); }
+        catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
+      }
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
@@ -1570,6 +1577,79 @@ function erstelleKern(deps) {
   async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
   async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
   async function kontoSperren(kid, grund) { await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+
+  // ---------- Adresssuche/Routen ueber Azure Maps (Wunsch 18.12.2026) ----------
+  // Die App schickt die bisherige Nominatim-/OSRM-Adresse; hier wird sie in eine Azure-Maps-Anfrage (Datenhaltung EU,
+  // eu.atlas.microsoft.com) uebersetzt und die Antwort im alten Format zurueckgegeben. Nichts davon wird protokolliert.
+  const GEO_MAPS = 'https://eu.atlas.microsoft.com';
+  const geoTakt = new Map();
+  function geoAdresse(f) {
+    const pr = (f && f.properties) || {}, a = pr.address || {}, k = (f && f.geometry && f.geometry.coordinates) || [];
+    const ad = a.adminDistricts || [], land = a.countryRegion || {};
+    const adr = { road: a.streetName || undefined, house_number: a.streetNumber || undefined, postcode: a.postalCode || undefined, city: a.locality || undefined, suburb: a.neighborhood || undefined,
+      county: (ad[1] && ad[1].name) || undefined, state: (ad[0] && ad[0].name) || undefined, country: land.name || undefined, country_code: land.ISO ? String(land.ISO).toLowerCase() : undefined };
+    Object.keys(adr).forEach((x) => adr[x] === undefined && delete adr[x]);
+    return { lat: String(k[1]), lon: String(k[0]), display_name: a.formattedAddress || [a.addressLine, [a.postalCode, a.locality].filter(Boolean).join(' ')].filter(Boolean).join(', '), address: adr, importance: pr.confidence === 'High' ? 0.9 : pr.confidence === 'Medium' ? 0.6 : 0.3, type: pr.type || '' };
+  }
+  async function geoAnfrage(urlText) {
+    const schl = env.AZURE_MAPS_SCHLUESSEL;
+    if (!schl) return { status: 503, body: { status: 503, message: 'Azure Maps ist an dieser Weiterleitung nicht eingerichtet (Einrichtungsskript erneut ausführen).' } };
+    let u; try { u = new URL(String(urlText || '')); } catch (_) { return { status: 400, body: { status: 400, message: 'Adresse ungültig.' } }; }
+    const q = u.searchParams, hol = async (pfad, opt) => {
+      const r = await holeFetch()(GEO_MAPS + pfad, Object.assign({ headers: { 'subscription-key': schl, 'Content-Type': 'application/json', 'Accept-Language': 'de-DE' } }, opt || {}));
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { const e = new Error('Azure Maps ' + r.status); e.status = r.status; throw e; }
+      return j;
+    };
+    const zahl = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; };
+    if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/search') {
+      const p = new URLSearchParams({ 'api-version': '2025-01-01', top: String(Math.min(10, Math.max(1, +q.get('limit') || 1))) });
+      if (q.get('postalcode')) { p.set('postalCode', q.get('postalcode').slice(0, 10)); p.set('countryRegion', 'DE'); }
+      else p.set('query', String(q.get('q') || '').slice(0, 200));
+      const cc = String(q.get('countrycodes') || '').split(',').filter(Boolean);
+      if (cc.length === 1) p.set('countryRegion', cc[0].toUpperCase());
+      const vb = String(q.get('viewbox') || '').split(',').map(zahl);
+      if (vb.length === 4 && vb.every(Number.isFinite)) {
+        const [x1, y1, x2, y2] = vb;
+        if (q.get('bounded') === '1') p.set('bbox', [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)].join(','));
+        else p.set('coordinates', ((x1 + x2) / 2).toFixed(5) + ',' + ((y1 + y2) / 2).toFixed(5));
+      }
+      const j = await hol('/geocode?' + p.toString());
+      return { status: 200, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse) };
+    }
+    if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/reverse') {
+      const lat = zahl(q.get('lat')), lon = zahl(q.get('lon'));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { status: 400, body: { error: 'lat/lon fehlt' } };
+      const j = await hol('/reverseGeocode?api-version=2025-01-01&coordinates=' + lon.toFixed(6) + ',' + lat.toFixed(6));
+      const f = (j.features || [])[0];
+      return { status: 200, body: f ? Object.assign(geoAdresse(f), { lat: String(lat), lon: String(lon) }) : { error: 'Unable to geocode' } };
+    }
+    const osrm = /^\/(routed-foot\/)?(route|table)\/v1\/driving\/([-0-9.,;]+)$/.exec(u.pathname);
+    if (osrm && (u.hostname === 'router.project-osrm.org' || u.hostname === 'routing.openstreetmap.de')) {
+      const fuss = !!osrm[1] || u.hostname === 'routing.openstreetmap.de', pkt = osrm[3].split(';').map((t) => t.split(',').map(zahl));
+      if (pkt.length < 2 || pkt.length > 25 || pkt.some((x) => x.length !== 2 || !x.every(Number.isFinite))) return { status: 400, body: { code: 'InvalidQuery' } };
+      const modus = fuss ? 'pedestrian' : 'car';
+      if (osrm[2] === 'table') {
+        if (pkt.length > 10) return { status: 400, body: { code: 'TooBig' } };
+        const mp = { type: 'MultiPoint', coordinates: pkt };
+        const j = await hol('/route/matrix/sync/json?api-version=1.0&travelMode=' + modus, { method: 'POST', body: JSON.stringify({ origins: mp, destinations: mp }) });
+        const m = j.matrix || [], z = (f) => m.map((reihe) => reihe.map((c) => (c && c.response && c.response.routeSummary ? f(c.response.routeSummary) : null)));
+        return { status: 200, body: { code: 'Ok', durations: z((s) => s.travelTimeInSeconds), distances: z((s) => s.lengthInMeters) } };
+      }
+      const voll = q.get('overview') === 'full', alt = q.get('alternatives') === 'true';
+      const p = new URLSearchParams({ 'api-version': '1.0', travelMode: modus, query: pkt.map(([lo, la]) => la.toFixed(6) + ',' + lo.toFixed(6)).join(':'), routeRepresentation: voll ? 'polyline' : 'summaryOnly' });
+      if (alt && pkt.length === 2) p.set('maxAlternatives', '2');
+      const j = await hol('/route/directions/json?' + p.toString());
+      const routen = (j.routes || []).map((r) => {
+        const o = { distance: (r.summary && r.summary.lengthInMeters) || 0, duration: (r.summary && r.summary.travelTimeInSeconds) || 0, weight: (r.summary && r.summary.travelTimeInSeconds) || 0,
+          legs: (r.legs || []).map((l) => ({ distance: (l.summary && l.summary.lengthInMeters) || 0, duration: (l.summary && l.summary.travelTimeInSeconds) || 0, steps: [] })) };
+        if (voll) o.geometry = { type: 'LineString', coordinates: [].concat(...(r.legs || []).map((l) => (l.points || []).map((x) => [x.longitude, x.latitude]))) };
+        return o;
+      });
+      return { status: 200, body: routen.length ? { code: 'Ok', routes: routen, waypoints: pkt.map((x) => ({ location: x })) } : { code: 'NoRoute', routes: [] } };
+    }
+    return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
+  }
 
   // ---------- Alarm (Wunsch 17.12.2026) ----------
   // Ein Kontoschluessel fragt etwas ab, was die App nie tut (unbekannter Pfad, fremder Auftrag): Eintrag "alarm",
@@ -2539,7 +2619,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'b643b5ef42d9' };
+module.exports = { code: 'e03fd4bf90b7' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2748,6 +2828,18 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   fi
   if [ -z "$(einst STATISTIK_SCHLUESSEL)" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
+  fi
+  # Azure Maps fuer Adresssuche und Routen (Wunsch 18.12.2026): Datenhaltung EU, Schluessel nur hier in der Weiterleitung.
+  if [ -z "$(einst AZURE_MAPS_SCHLUESSEL)" ]; then
+    az provider register --namespace Microsoft.Maps --wait -o none 2>/dev/null || true
+    MAPS_NAME="$(az maps account list -g "$RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
+    if [ -z "$MAPS_NAME" ]; then
+      MAPS_NAME="karten-$(openssl rand -hex 4)"
+      az maps account create -g "$RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>/dev/null || MAPS_NAME=""
+    fi
+    MAPS_KEY=""; [ -n "$MAPS_NAME" ] && MAPS_KEY="$(az maps account keys list -g "$RG" -n "$MAPS_NAME" --query primaryKey -o tsv 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Adresssuche und Routen ueber die Weiterleitung, Datenhaltung EU)."
+    else echo "   Hinweis: Azure Maps konnte nicht angelegt werden – die Adresssuche laeuft weiter ueber OpenStreetMap."; fi
   fi
 fi
 
