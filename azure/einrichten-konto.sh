@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="6e35e47493b8"
+CODE_STAND="7e1f5b492643"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1089,21 +1089,8 @@ function erstelleKern(deps) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
     const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push';
-    // Wunsch 18.12.2026: Betreiber-Funktionen auch ohne Statistik-Schluessel -- mit dem eigenen Konto (Zugangscode + Kontoschluessel),
-    // wenn dieses Konto im Skript als Betreiber-Konto eingetragen ist (ONEDRIVE_KONTEN, nur der Hash)
-    let perKonto = false;
-    if (statistik && request.method !== 'OPTIONS') {
-      const roh = await request.text(); let d0 = null; try { d0 = JSON.parse(roh); } catch (_) {}
-      perKonto = !!(d0 && typeof d0 === 'object' && !d0.schluessel && d0.token && d0._zugang);
-      const r0 = request; request = { method: r0.method, headers: r0.headers, params: r0.params, query: r0.query, text: async () => roh };
-    }
-    const e = await eingang(request, context, statistik && !perKonto ? 'schluessel' : '_zugang', statistik && !perKonto ? liste(env.STATISTIK_SCHLUESSEL) : codes());
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
-    if (perKonto) {
-      const kb = kontoId(e.daten && e.daten.token);
-      if (!kb || !onedriveFrei(kb)) { log('Betreiber-Zugang abgelehnt: Konto ' + String(kb).slice(0, 12)); return json(403, e.cors, { status: 403, message: 'Nur für das Betreiber-Konto.' }); }
-      delete e.daten.token;
-    }
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     if (e.aushang && !statistik && daten && daten.token) { const k0 = kontoId(daten.token); if (k0) await kontoCodeMerken(k0, e.codePseudonym); }
@@ -2637,7 +2624,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '6e35e47493b8' };
+module.exports = { code: '7e1f5b492643' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2829,7 +2816,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   if [ "$AENDERN" != "0" ] || [ -z "$(einst ONEDRIVE_KONTEN)" ]; then
     od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
     [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
-    echo "   Dein Betreiber-Konto: nur dieses Konto bekommt in der App den Menuepunkt Statistik (ohne Statistik-Schluessel) und den OneDrive-Abgleich."
+    echo "   Dein Betreiber-Konto: nur dieses Konto bekommt in der App den Menuepunkt Statistik (Zugang weiter nur mit dem Statistik-Schluessel) und den OneDrive-Abgleich."
     read -r -s -p "   Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty || od_s=""; echo
     od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
