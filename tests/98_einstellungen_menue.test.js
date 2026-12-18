@@ -41,10 +41,10 @@ module.exports = async ({ browser, basis, pr })=>{
   // Wunsch 17.12.2026: Statistik fuer den Betreiber in der Leiste rechts neben Konto
   await p.setViewportSize({ width: 412, height: 900 });
   await p.evaluate(()=>{ LS.set('quer_layout', false); const e = ladeEinstellungen(); e.querLayout = false; speichereEinstellungen(e); schliesseEinstellungen(); });
-  const n = await p.evaluate(()=>{ LS.set('konto_vorschau', true); LS.set('betreiber', true); designGlobalNav();
+  const n = await p.evaluate(()=>{ LS.set('konto_vorschau', true); LS.set('betreiber_statistik_schluessel', 'stat-test'); designGlobalNav();
     const btns = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav); const mit = btns.slice();
-    LS.set('betreiber', false); designGlobalNav(); const ohne = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav);
-    LS.set('betreiber', true); designGlobalNav(); return { mit, ohne }; });
+    LS.set('betreiber_statistik_schluessel', ''); designGlobalNav(); const ohne = [...document.querySelectorAll('#dsGlobalNav [data-nav]')].map(b=> b.dataset.nav);
+    LS.set('betreiber_statistik_schluessel', 'stat-test'); designGlobalNav(); return { mit, ohne }; });
   pr('Betreiber: „Statistik“ in der Leiste direkt rechts neben Konto, sonst nicht', n.mit.indexOf('statistik') === n.mit.indexOf('konto') + 1 && !n.ohne.includes('statistik'), n);
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/leiste_statistik.png' });
   pr('Keine Skriptfehler', fehler.length === 0, fehler);

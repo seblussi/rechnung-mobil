@@ -2812,16 +2812,16 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage WERBEN_MAX "Kolleg*innen werben: hoechstens so viele Freibriefe je Werber" 0 10
   # Wunsch 16.12.2026: OneDrive-Abgleich in der Launch-Version nur fuer freigegebene Konten (der Betreiber).
   # Gespeichert wird nur der Hash des Kontoschluessels (wie ihn die Weiterleitung selbst bildet), nie der Schluessel.
-  # Wunsch 18.12.2026: das Betreiber-Konto (Menuepunkt Statistik, OneDrive) wird immer abgefragt, solange keines eingetragen ist
+  # Wunsch 18.12.2026: das OneDrive-Konto des Betreibers wird abgefragt, solange keines eingetragen ist (Statistik: nur per Statistik-Schluessel)
   if [ "$AENDERN" != "0" ] || [ -z "$(einst ONEDRIVE_KONTEN)" ]; then
     od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
     [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
-    echo "   Dein Betreiber-Konto: nur dieses Konto bekommt in der App den Menuepunkt Statistik (Zugang weiter nur mit dem Statistik-Schluessel) und den OneDrive-Abgleich."
+    echo "   OneDrive-Abgleich in der Launch-Version nur fuer dein eigenes Konto."
     read -r -s -p "   Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty || od_s=""; echo
     od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
     elif printf '%s' "$od_s" | grep -Eq '^[A-Za-z0-9_-]{32,128}$'; then
-      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   Betreiber-Konto eingetragen (Statistik und OneDrive-Abgleich)."
+      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   OneDrive-Abgleich fuer dieses Konto freigeschaltet."
     elif [ -n "$od_s" ]; then echo "   Das sieht nicht wie ein Kontoschluessel aus – nichts geaendert."; fi
   fi
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
@@ -2970,6 +2970,7 @@ STAT_ZEIGEN="${STAT_NEU:-$(az functionapp config appsettings list -g "$RG" -n "$
 if [ -n "$STAT_ZEIGEN" ]; then
   echo " Schluessel fuer die anonyme Statistik (nur fuer dich, gut aufheben):"
   echo "   $STAT_ZEIGEN"
+  echo "   In der App eingeben: Einstellungen > Hilfe, Demo & Feedback > 5x auf die App-Version tippen. Danach gibt es auf diesem Geraet den Menuepunkt Statistik."
   echo
 fi
 echo " Weitere Codes (z. B. je Geraet): Azure-Portal > Funktions-App '$APP'"
