@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-UzRtG4lUZ1i+dmMJxWvksmGVaZBh76Ghvq6NDA218M0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-1mdGgfTU/fk+kU8vbKiWohU5Ca2pnwSu6ccuctReveU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11300,6 +11300,23 @@ function rdAbsatzEntfernen(xml, enthaelt){
 //         padresse2, geda, diag, bname, badresse1, badresse2, betrag, renu,
 //         arzt:{titel,name,funktion,adresse1,adresse2,email,bank,bic,iban,kontoinhaber}}
 // Liefert {blob|uint8, summe, warnungen}
+// Wunsch 18.12.2026: Text unter das Sichtfenster des Kuverts (45-90 mm von oben). Die Diagnose stand bei 86 mm und waere
+// durch das Fenster lesbar gewesen. Auch schon gespeicherte Vorlagen bekommen beim Erzeugen den Abstand (ca. 98 mm).
+function rdSichtfensterAbstand(doc){
+  const ziele = [[/<w:tag w:val="DIAG"\/>/, 680], [/>Für die Leichenschau bei </, 400]];
+  return doc.replace(RD_ABSATZ_RE, (p)=>{
+    const z = ziele.find(([re])=> re.test(p)); if(!z) return p;
+    const pp = /<w:pPr>([\s\S]*?)<\/w:pPr>/.exec(p);
+    if(pp && /<w:spacing\b[^>]*\bw:before=/.test(pp[1])) return p;   // hat schon einen Abstand
+    const sp = '<w:spacing w:before="' + z[1] + '"/>';
+    if(!pp) return p.replace(/^(<w:p(?:\s[^>]*?)?>)/, '$1<w:pPr>' + sp + '</w:pPr>');
+    let inner = pp[1];
+    if(/<w:spacing\b/.test(inner)) inner = inner.replace(/<w:spacing\b/, '<w:spacing w:before="' + z[1] + '"');
+    else { const m = /<w:(ind|contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)\b/.exec(inner);
+      inner = m ? inner.slice(0, m.index) + sp + inner.slice(m.index) : inner + sp; }
+    return p.replace(pp[0], '<w:pPr>' + inner + '</w:pPr>');
+  });
+}
 async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp){
   const ZipKlasse = (typeof JSZip !== 'undefined') ? JSZip : require('jszip');
   const zip = await ZipKlasse.loadAsync(vorlageDocm);
@@ -11348,7 +11365,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
   const fussMitKonto = [];
 
   // Hauptdokument
-  let doc = await zip.file('word/document.xml').async('string');
+  let doc = rdSichtfensterAbstand(await zip.file('word/document.xml').async('string'));
   const objPara = (doc.match(RD_ABSATZ_RE) || []).filter(p=> p.indexOf('<w:object') >= 0).map(p=> [p])[0];
   if(!objPara) throw new Error('In der Word-Vorlage wurde die verknüpfte Excel-Tabelle nicht gefunden.');
   const relIds = (objPara[0].match(/r:id="(rId\d+)"/g) || []).map(s=> s.slice(6, -1));
@@ -12483,6 +12500,50 @@ function briefStatDaten(e){
     return s;
   }catch(_){ return null; }
 }
+// ---------- Sichtfenster-Pruefung (Wunsch 18.12.2026) ----------
+// Vor jedem Versand wird die fertige PDF (Seite 1) gelesen: Die Anschrift muss ganz im Sichtfenster liegen
+// (DIN 5008, Form B: 20 mm von links, 45 mm von oben, 85 x 45 mm; hoechstens 6 Zeilen), und im Fenster darf nichts
+// stehen, was nicht zur Anschrift gehoert (z. B. die Diagnose). Sonst wird der Brief nicht verschickt.
+const SICHTFENSTER_MM = { links: 20, oben: 45, rechts: 105, unten: 90, sicherRechts: 104, sicherUnten: 92, luecke: 9, maxZeilen: 6 };
+async function briefFensterPruefen(pdfBlob){
+  let doc;
+  try{ const lib = await pdfjsLaden(); doc = await lib.getDocument({ data: new Uint8Array(await pdfBlob.arrayBuffer()), isEvalSupported: false }).promise; }
+  catch(_){ return { ok: true, nichtGeprueft: true, probleme: [] }; }   // ohne PDF-Leser nicht blockieren (LetterXpress prueft selbst)
+  try{
+    const F = SICHTFENSTER_MM, seite = await doc.getPage(1), vp = seite.getViewport({ scale: 1 }), mm = 25.4 / 72;
+    const tc = await seite.getTextContent();
+    const im = [];
+    for(const it of tc.items){
+      const t = String(it.str || '').trim(); if(!t) continue;
+      const tr = it.transform || [1, 0, 0, 1, 0, 0], gr = Math.hypot(tr[2], tr[3]) || it.height || 10;
+      const x1 = tr[4] * mm, x2 = (tr[4] + (it.width || 0)) * mm, grund = (vp.height - tr[5]) * mm, oben = grund - gr * 0.75 * mm;
+      if(grund < F.oben - 8 || oben > F.sicherUnten || x1 >= F.rechts || x2 <= F.links) continue;   // weit weg vom Fenster (knapp darueber zaehlt: Teil der Anschrift?)
+      im.push({ t, x1, x2, grund, oben });
+    }
+    const probleme = [], kurz = (t)=> '„' + (t.length > 32 ? t.slice(0, 30) + '…' : t) + '“';
+    if(!im.some((x)=> x.grund >= F.oben)) return { ok: false, probleme: ['keine Anschrift im Sichtfenster gefunden'] };
+    im.sort((a, b)=> a.grund - b.grund || a.x1 - b.x1);
+    // Anschrift = zusammenhaengender Block ab der ersten Zeile; alles nach einer Luecke ist fremder Text im Fenster
+    const zeilen = [];
+    for(const x of im){
+      const z = zeilen[zeilen.length - 1];
+      if(z && Math.abs(x.grund - z.grund) < 1.2){ z.teile.push(x); continue; }
+      zeilen.push({ grund: x.grund, teile: [x] });
+    }
+    let ende = zeilen.length;
+    for(let i = 1; i < zeilen.length; i++) if(zeilen[i].grund - zeilen[i - 1].grund > F.luecke){ ende = i; break; }
+    const anschrift = zeilen.slice(0, ende), fremd = zeilen.slice(ende);
+    if(anschrift.length > F.maxZeilen) probleme.push('Anschrift hat ' + anschrift.length + ' Zeilen (höchstens ' + F.maxZeilen + ')');
+    for(const z of anschrift) for(const x of z.teile){
+      if(x.x2 > F.sicherRechts) probleme.push('Zeile zu lang, ragt rechts aus dem Fenster: ' + kurz(x.t));
+      else if(x.x1 < F.links) probleme.push('Zeile beginnt links vor dem Fenster: ' + kurz(x.t));
+      if(x.oben < F.oben) probleme.push('Anschrift beginnt über dem Fenster: ' + kurz(x.t));
+      if(x.grund > F.unten) probleme.push('Anschrift reicht unter das Fenster: ' + kurz(x.t));
+    }
+    for(const z of fremd) probleme.push('im Sichtfenster stünde Text, der nicht zur Anschrift gehört: ' + kurz(z.teile.map(x=> x.t).join(' ')));
+    return { ok: !probleme.length, probleme: [...new Set(probleme)], zeilen: anschrift.length };
+  }finally{ try{ doc.destroy(); }catch(_){} }
+}
 async function lxpBriefSenden(pdfBlob, dateiname, test, versandDatumIso, stat){
   const ini = iniCacheLaden();
   const w = ini ? ini.werte : {};
@@ -12635,6 +12696,8 @@ async function betaBriefeVersenden(liste, frage, opts){
     for(const o of offen){
       let antwort;
       try{
+        const fp = await briefFensterPruefen(o.e.pdfBlob);   // Wunsch 18.12.2026
+        if(!fp.ok){ ergebnis.fehler.push(o.e.name + ': nicht verschickt – ' + fp.probleme.join('; ') + '. Bitte die Anschrift kürzen (z. B. Namen oder Bestatter abkürzen) und die Rechnung neu erstellen.'); continue; }
         antwort = await lxpBriefSenden(o.e.pdfBlob, o.e.renu || 'Rechnung', test, opts.versandDatumIso, briefStatDaten(o.e));   // Dateiname bei LetterXpress: Rechnungsnummer, nie der Patientenname (Wunsch 29.11.2026)
       }catch(err){ ergebnis.fehler.push(o.e.name + ': ' + (err.message || err)); continue; }
       if(!vermerken){ ergebnis.gesendet.push(o.e); continue; }
@@ -25945,7 +26008,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v660';
+const APP_VERSION = 'v661';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
