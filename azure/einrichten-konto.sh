@@ -2684,6 +2684,51 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   echo "   Guthabenkonto einrichten ..."
   einst() { az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='$1'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true; }
   setzen() { az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none; }
+  # Geheimnisse im Key Vault (Wunsch 18.12.2026): In den Einstellungen der Funktion steht dann nur ein Verweis;
+  # die Funktion liest mit ihrer eigenen Identitaet, jeder Zugriff wird im Key Vault protokolliert.
+  GEHEIME="LXP_APIKEY STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM PAYPAL_GEHEIM AZURE_MAPS_SCHLUESSEL STATISTIK_SCHLUESSEL"
+  KV=""
+  KV="$(az keyvault list -g "$RG" --query "[?starts_with(name,'dd-geheim-')].name | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "$KV" ]; then
+    KV="dd-geheim-$(openssl rand -hex 4)"
+    if az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 --enable-purge-protection false -o none 2>/dev/null; then
+      echo "   Key Vault $KV angelegt (Geheimnisse der Weiterleitung)."
+    else KV=""; echo "   Hinweis: Key Vault konnte nicht angelegt werden – Geheimnisse bleiben in den Einstellungen der Funktion."; fi
+  fi
+  if [ -n "$KV" ]; then
+    MI="$(az functionapp identity assign -g "$RG" -n "$APP" --query principalId -o tsv 2>/dev/null | tr -d '\r' || true)"
+    ICH="$(az ad signed-in-user show --query id -o tsv 2>/dev/null | tr -d '\r' || true)"
+    [ -n "$ICH" ] && az keyvault set-policy -n "$KV" --object-id "$ICH" --secret-permissions get list set delete recover -o none 2>/dev/null || true
+    if [ -n "$MI" ]; then az keyvault set-policy -n "$KV" --object-id "$MI" --secret-permissions get -o none 2>/dev/null || true
+    else echo "   Hinweis: Die Funktion bekam keine eigene Identitaet – Key Vault wird nicht genutzt."; KV=""; fi
+  fi
+  ist_geheim() { case " $GEHEIME " in *" $1 "*) return 0;; esac; return 1; }
+  einst() {
+    local v; v="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='$1'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
+    case "$v" in
+      "@Microsoft.KeyVault(SecretUri="*) local u="${v#@Microsoft.KeyVault(SecretUri=}"; u="${u%)}"
+        az keyvault secret show --id "$u" --query value -o tsv 2>/dev/null | tr -d '\r' || true ;;
+      *) printf '%s\n' "$v" ;;
+    esac
+  }
+  setzen() {
+    if [ -n "$KV" ] && ist_geheim "$1" && [ -n "$2" ]; then
+      local n="${1//_/-}" id
+      id="$(az keyvault secret set --vault-name "$KV" -n "$n" --value "$2" --query id -o tsv 2>/dev/null | tr -d '\r' || true)"
+      if [ -n "$id" ]; then az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=@Microsoft.KeyVault(SecretUri=${id%/*}/)" -o none; return; fi
+      echo "   Hinweis: $1 konnte nicht in den Key Vault – bleibt in den Einstellungen."
+    fi
+    az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none
+  }
+  # bisherige Klartext-Geheimnisse einmalig in den Key Vault umziehen
+  if [ -n "$KV" ]; then
+    UMG=0
+    for G in $GEHEIME; do
+      ROH="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='$G'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
+      case "$ROH" in ""|"@Microsoft.KeyVault("*) ;; *) setzen "$G" "$ROH"; UMG=$((UMG+1)) ;; esac
+    done
+    [ "$UMG" -gt 0 ] && echo "   $UMG Geheimnis(se) in den Key Vault $KV umgezogen."
+  fi
   # gefragt wird am Anfang; noch gar nichts eingerichtet -> die Werte jetzt abfragen
   if [ "$AENDERN" = "0" ] && [ -z "$(einst LXP_BENUTZER)" ]; then AENDERN=1; echo "   Noch nicht eingerichtet - bitte die Werte jetzt eintragen."; fi
   frage() { # frage NAME "Text" verdeckt(0/1) Standard
@@ -2913,6 +2958,7 @@ echo
 echo "   $URL#$CODE_ZEILE"
 echo
 # Wunsch: den Statistik-Schluessel jedes Mal mit ausgeben (fuer die Betreiber-Statistik in der App)
+if [ -z "$STAT_NEU" ] && type einst >/dev/null 2>&1; then STAT_NEU="$(einst STATISTIK_SCHLUESSEL | cut -d, -f1)"; fi   # Key Vault aufloesen
 STAT_ZEIGEN="${STAT_NEU:-$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' | cut -d, -f1 || true)}"
 if [ -n "$STAT_ZEIGEN" ]; then
   echo " Schluessel fuer die anonyme Statistik (nur fuer dich, gut aufheben):"
