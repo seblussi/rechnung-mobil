@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="e03fd4bf90b7"
+CODE_STAND="d409bb34b11e"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1877,6 +1877,8 @@ function erstelleKern(deps) {
   // (402), bis wieder aufgeladen ist. Jede Rueckbuchung wird hoechstens einmal gebucht (rowKey aus der Vorgangsnummer);
   // gewinnt der Betreiber den Streitfall, wird der Betrag wieder gutgeschrieben (nur wenn vorher abgezogen).
   async function rueckbuchen(kid, rk, betrag, test, art) {
+    // Wunsch 18.12.2026: Push an den Betreiber bei jeder Rueckbuchung (nicht bei Erstattungen durch ihn selbst)
+    if ((art || 'rueckbuchung') === 'rueckbuchung' && !test) pushAnAlle('DienstDoc-Hinweis', 'Rückbuchung Konto ' + kid.slice(0, 12) + ': ' + (Math.abs(+betrag || 0) / 100).toFixed(2).replace('.', ',') + ' €', () => {}).catch(() => {});
     return speicher().anlegen({ partitionKey: kid, rowKey: rk, art: art || 'rueckbuchung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!test });
   }
   async function wiederGutschreiben(kid, rkAbzug, rkNeu, betrag, test) {
@@ -1995,6 +1997,9 @@ function erstelleKern(deps) {
     if (b) await speicher().aendern({ partitionKey: 'geraetbindung', rowKey: kid, ref: geraet, zeit: t });
     else await speicher().anlegen({ partitionKey: 'geraetbindung', rowKey: kid, art: 'geraet', betrag: 0, zeit: t, seiten: 0, ref: geraet, status: 'ok', test: false });
     if (b) await speicher().anlegen({ partitionKey: 'geraetwechsel', rowKey: kid.slice(0, 16) + '-' + jetzt() + '-' + crypto.randomBytes(3).toString('hex'), art: 'geraetwechsel', betrag: 0, zeit: t, seiten: 0, ref: kid, status: 'ok', test: false });
+    // Wunsch 18.12.2026: Push an den Betreiber, wenn ein Konto oefter als einmal in 30 Tagen das Geraet wechselt
+    if (b) { try { const grenze = jetzt() - 30 * 864e5, n = (await speicher().partition('geraetwechsel')).filter((e) => e.ref === kid && Date.parse(e.zeit) >= grenze).length;
+      if (n >= 2) await pushAnAlle('DienstDoc-Hinweis', 'Konto ' + kid.slice(0, 12) + ' wechselt zum ' + n + '. Mal in 30 Tagen das Gerät (Teilen des Kontos?).', () => {}); } catch (_) {} }
     return true;
   }
   const GERAET_ANDERS = 'Dieses Konto ist gerade auf einem anderen Gerät aktiv. Unter „Konto“ kannst du es auf dieses Gerät übernehmen.';
@@ -2619,7 +2624,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'e03fd4bf90b7' };
+module.exports = { code: 'd409bb34b11e' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
