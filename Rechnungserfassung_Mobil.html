@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Kr6/3AgyR60VUUd81UmDGjUdGui+2oBD5DrR1tNACA4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-sKZkx+tjGFa8GB+KfSnOO5D81f4j0J4a38VsyiOsB3k=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -11321,11 +11321,22 @@ function rdAbsatzEntfernen(xml, enthaelt){
 // durch das Fenster lesbar gewesen. Auch schon gespeicherte Vorlagen bekommen beim Erzeugen den Abstand (ca. 98 mm).
 // Wunsch 18.12.2026: die Praxis/MVZ-Zeile oben rechts nimmt den Platz einer der Leerzeilen unter der E-Mail –
 // Datum, Rechnungsnummer und Rechnungstext bleiben an derselben Stelle
-function rdPraxisAusgleich(doc){
-  const i = doc.indexOf('>AEMAIL<'); if(i < 0) return doc;
-  const e = doc.indexOf('</w:p>', i); if(e < 0) return doc;
-  const rest = doc.slice(e + 6), m = /^<w:p\b[^>]*>(?:<w:pPr>(?:(?!<\/w:p>|<w:r[ >]).)*<\/w:pPr>)?<\/w:p>/.exec(rest);
-  return m ? doc.slice(0, e + 6) + rest.slice(m[0].length) : doc;
+function rdArztZusatzZeilen(a){   // Zeilen über dem Standard (ohne Praxis, Funktion bis 2 Zeilen)
+  a = a || {}; const fz = String(a.funktion || '').split('\n').filter((z)=> z.trim()).length;
+  return (String(a.praxis || '').trim() ? 1 : 0) + Math.max(fz, 1) - 2;   // leere Funktion = 1 Leerzeile
+}
+function rdPraxisAusgleich(doc, n){
+  // Wunsch 18.12.2026: jede zusätzliche Zeile im Arzt-Block (Praxis, 3./4. Funktionszeile) nimmt eine der Leerzeilen unter
+  // der E-Mail; eine Leerzeile bleibt immer als Abstand zum Datum
+  n = n == null ? 1 : n; const i = doc.indexOf('>AEMAIL<'); if(i < 0 || !n) return doc;
+  const e = doc.indexOf('</w:p>', i) + 6; if(e < 6) return doc;
+  const leer = /^<w:p\b[^>]*>(?:<w:pPr>(?:(?!<\/w:p>|<w:r[ >]).)*<\/w:pPr>)?<\/w:p>/;
+  const teile = []; let rest = doc.slice(e), m;
+  while((m = leer.exec(rest))){ teile.push(m[0]); rest = rest.slice(m[0].length); }
+  if(!teile.length) return doc;
+  if(n < 0) return doc.slice(0, e) + teile.join('') + teile[0].repeat(-n) + rest;   // weniger Zeilen (z. B. nur 1 Funktion): auffüllen
+  const weg = Math.min(n, teile.length - 1);
+  return doc.slice(0, e) + teile.slice(weg).join('') + rest;
 }
 function rdSichtfensterAbstand(doc){
   const ziele = [[/<w:tag w:val="DIAG"\/>/, 680], [/>Für die Leichenschau bei </, 400]];
@@ -11393,7 +11404,7 @@ async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp)
 
   // Hauptdokument
   let doc = rdSichtfensterAbstand(await zip.file('word/document.xml').async('string'));
-  if(String((daten.arzt || {}).praxis || '').trim()) doc = rdPraxisAusgleich(doc);   // Praxiszeile: Datum bleibt, wo es war
+  doc = rdPraxisAusgleich(doc, rdArztZusatzZeilen(daten.arzt));   // Praxis/weitere Funktionszeilen: Datum bleibt, wo es war
   const objPara = (doc.match(RD_ABSATZ_RE) || []).filter(p=> p.indexOf('<w:object') >= 0).map(p=> [p])[0];
   if(!objPara) throw new Error('In der Word-Vorlage wurde die verknüpfte Excel-Tabelle nicht gefunden.');
   const relIds = (objPara[0].match(/r:id="(rId\d+)"/g) || []).map(s=> s.slice(6, -1));
@@ -12567,6 +12578,15 @@ function arztFeldPruefen(el){
   let schlimmst = 0, zuviel = 0;
   for(const z of zeilen){ const t = (def[2] || '') + z, mm = textBreiteMm(t, def[0], def[1]); if(mm - ARZT_ZEILE_MM > schlimmst){ schlimmst = mm - ARZT_ZEILE_MM; zuviel = Math.max(1, Math.ceil(schlimmst / (mm / t.length))); } }
   const mailFalsch = k === 'ARZTEMAIL' && zeilen.length && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(zeilen[0]);
+  if(!schlimmst && (k === 'ARZTFUNKTION' || k === 'ARZTPRAXIS')){
+    const wert = (id)=>{ const x = document.getElementById('ini_' + id) || document.querySelector('[data-ini="' + id + '"]'); return x ? x.value : ''; };
+    const zu = rdArztZusatzZeilen({ praxis: wert('ARZTPRAXIS'), funktion: wert('ARZTFUNKTION') }) - 2;
+    const fe = document.getElementById('ini_ARZTFUNKTION') || document.querySelector('[data-ini="ARZTFUNKTION"]');
+    if(fe){ let hi = fe.parentElement.querySelector(':scope > .arzt-zeilen-info');
+      if(zu > 0){ if(!hi){ hi = document.createElement('div'); hi.className = 'kt-h arzt-zeilen-info'; fe.insertAdjacentElement('afterend', hi); }
+        hi.textContent = 'Hinweis: Mit ' + (zu === 1 ? 'dieser Zeile' : 'diesen ' + zu + ' Zeilen') + ' rutscht im Brief das Datum ' + (zu === 1 ? 'eine Zeile' : zu + ' Zeilen') + ' nach unten (' + (String(wert('ARZTPRAXIS')).trim() ? '3' : '4') + ' Funktionszeilen passen ohne Verschiebung).'; }
+      else if(hi) hi.remove(); }
+  }
   let h = el.parentElement && el.parentElement.querySelector(':scope > .adr-zu-lang');
   if(!schlimmst && !mailFalsch){ if(h) h.remove(); el.classList.remove('adr-lang'); return; }
   if(!h){ h = document.createElement('div'); h.className = 'adr-zu-lang'; el.insertAdjacentElement('afterend', h); }
@@ -25171,7 +25191,7 @@ async function aerzteDocxErzeugen(vorlage, daten){
     ['AADRESSE2', a.adresse2 || ''], ['AEMAIL', a.email || '']];
   const fuss = [['BANAME', a.bank || ''], ['BABIC', String(a.bic || '').replace(/\s/g, '').toUpperCase()], ['BAIBAN', ibanFormat(a.iban || '')], ['ENAME', a.kontoinhaber || '']];
   let doc = await zip.file('word/document.xml').async('string');
-  if(String((daten.arzt || {}).praxis || '').trim()) doc = rdPraxisAusgleich(doc);   // Praxiszeile: Datum bleibt
+  doc = rdPraxisAusgleich(doc, rdArztZusatzZeilen(daten.arzt));   // Praxis/weitere Funktionszeilen: Datum bleibt
   doc = rdPlatzhalterInXml(doc, [['Privatrechnung', 'Rechnung']], { ganzerAbsatz: true });   // nur die Ueberschrift
   // Tabelle der Dienste: Zeile mit DIENSTDAT (+ leere Zeilen bis "SUMME") je Dienst
   const tStart = doc.lastIndexOf('<w:tbl>', doc.indexOf('DIENSTDAT'));
@@ -26108,7 +26128,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v665';
+const APP_VERSION = 'v666';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
