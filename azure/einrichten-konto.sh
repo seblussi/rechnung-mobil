@@ -38,10 +38,18 @@ if ! az account show >/dev/null 2>&1; then
   exit 1
 fi
 echo "Abonnement: $(az account show --query name -o tsv)"
+# Wunsch 19.12.2026: Ist das Guthabenkonto schon eingerichtet (KONTO_SPEICHER an der Funktion), laeuft das Skript
+# automatisch im Konto-Modus -- auch ohne das zweite Argument "konto". Sonst fehlten Alarm, Azure Maps, Key Vault usw.
+if [ "${2:-}" != "konto" ] && [ "${1:-}" != "konto" ] && [ "${KONTO:-}" != "1" ]; then
+  KAPP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$KAPP" ] && az functionapp config appsettings list -g "$RG" -n "$KAPP" --query "[?name=='KONTO_SPEICHER'].name" -o tsv 2>/dev/null | grep -q KONTO_SPEICHER; then
+    KONTO=1; echo "Guthabenkonto gefunden - Konto-Teil wird mit eingerichtet."
+  fi
+fi
 # Wunsch 02.12.2026: die einzige Frage gleich am Anfang -- danach laeuft alles ohne Rueckfrage durch
 AENDERN=0
 if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
-  read -r -p "Willst du LetterXpress-Zugang, Zahlarten, Preise oder Firmenangaben aendern? [j/N]: " ein < /dev/tty || ein=""
+  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben, OneDrive-Konto, GitHub-Token)? [j/N]: " ein < /dev/tty || ein=""
   case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
 fi
 
