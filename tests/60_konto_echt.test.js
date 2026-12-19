@@ -236,6 +236,15 @@ module.exports = async ({ browser, basis, pr })=>{
     if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: process.env.ZIEL + '/statistik_schalter.png' }); }
     if(process.env.ZIEL){ await p.waitForTimeout(4000); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(150); await p.screenshot({ path: process.env.ZIEL + '/statistik_quer.png' }); }
     await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(2000);   // Umbruch hoch/quer zeichnet die Ansicht neu
+    // Wunsch 19.12.2026: „Umschalten auf Basis funktioniert nicht“ -- Konto in der Konsole auf Basis stellen, App muss Basis zeigen
+    await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-stufe'), null, { timeout: 10000 }).catch(()=>{});
+    await p.evaluate(()=>{ const f = document.querySelector('[data-reiter="konten"] .bs-stufe, .bs-stufe'); f.value = 'basis'; f.dispatchEvent(new Event('change')); });
+    await p.waitForTimeout(2500);
+    const sb = await p.evaluate(async ()=>{ const s = await kontoAnfrage('stand'); kontoBonusMerken(s); const r = { serverStufe: s.pro && s.pro.stufe, vorgabe: s.pro && s.pro.vorgabe, app: proStufe(), anzahl: document.querySelectorAll('.bs-stufe').length };
+      await ansichtKonto(); await new Promise(x=> setTimeout(x, 2500)); r.karte = (document.querySelector('.kt-pro') || app).textContent.slice(0, 120); return r; });
+    pr('Konsole: Konto auf Basis stellen wirkt in der App', sb.serverStufe === 'basis' && sb.app === 'basis' && !/Pro ist aktiv/.test(sb.karte), sb);
+    await p.evaluate(async ()=>{ await ansichtBetreiberStatistik(); });
+    await p.waitForFunction(()=> document.querySelector('.bs-stufe'), null, { timeout: 8000 }).catch(()=>{});
     pr('Betreiber-Statistik: Überblick, Monate, Konten pseudonym, Zugriffe je IP', /Konten/.test(k.t) && /Je Monat/.test(k.t) && /Je Konto \(pseudonym\)/.test(k.t) && /Zugriffe der letzten 24 Stunden/.test(k.t) && /127\.0\.0\.1|unbekannt/.test(k.t) && k.zeilen >= 3 && k.gemerkt, { z: k.zeilen, t: k.t.slice(0, 300) });
     if(B) await p.screenshot({ path: B + '/kecht_9.png', fullPage: true });
   }

@@ -57,6 +57,22 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben, OneDrive-Konto, GitHub-Token, Statistik-Schluessel)? [j/N]: " ein < /dev/tty || ein=""
   case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
 fi
+# Wunsch 19.12.2026: GitHub-Token gleich am Anfang abfragen (spaet im Lauf ging die Frage am Handy unter) -- gespeichert
+# wird es im Konto-Teil (Key Vault, falls vorhanden)
+GH_VORAB=""; GH_GEFRAGT=0
+if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
+  GAPP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  GH_DA=""; [ -n "$GAPP" ] && GH_DA="$(az functionapp config appsettings list -g "$RG" -n "$GAPP" --query "[?name=='GITHUB_TOKEN'].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "$GH_DA" ] || [ "$AENDERN" = "1" ]; then
+    echo "GitHub-Token fuer die Dependabot-Warnungen in der Statistik$( [ -n "$GH_DA" ] && echo " (ist schon hinterlegt - Enter = behalten)"):"
+    echo "   GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token,"
+    echo "   Repositories: rechnung-app und rechnung-mobil, Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
+    read -r -s -p "   Token einfuegen (Eingabe bleibt unsichtbar; leer = ueberspringen): " GH_VORAB < /dev/tty || GH_VORAB=""; echo
+    GH_VORAB="$(printf '%s' "$GH_VORAB" | tr -d '\r[:space:]')"; GH_GEFRAGT=1
+    if [ -n "$GH_VORAB" ]; then echo "   Token angenommen (${#GH_VORAB} Zeichen) - wird im Konto-Teil gespeichert."; else echo "   Kein Token eingegeben - uebersprungen."; fi
+  else echo "GitHub-Token: schon hinterlegt."
+  fi
+fi
 
 # Wunsch 03.12.2026: bei "j" alle Fragen gleich hier stellen -- danach laeuft das Skript ohne Rueckfrage durch
 # (nur abgelehnte Zugangsdaten werden in Schritt 6 noch einmal abgefragt)
@@ -2994,17 +3010,9 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
     [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der App neu eingeben (5x auf die App-Version tippen)."
   fi
-  # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault
-  if [ -z "$(einst GITHUB_TOKEN)" ] || [ "$AENDERN" != "0" ]; then
-    echo "   Dependabot-Warnungen in der Statistik (optional): GitHub > Settings > Developer settings > Fine-grained tokens >"
-    echo "   Generate new token, Repositories: rechnung-app und rechnung-mobil, Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
-    tty_leeren
-    read -r -s -p "   Token einfuegen (leer = ueberspringen bzw. bisheriges behalten): " GH_TOKEN < /dev/tty || GH_TOKEN=""; echo
-    if [ -n "$GH_TOKEN" ]; then setzen GITHUB_TOKEN "$GH_TOKEN"; echo "   GitHub-Token gespeichert$( [ -n "$KV" ] && echo " (Key Vault)")."
-    else echo "   Kein Token eingegeben - uebersprungen."; fi
-    GH_TOKEN=""
-  else echo "   GitHub-Token: schon hinterlegt (aendern: Skript neu starten und die erste Frage mit j beantworten)."
-  fi
+  # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault -- abgefragt am Anfang
+  if [ -n "$GH_VORAB" ]; then setzen GITHUB_TOKEN "$GH_VORAB"; echo "   GitHub-Token gespeichert$( [ -n "$KV" ] && echo " (Key Vault)" || echo " (Einstellungen der Funktion)")."; fi
+  GH_VORAB=""
   # Azure Maps fuer Adresssuche und Routen (Wunsch 18.12.2026): Datenhaltung EU, Schluessel nur hier in der Weiterleitung.
   if [ -z "$(einst AZURE_MAPS_SCHLUESSEL)" ]; then
     az provider register --namespace Microsoft.Maps --wait -o none 2>/dev/null || true
