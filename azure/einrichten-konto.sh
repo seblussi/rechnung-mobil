@@ -147,7 +147,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="7e1f5b492643"
+CODE_STAND="d10ab1a08578"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1003,6 +1003,33 @@ function erstelleKern(deps) {
       s.on('timeout', () => { s.destroy(); res({ ok: false, fehler: 'Zeitüberschreitung' }); });
     });
   }
+  // Wunsch 19.12.2026: Dependabot-Warnungen und Update-Vorschlaege beider Repos fuer die Statistik (Reiter Wartung).
+  // Braucht ein schreibgeschuetztes GitHub-Token (GITHUB_TOKEN, im Key Vault): Dependabot alerts + Pull requests lesen.
+  let depCache = null;
+  async function dependabotInfo(log) {
+    const token = env.GITHUB_TOKEN; if (!token) return { eingerichtet: false };
+    if (depCache && jetzt() - depCache.t < 3600e3) return depCache.d;
+    const gh = async (pfad) => { const r = await holeFetch()('https://api.github.com' + pfad, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'User-Agent': 'dienstdoc-weiterleitung', 'X-GitHub-Api-Version': '2022-11-28' } });
+      if (!r.ok) throw Object.assign(new Error('GitHub ' + r.status), { status: r.status }); return r.json(); };
+    const repos = String(env.GITHUB_REPOS || 'seblussi/rechnung-app seblussi/rechnung-mobil').split(/[\s,]+/).filter((x) => /^[\w.-]+\/[\w.-]+$/.test(x));
+    const d = { eingerichtet: true, stand: new Date().toISOString(), repos: [] };
+    for (const repo of repos) {
+      const e = { repo, warnungen: [], vorschlaege: [] };
+      try {
+        e.warnungen = (await gh('/repos/' + repo + '/dependabot/alerts?state=open&per_page=50')).map((a) => ({
+          paket: String((((a.dependency || {}).package) || {}).name || '').slice(0, 80), schwere: String(((a.security_advisory || {}).severity) || '').slice(0, 12),
+          id: String(((a.security_advisory || {}).ghsa_id) || '').slice(0, 40), titel: String(((a.security_advisory || {}).summary) || '').slice(0, 160),
+          behoben: String((((a.security_vulnerability || {}).first_patched_version) || {}).identifier || '').slice(0, 30), url: String(a.html_url || '').slice(0, 200) }));
+      } catch (x) { e.fehlerWarnungen = x.status === 403 || x.status === 404 ? 'kein Zugriff (Token-Recht „Dependabot alerts: Lesen“ und Dependabot-Warnungen im Repo eingeschaltet?)' : x.message; }
+      try {
+        e.vorschlaege = (await gh('/repos/' + repo + '/pulls?state=open&per_page=50')).filter((x) => /dependabot/i.test(((x.user || {}).login) || ''))
+          .map((x) => ({ titel: String(x.title || '').replace(/^build\(deps(-dev)?\):\s*/i, '').slice(0, 160), url: String(x.html_url || '').slice(0, 200), seit: x.created_at }));
+      } catch (x) { e.fehlerVorschlaege = x.status === 403 || x.status === 404 ? 'kein Zugriff (Token-Recht „Pull requests: Lesen“?)' : x.message; }
+      d.repos.push(e);
+    }
+    if (log) log('Dependabot: ' + d.repos.map((r) => r.repo + ' ' + r.warnungen.length + '/' + r.vorschlaege.length).join(', '));
+    depCache = { t: jetzt(), d }; return d;
+  }
   async function serverInfo() {
     const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '' };
     try {
@@ -1108,7 +1135,7 @@ function erstelleKern(deps) {
         try { const g = await geoAnfrage(daten && daten.url); return json(g.status, cors, g.body); }
         catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
       }
-      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe() }));
+      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe(), dependabot: await dependabotInfo(log).catch((x) => ({ eingerichtet: true, fehler: x.message })) }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
@@ -2624,7 +2651,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '7e1f5b492643' };
+module.exports = { code: 'd10ab1a08578' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2691,7 +2718,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   setzen() { az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none; }
   # Geheimnisse im Key Vault (Wunsch 18.12.2026): In den Einstellungen der Funktion steht dann nur ein Verweis;
   # die Funktion liest mit ihrer eigenen Identitaet, jeder Zugriff wird im Key Vault protokolliert.
-  GEHEIME="LXP_APIKEY STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM PAYPAL_GEHEIM AZURE_MAPS_SCHLUESSEL STATISTIK_SCHLUESSEL"
+  GEHEIME="LXP_APIKEY STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM PAYPAL_GEHEIM AZURE_MAPS_SCHLUESSEL STATISTIK_SCHLUESSEL GITHUB_TOKEN"
   KV=""
   KV="$(az keyvault list -g "$RG" --query "[?starts_with(name,'dd-geheim-')].name | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
   if [ -z "$KV" ]; then
@@ -2880,6 +2907,14 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   fi
   if [ -z "$(einst STATISTIK_SCHLUESSEL)" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
+  fi
+  # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault
+  if [ -z "$(einst GITHUB_TOKEN)" ] || [ "$AENDERN" != "0" ]; then
+    echo "   Dependabot-Warnungen in der Statistik (optional): GitHub > Settings > Developer settings > Fine-grained tokens >"
+    echo "   Generate new token, Repositories: rechnung-app und rechnung-mobil, Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
+    read -r -s -p "   Token einfuegen (leer = ueberspringen bzw. bisheriges behalten): " GH_TOKEN < /dev/tty || GH_TOKEN=""; echo
+    if [ -n "$GH_TOKEN" ]; then setzen GITHUB_TOKEN "$GH_TOKEN"; echo "   GitHub-Token gespeichert (Key Vault)."; fi
+    GH_TOKEN=""
   fi
   # Azure Maps fuer Adresssuche und Routen (Wunsch 18.12.2026): Datenhaltung EU, Schluessel nur hier in der Weiterleitung.
   if [ -z "$(einst AZURE_MAPS_SCHLUESSEL)" ]; then
