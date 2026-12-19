@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-nvxulHR1K7khPN+avSG4Dsehw2PzCstfWEUAwH1qZt8=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-DZ90F8IjBqjhMoJPrQjibl3ubERkNJeSUvDgOfngRyU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -5758,7 +5758,7 @@ async function fbTabelleOrteVorladen(buch, box){
       if(!noch()) return;
       if(x.f.geo || !x.f.adr) continue;
       while(document.hidden && noch()) await new Promise(r=> setTimeout(r, 3000));
-      const g = await geocodeMitOrt(x.f.adr); if(g){ x.f.geo = g; fbTabelleOrteVorladen.n++; }
+      geoZweck('fahrtenbuch'); const g = await geocodeMitOrt(x.f.adr); if(g){ x.f.geo = g; fbTabelleOrteVorladen.n++; }
     }
   }catch(_){}
 }
@@ -5811,7 +5811,7 @@ async function fbTagKarteZeichnen(d, di, boxArg){
   }
   for(const x of faelle){
     if(x.f.geo || !x.f.adr) continue;
-    x.f.geo = await geocodeMitOrt(x.f.adr);
+    geoZweck('fahrtenbuch'); x.f.geo = await geocodeMitOrt(x.f.adr);
     if(!aktuell()) return;
   }
   const pois = []; let nr = 0, ohne = 0;
@@ -7113,11 +7113,14 @@ async function globSchalterHolen(sofort){
   }catch(_){}
 }
 function geoAzureAn(){ try{ return kontoFest() || globWert('geoAzure', (ladeEinstellungen() || {}).geoAzure); }catch(_){ return false; } }
+// Wunsch 19.12.2026: Azure-Maps-Verbrauch je App-Funktion zaehlen -- die Einstiegsstellen setzen den Zweck
+let GEO_ZWECK = '';
+function geoZweck(z){ GEO_ZWECK = z; }
 async function geoFetch(url, opt){
   if(!geoAzureAn() || !GEO_OSM_HOSTS.test(String(url))) return fetch(url, opt);
   const w = ((iniCacheLaden() || {}).werte) || {};
   return fetch(lxpBasisUrl(w) + '/konto/geo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-    body: JSON.stringify(lxpMitZugang(Object.assign({ url: String(url) }, LS.get('konto_schluessel', '') ? { token: kontoSchluessel(false) } : {}), w)), signal: opt && opt.signal });   // Konto nur fuer den Zaehler (19.12.2026)
+    body: JSON.stringify(lxpMitZugang(Object.assign({ url: String(url), zweck: GEO_ZWECK || 'sonst' }, LS.get('konto_schluessel', '') ? { token: kontoSchluessel(false) } : {}), w)), signal: opt && opt.signal });   // Konto nur fuer den Zaehler (19.12.2026)
 }
 async function geocode(adresse, opts){
   const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(adresse);
@@ -8067,7 +8070,7 @@ async function notapothekenSucheOeffnen(){
   await (async (pos)=>{
     try{
       const {latitude, longitude} = pos.coords;
-      const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`;
+      geoZweck('rueckwaerts'); const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`;
       const res = await geoFetch(url, {headers:{'Accept':'application/json'}});
       const data = await res.json();
       const a = (data && data.address) || {};
@@ -8247,11 +8250,11 @@ function ansichtTourPlanen(){
     };
     const reiheLuft = tourReihenfolge(luft, rueck);
     zeigen(reiheLuft, 'warte', null, null);
-    let mat = null; try{ mat = await tourMatrix(punkte); }catch(_){}
+    geoZweck('tour'); let mat = null; try{ mat = await tourMatrix(punkte); }catch(_){}
     if(nr !== lauf) return;
     if(!mat){ zeigen(reiheLuft, 'luft', null, null); return; }
     const reihe = tourReihenfolge(mat.min, rueck);
-    let route = null; try{ route = await tourRoute(reihe.concat(rueck ? [0] : []).map((i)=> punkte[i])); }catch(_){}
+    geoZweck('tour'); let route = null; try{ route = await tourRoute(reihe.concat(rueck ? [0] : []).map((i)=> punkte[i])); }catch(_){}
     zeigen(reihe, 'fahrzeit', mat, route);
   };
   el('tourZiele').focus();
@@ -8367,7 +8370,7 @@ function ansichtLuftlinienTool(){
     const lat = g.lat, lon = g.lon;
     let adresse = '';
     try{
-      const r = await geoFetch('https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&lat=' + lat + '&lon=' + lon, { headers:{ 'Accept':'application/json' } });
+      geoZweck('rueckwaerts'); const r = await geoFetch('https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&lat=' + lat + '&lon=' + lon, { headers:{ 'Accept':'application/json' } });
       const d = await r.json(); const a = (d && d.address) || {};
       const strasse = [a.road || a.pedestrian || a.footway || '', a.house_number || ''].join(' ').trim();
       const ort = [a.postcode || '', a.city || a.town || a.village || a.municipality || ''].join(' ').trim();
@@ -8404,7 +8407,7 @@ function ansichtLuftlinienTool(){
     if(!adresse){ zeigeErgebnis('Bitte zuerst eine Adresse eintragen oder aus der Zwischenablage einfügen.', true); return; }
     zeigeErgebnis('Wird berechnet …', true);
     try{
-      const start = await geocode(vonAdresse);
+      geoZweck('lufttool'); const start = await geocode(vonAdresse);
       if(!start){ zeigeErgebnis('Die Startadresse "'+vonAdresse+'" konnte nicht gefunden werden. Bitte prüfen.', true); return; }
       // genutzte Startadresse merken (ausser der aus den Einstellungen)
       if(vonAdresse !== eCur.praxisadresse){
@@ -8423,7 +8426,7 @@ function ansichtLuftlinienTool(){
       // wird (routeAlternativen liefert die Einfachstrecke je Route).
       let routen = [];
       try{
-        routen = await routeMitWeg(start, ziel);
+        geoZweck('lufttool'); routen = await routeMitWeg(start, ziel);
         // fast gleiche Varianten (km auf 0,2 genau) nur einmal
         routen = (routen || []).filter((x, i, a)=> a.findIndex(y=> Math.abs(y.km - x.km) < 0.2) === i);
         if(routen && routen.length){
@@ -9842,7 +9845,7 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = '304a1cd1c0df';
+const AZURE_CODE_STAND = '435b63cef825';
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
 async function einrFetchZeit(url, opt, ms){
@@ -13447,7 +13450,7 @@ async function verbindungenPruefen(ausgabe, opts){
     const km = neu('Karten (Azure Maps)');
     zeigen('Azure Maps wird geprüft');
     km.zeilen.push({ text: 'In dieser App: ' + (typeof geoAzureAn === 'function' && geoAzureAn() ? 'eingeschaltet – Adresssuche und Routen laufen über Azure Maps.' : 'aus – Adresssuche und Routen laufen über OpenStreetMap (Einstellungen › Karten).'), ok: null });
-    const geo = async (u)=>{ const r = await holen(url + '/konto/geo', lxpMitZugang({ url: u }, w), 30000); return { r, j: await r.json().catch(()=> null) }; };
+    const geo = async (u)=>{ const r = await holen(url + '/konto/geo', lxpMitZugang({ url: u, zweck: 'pruefen' }, w), 30000); return { r, j: await r.json().catch(()=> null) }; };
     try{
       const { r, j } = await geo('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent('Hauptstraße 1, 77652 Offenburg'));
       if(r.status === 503) km.zeilen.push({ text: 'An der Weiterleitung ist kein Azure-Maps-Schlüssel eingerichtet – Einrichtungsskript ausführen.', ok: false });
@@ -19376,6 +19379,7 @@ function gkvStartAdresse(){
 // erst wenn dort nichts gefunden wird, deutschlandweit.
 const GKV_REGION_VIEWBOX = '7.55,48.80,8.55,48.15';
 async function gkvOrtSuchen(q){
+  geoZweck('gkvsuche');
   q = String(q || '').trim(); if(!q) return null;
   const basis = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=de&q=' + encodeURIComponent(q);
   for(const zusatz of ['&viewbox=' + GKV_REGION_VIEWBOX + '&bounded=1', '']){
@@ -19484,7 +19488,7 @@ async function gkvLuftlinie(adresse){
     if(!startAdr) return { km: null, ziel: z, start: '' };
     let s = LS.get('gkv_start_geo', null);
     if(!s || s.adr !== startAdr){
-      const g = await geocode(startAdr);
+      geoZweck('gkvluft'); const g = await geocode(startAdr);
       if(!g) return { km: null, ziel: z, start: '' };
       s = { adr: startAdr, lat: g.lat, lon: g.lon }; LS.set('gkv_start_geo', s);
     }
@@ -21216,7 +21220,7 @@ async function wegVomStandort(g){
   const pos = await standortHolen({ still: true }); if(!pos) return null;
   const luft = kmLuftlinieEinfach(pos, g);
   if(luft < 0.03) return { pos, km: 0, minuten: 0, coords: [], hier: true };
-  try{ const r = await routeMitWeg(pos, g); if(r && r.length) return Object.assign({ pos, luft }, r[0]); }catch(_){}
+  geoZweck('standort'); try{ const r = await routeMitWeg(pos, g); if(r && r.length) return Object.assign({ pos, luft }, r[0]); }catch(_){}
   return { pos, luft };
 }
 function wegVomStandortText(w){
@@ -21236,7 +21240,7 @@ async function routenKarteSetzen(el, start, ziel, weg, zielText, wegAlt, altWahl
   if(altWahl) rahmen.addEventListener('routeAltWahl', (ev)=> altWahl(+ev.detail));
   if(!start || !ziel) return;
   if(weg === undefined){
-    try{ const r = await routeMitWeg(start, ziel); weg = (r && r.length) ? r[0].coords : null; }catch(_){ weg = null; }
+    geoZweck('karte'); try{ const r = await routeMitWeg(start, ziel); weg = (r && r.length) ? r[0].coords : null; }catch(_){ weg = null; }
   }
   try{ await luftKarteZeigen(rahmen, start, ziel, weg, zielText, wegAlt, { wegegeld: true }); }catch(_){}
 }
@@ -22450,7 +22454,7 @@ function osmKarteOverlay(d, text, opt){
     neu();
     if(startGeo){
       const merk = wahl;
-      routeMitWeg(startGeo, g).then(r=>{
+      geoZweck('karte'); routeMitWeg(startGeo, g).then(r=>{
         if(wahl !== merk || !r || !r.length || !document.body.contains(ov)) return;
         // Wegegeld-Auswahl: Route immer ab Wache; sonst nur, wenn keine Route vom GPS-Standort da ist
         wahl._wacheWeg = r[0].coords;
@@ -23926,6 +23930,7 @@ function vkAedWegZeigen(map){
 }
 // Fussweg (OSRM-Fussgaenger-Router der FOSSGIS; nur Start- und Zielkoordinaten gehen hinaus)
 async function vkFussweg(a, b){
+  geoZweck('aed');
   const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), 12000);
   try{
     const r = await geoFetch('https://routing.openstreetmap.de/routed-foot/route/v1/driving/' + a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat + '?overview=full&geometries=geojson', { signal: ac.signal });
@@ -26225,7 +26230,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v670';
+const APP_VERSION = 'v671';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28673,6 +28678,17 @@ function bsReiterEinrichten(j){
 // Kosten grob: frei 5.000 Suchen und 1.000 Routen im Monat, darueber ca. 4,50 $ je 1.000 (Preis bei Microsoft pruefen).
 const GEO_FREI = { suche: 5000, route: 1000 }, GEO_PREIS_USD = 4.5;
 function bsGeoKosten(m){ return (Math.max(0, m.suche - GEO_FREI.suche) + Math.max(0, m.route - GEO_FREI.route)) / 1000 * GEO_PREIS_USD; }
+// Wunsch 19.12.2026: Verbrauch je App-Funktion -- wo wird am meisten abgefragt?
+const GEO_ZWECK_NAMEN = { km: 'Km-Automatik (LS/PT/GKV)', karte: 'Routenkarte / Kartenansicht', standort: 'Weg vom Standort', gkvsuche: 'GKV-Ortssuche', gkvluft: 'GKV-Luftlinie',
+  lufttool: 'Luftlinien-Tool', rueckwaerts: 'Standort → Adresse', fahrtenbuch: 'Fahrtenbuch-Karte', tour: 'Tourplanung', aed: 'AED-Fußweg', pruefen: 'Verbindungen prüfen', sonst: 'Sonstiges / ältere App' };
+function bsGeoZweckHtml(g, m0, tab){
+  const zw = (g.jeZweck || []).filter((q)=> q.monat === m0.monat);
+  if(!zw.length) return '<p class="kt-h">Je Funktion: wird ab dem nächsten Azure-Update gezählt.</p>';
+  const ges = zw.reduce((a, q)=> a + q.suche + q.route, 0) || 1;
+  return '<p class="kt-h">Je Funktion im ' + htmlEsc(m0.monat) + ' (Anteil an allen Abfragen):</p>' +
+    tab(['Funktion', 'Suchen', 'Routen', 'Nutzer', 'Anteil'], zw.map((q, i)=>{ const f = (x)=> i === 0 && zw.length > 1 ? { html: '<b>' + htmlEsc(String(x)) + '</b>' } : x;
+      return [f(GEO_ZWECK_NAMEN[q.zweck] || q.zweck), f(q.suche), f(q.route), q.nutzer, f(Math.round((q.suche + q.route) / ges * 100) + ' %')]; }));
+}
 function bsGeoKarteHtml(g, tab){
   if(!g || !g.monate) return '<div class="kt-k"><div class="kt-t">Azure Maps (Adresssuche und Routen)</div><p class="kt-h" style="margin-top:0;">Zähler kommt mit dem nächsten Azure-Update.</p></div>';
   const usd = (x)=> 'ca. ' + x.toFixed(2).replace('.', ',') + ' $';
@@ -28683,6 +28699,7 @@ function bsGeoKarteHtml(g, tab){
   return '<div class="kt-k"><div class="kt-t">Azure Maps (Adresssuche und Routen)</div>' +
     '<p class="kt-h" style="margin-top:0;">' + htmlEsc(m0.monat) + ': ' + m0.suche + ' Suchen, ' + m0.route + ' Routen, ' + m0.nutzer + ' Nutzer · Ø ' + schnitt.toFixed(1).replace('.', ',') + ' Abfragen je Nutzer · Kosten über dem Freikontingent ' + usd(bsGeoKosten(m0)) + '</p>' +
     tab(['Monat', 'Suchen', 'Routen', 'Nutzer', 'Ø je Nutzer', 'Kosten (ca.)'], g.monate.map((m)=> [m.monat, m.suche, m.route, m.nutzer, (m.nutzer ? (m.suche + m.route) / m.nutzer : 0).toFixed(1).replace('.', ','), usd(bsGeoKosten(m))])) +
+    bsGeoZweckHtml(g, m0, tab) +
     '<p class="kt-h">Je Nutzer im ' + htmlEsc(m0.monat) + ' (rot = mehr als das Dreifache des Medians, ' + median + '):</p>' +
     tab(['Kennung', 'Suchen', 'Routen', 'Summe'], je.map((n)=> { const rot = sum(n) > grenze; const f = (x)=> rot ? { html: '<b style="color:#c0392b;">' + htmlEsc(String(x)) + '</b>' } : x; return [f(n.kennung), f(n.suche), f(n.route), f(sum(n))]; })) +
     '<p class="kt-h">Frei je Monat ' + GEO_FREI.suche + ' Suchen und ' + GEO_FREI.route + ' Routen; darüber geschätzt ' + GEO_PREIS_USD.toFixed(2).replace('.', ',') + ' $ je 1.000 (aktuellen Preis bei Microsoft prüfen). Entfernungstabellen zählen 1 Route je 4 Felder. „Gerät …“ = ohne Konto.</p></div>';
@@ -31636,12 +31653,28 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     // zuvor manuell gewählte Reiseentschädigung/Luftlinie wieder zurück --
     // die Automatik entscheidet dann wieder frisch anhand der 50-km-Regel.
     manuellerModus = '';
-    info.textContent = 'Route wird berechnet …';
+    info.textContent = 'Strecke wird berechnet …';
     try{
-      const start = await geocode(e.praxisadresse);
+      geoZweck('km'); const start = await geocode(e.praxisadresse);
       if(!start){ info.textContent = 'Praxisadresse nicht auffindbar -- bitte in den Einstellungen prüfen.'; return; }
       const ziel = await geocode(zielAdresse);
       if(!ziel){ info.textContent = 'Zieladresse nicht gefunden.'; return; }
+      // Wunsch 19.12.2026: bis 25 km Luftlinie keine Route rechnen (spart Azure-Maps-Abfragen) -- Wegegeld haengt
+      // allein an der Luftlinie; die Karte zeigt Start, Ziel und die Luftlinie, die Fahrstrecke bleibt leer.
+      const kmLuftVorab = kmLuftlinieEinfach(start, ziel);
+      if(kmLuftVorab <= 25){
+        document.getElementById('txtKmFahrstrecke').value = '';
+        document.getElementById('txtKmLuftlinie').value = kmLuftVorab.toFixed(1);
+        feldWarnung('txtKm', '');
+        const boxK = document.getElementById('routenoptionen'); if(boxK){ boxK.innerHTML = ''; boxK.classList.remove('aktiv'); }
+        routenKarteSetzen('routeKarte', start, ziel, null, zielAdresse);
+        streckenAnzeigeAktualisieren();
+        info.textContent = kmLuftVorab < 0.05 ? 'Einsatzort = Ausgangspunkt (0 km) – kein Wegegeld.'
+          : kmLuftVorab.toFixed(1) + ' km Luftlinie -- Wegegeld greift (keine Route nötig)';
+        positionenAutomatikNachziehen(document.getElementById('txtDatumExcel').value, document.getElementById('txtZeitLS').value, '', kmLuftVorab.toFixed(1));
+        try{ automatikVorschauAktualisieren(); }catch(_){}
+        return;
+      }
       // Strecke MIT Verlauf holen (gleicher Routendienst, Route 1) -- der
       // Verlauf wird unten in die Routenkarte eingezeichnet.
       const routenW = await routeMitWeg(start, ziel);

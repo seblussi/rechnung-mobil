@@ -765,7 +765,7 @@ function erstelleKern(deps) {
         if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
         try {
           const g = await geoAnfrage(daten && daten.url);
-          if (g.tx) { const kz = kontoId(daten && daten.token); geoZaehlen(kz || (e.geraet ? 'g:' + e.geraet : 'c:' + (e.codePseudonym || '?')), g.tx); await geoZFlush(false, log); }
+          if (g.tx) { const kz = kontoId(daten && daten.token); geoZaehlen(kz || (e.geraet ? 'g:' + e.geraet : 'c:' + (e.codePseudonym || '?')), g.tx, daten && daten.zweck); await geoZFlush(false, log); }
           return json(g.status, cors, g.body);
         }
         catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
@@ -1256,8 +1256,11 @@ function erstelleKern(deps) {
   // Wunsch 19.12.2026: Azure-Maps-Abfragen zaehlen (je Monat und Nutzer, ohne Adressen) -- fuer Kosten und Ausreisser.
   // Gesammelt im Speicher der Funktion, spaetestens jede Minute als Zeile in der Partition 'geozaehler' abgelegt.
   const geoZ = new Map(); let geoZLetzt = 0;
-  function geoZaehlen(wer, tx) {
-    const k = new Date(jetzt()).toISOString().slice(0, 7) + '|' + String(wer).slice(0, 80), a = geoZ.get(k) || { suche: 0, route: 0 };
+  // Wunsch 19.12.2026: zusaetzlich je App-Funktion (zweck), um zu sehen, wo am meisten verbraucht wird
+  const GEO_ZWECKE = ['km', 'karte', 'standort', 'gkvsuche', 'gkvluft', 'lufttool', 'rueckwaerts', 'fahrtenbuch', 'tour', 'aed', 'pruefen'];
+  const geoZweckOk = (z) => (GEO_ZWECKE.includes(String(z || '')) ? String(z) : 'sonst');
+  function geoZaehlen(wer, tx, zweck) {
+    const k = new Date(jetzt()).toISOString().slice(0, 7) + '|' + geoZweckOk(zweck) + '|' + String(wer).slice(0, 80), a = geoZ.get(k) || { suche: 0, route: 0 };
     a.suche += +tx.suche || 0; a.route += +tx.route || 0; geoZ.set(k, a);
   }
   async function geoZFlush(immer, log) {
@@ -1265,14 +1268,16 @@ function erstelleKern(deps) {
     geoZLetzt = jetzt(); const st = speicher(); if (!st) return;
     const daten = [...geoZ.entries()]; geoZ.clear();
     for (const [k, a] of daten) {
-      const monat = k.slice(0, 7), wer = k.slice(8);
-      try { await st.anlegen({ partitionKey: 'geozaehler', rowKey: monat + '-' + jetzt() + '-' + crypto.randomBytes(4).toString('hex'), art: 'geo', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: wer, status: 'ok', test: false, monat, suche: a.suche, route: a.route }); }
+      const monat = k.slice(0, 7), r = k.slice(8), zweck = r.slice(0, r.indexOf('|')), wer = r.slice(r.indexOf('|') + 1);
+      try { await st.anlegen({ partitionKey: 'geozaehler', rowKey: monat + '-' + jetzt() + '-' + crypto.randomBytes(4).toString('hex'), art: 'geo', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: wer, status: 'ok', test: false, monat, zweck, suche: a.suche, route: a.route }); }
       catch (x) { if (log) log('Geo-Zaehler: ' + ((x && x.message) || x)); }
     }
   }
   function geoAuswerten(zeilen) {
-    const mon = {}, je = {};
+    const mon = {}, je = {}, zw = {};
     for (const z of zeilen) {
+      const zk = z.monat + '|' + (z.zweck || 'sonst'), q = zw[zk] = zw[zk] || { monat: z.monat, zweck: z.zweck || 'sonst', suche: 0, route: 0, nutzer: new Set() };
+      q.suche += +z.suche || 0; q.route += +z.route || 0; q.nutzer.add(z.ref);
       const m = mon[z.monat] = mon[z.monat] || { monat: z.monat, suche: 0, route: 0, nutzer: new Set() };
       m.suche += +z.suche || 0; m.route += +z.route || 0; m.nutzer.add(z.ref);
       const kto = /^[0-9a-f]{64}$/.test(z.ref), k = z.monat + '|' + z.ref;
@@ -1281,7 +1286,8 @@ function erstelleKern(deps) {
     }
     const monate = Object.values(mon).map((m) => ({ monat: m.monat, suche: m.suche, route: m.route, nutzer: m.nutzer.size })).sort((a, b) => b.monat.localeCompare(a.monat)).slice(0, 13);
     const letzte = monate.slice(0, 2).map((m) => m.monat);
-    return { monate, jeNutzer: Object.values(je).filter((n) => letzte.includes(n.monat)).sort((a, b) => (b.suche + b.route) - (a.suche + a.route)).slice(0, 300) };
+    const jeZweck = Object.values(zw).filter((q) => letzte.includes(q.monat)).map((q) => ({ monat: q.monat, zweck: q.zweck, suche: q.suche, route: q.route, nutzer: q.nutzer.size })).sort((a, b) => b.monat.localeCompare(a.monat) || (b.suche + b.route) - (a.suche + a.route));
+    return { monate, jeZweck, jeNutzer: Object.values(je).filter((n) => letzte.includes(n.monat)).sort((a, b) => (b.suche + b.route) - (a.suche + a.route)).slice(0, 300) };
   }
   async function geoAnfrage(urlText) {
     const schl = env.AZURE_MAPS_SCHLUESSEL;
