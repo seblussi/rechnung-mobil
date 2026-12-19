@@ -509,7 +509,19 @@ function erstelleKern(deps) {
     if (m && (methode === 'PUT' || methode === 'DELETE')) {
       const liste_ = await buchungen(kid);
       const b = liste_.find((x) => x.art === 'brief' && x.ref === m[1] && x.status === 'ok');
-      if (!b) return json(403, cors, { status: 403, message: 'Dieser Auftrag gehört nicht zu diesem Konto.' });
+      if (!b) {
+        // Wunsch 17.12.2026: Alarm. Gehoert der Auftrag einem anderen Konto (und nicht demselben Geraet, z. B. nach einem
+        // Kontowechsel) -> sofort sperren; unbekannte Nummer -> Alarm, ab dem dritten Mal in 24 Stunden gesperrt.
+        const fremd = (await speicher().alle()).find((x) => x.art === 'brief' && x.ref === m[1] && /^[0-9a-f]{64}$/.test(x.partitionKey) && x.partitionKey !== kid);
+        if (fremd) {
+          const bind = (await speicher().partition('geraetbindung')).find((e) => e.rowKey === fremd.partitionKey);
+          if (!(geraet && bind && bind.ref === geraet)) await alarm(kid, 'wollte einen fremden Auftrag ' + (methode === 'DELETE' ? 'stornieren' : 'ändern'), log, true);
+        } else {
+          const vorher = (await speicher().partition('alarm')).filter((x) => x.ref === kid && Date.parse(x.zeit) > jetzt() - 864e5).length;
+          await alarm(kid, 'fragte eine unbekannte Auftragsnummer an', log, vorher >= 2);
+        }
+        return json(403, cors, { status: 403, message: 'Dieser Auftrag gehört nicht zu diesem Konto.' });
+      }
       const inhalt = { auth: lxpAuth(b.test) };
       if (methode === 'PUT' && daten.letter && /^\d{4}-\d{2}-\d{2}$/.test(String(daten.letter.dispatch_date || ''))) inhalt.letter = { dispatch_date: daten.letter.dispatch_date };
       let r;
@@ -521,6 +533,7 @@ function erstelleKern(deps) {
       }
       return mitKonto(r, cors, { guthaben: saldo(liste_) });
     }
+    await alarm(kid, 'unerlaubte Anfrage (' + methode + ' ' + String(pfad).slice(0, 40) + ')', log, true);   // Wunsch 17.12.2026
     return json(404, cors, { status: 404, message: 'Unbekannter Pfad' });
   }
 
@@ -619,6 +632,33 @@ function erstelleKern(deps) {
       s.on('timeout', () => { s.destroy(); res({ ok: false, fehler: 'Zeitüberschreitung' }); });
     });
   }
+  // Wunsch 19.12.2026: Dependabot-Warnungen und Update-Vorschlaege beider Repos fuer die Statistik (Reiter Wartung).
+  // Braucht ein schreibgeschuetztes GitHub-Token (GITHUB_TOKEN, im Key Vault): Dependabot alerts + Pull requests lesen.
+  let depCache = null;
+  async function dependabotInfo(log) {
+    const token = env.GITHUB_TOKEN; if (!token) return { eingerichtet: false };
+    if (depCache && jetzt() - depCache.t < 3600e3) return depCache.d;
+    const gh = async (pfad) => { const r = await holeFetch()('https://api.github.com' + pfad, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'User-Agent': 'dienstdoc-weiterleitung', 'X-GitHub-Api-Version': '2022-11-28' } });
+      if (!r.ok) throw Object.assign(new Error('GitHub ' + r.status), { status: r.status }); return r.json(); };
+    const repos = String(env.GITHUB_REPOS || 'seblussi/rechnung-app seblussi/rechnung-mobil').split(/[\s,]+/).filter((x) => /^[\w.-]+\/[\w.-]+$/.test(x));
+    const d = { eingerichtet: true, stand: new Date().toISOString(), repos: [] };
+    for (const repo of repos) {
+      const e = { repo, warnungen: [], vorschlaege: [] };
+      try {
+        e.warnungen = (await gh('/repos/' + repo + '/dependabot/alerts?state=open&per_page=50')).map((a) => ({
+          paket: String((((a.dependency || {}).package) || {}).name || '').slice(0, 80), schwere: String(((a.security_advisory || {}).severity) || '').slice(0, 12),
+          id: String(((a.security_advisory || {}).ghsa_id) || '').slice(0, 40), titel: String(((a.security_advisory || {}).summary) || '').slice(0, 160),
+          behoben: String((((a.security_vulnerability || {}).first_patched_version) || {}).identifier || '').slice(0, 30), url: String(a.html_url || '').slice(0, 200) }));
+      } catch (x) { e.fehlerWarnungen = x.status === 403 || x.status === 404 ? 'kein Zugriff (Token-Recht „Dependabot alerts: Lesen“ und Dependabot-Warnungen im Repo eingeschaltet?)' : x.message; }
+      try {
+        e.vorschlaege = (await gh('/repos/' + repo + '/pulls?state=open&per_page=50')).filter((x) => /dependabot/i.test(((x.user || {}).login) || ''))
+          .map((x) => ({ titel: String(x.title || '').replace(/^build\(deps(-dev)?\):\s*/i, '').slice(0, 160), url: String(x.html_url || '').slice(0, 200), seit: x.created_at }));
+      } catch (x) { e.fehlerVorschlaege = x.status === 403 || x.status === 404 ? 'kein Zugriff (Token-Recht „Pull requests: Lesen“?)' : x.message; }
+      d.repos.push(e);
+    }
+    if (log) log('Dependabot: ' + d.repos.map((r) => r.repo + ' ' + r.warnungen.length + '/' + r.vorschlaege.length).join(', '));
+    depCache = { t: jetzt(), d }; return d;
+  }
   async function serverInfo() {
     const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '' };
     try {
@@ -704,7 +744,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -716,7 +756,21 @@ function erstelleKern(deps) {
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
-      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo() }));
+      if (aktion === 'push') return json(200, cors, await betreiberPush(daten || {}, log));
+      if (aktion === 'schalter') return json(200, cors, await betreiberSchalter(daten || {}, log));
+      if (aktion === 'schalter-lesen') return json(200, cors, { schalter: await globaleSchalter() });   // ohne Konto: jede App holt das beim Start
+      if (aktion === 'geo') {   // Wunsch 18.12.2026: ohne Kontoschluessel, ohne Protokoll; hoechstens 120 Anfragen je Minute und Geraet
+        const sl = (e.geraet || e.codePseudonym || 'x') + '|' + Math.floor(jetzt() / 60000);
+        const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
+        if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
+        try {
+          const g = await geoAnfrage(daten && daten.url);
+          if (g.tx) { const kz = kontoId(daten && daten.token); geoZaehlen(kz || (e.geraet ? 'g:' + e.geraet : 'c:' + (e.codePseudonym || '?')), g.tx); await geoZFlush(false, log); }
+          return json(g.status, cors, g.body);
+        }
+        catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
+      }
+      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe(), dependabot: await dependabotInfo(log).catch((x) => ({ eingerichtet: true, fehler: x.message })), schalter: await globaleSchalter() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
@@ -743,7 +797,7 @@ function erstelleKern(deps) {
           preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
-          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
+          freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), aboFrei: (() => { const q = freibriefKontingente(b).k.filter((x) => x.art === 'abo-frei' && jetzt() < x.bis && x.rest > 0); return q.length ? { rest: q.reduce((n, x) => n + x.rest, 0), bis: new Date(q[0].bis).toISOString() } : null; })(), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: proJetzt, aktionen: await aktionenFuerApp(kid, b, produkt),
           geraet: { aktiv: gb.aktiv, seit: gb.seit || '' }, onedrive: onedriveFrei(kid)
@@ -1185,6 +1239,178 @@ function erstelleKern(deps) {
   async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
   async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
   async function kontoSperren(kid, grund) { await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+
+  // ---------- Adresssuche/Routen ueber Azure Maps (Wunsch 18.12.2026) ----------
+  // Die App schickt die bisherige Nominatim-/OSRM-Adresse; hier wird sie in eine Azure-Maps-Anfrage (Datenhaltung EU,
+  // eu.atlas.microsoft.com) uebersetzt und die Antwort im alten Format zurueckgegeben. Nichts davon wird protokolliert.
+  const GEO_MAPS = 'https://eu.atlas.microsoft.com';
+  const geoTakt = new Map();
+  function geoAdresse(f) {
+    const pr = (f && f.properties) || {}, a = pr.address || {}, k = (f && f.geometry && f.geometry.coordinates) || [];
+    const ad = a.adminDistricts || [], land = a.countryRegion || {};
+    const adr = { road: a.streetName || undefined, house_number: a.streetNumber || undefined, postcode: a.postalCode || undefined, city: a.locality || undefined, suburb: a.neighborhood || undefined,
+      county: (ad[1] && ad[1].name) || undefined, state: (ad[0] && ad[0].name) || undefined, country: land.name || undefined, country_code: land.ISO ? String(land.ISO).toLowerCase() : undefined };
+    Object.keys(adr).forEach((x) => adr[x] === undefined && delete adr[x]);
+    return { lat: String(k[1]), lon: String(k[0]), display_name: a.formattedAddress || [a.addressLine, [a.postalCode, a.locality].filter(Boolean).join(' ')].filter(Boolean).join(', '), address: adr, importance: pr.confidence === 'High' ? 0.9 : pr.confidence === 'Medium' ? 0.6 : 0.3, type: pr.type || '' };
+  }
+  // Wunsch 19.12.2026: Azure-Maps-Abfragen zaehlen (je Monat und Nutzer, ohne Adressen) -- fuer Kosten und Ausreisser.
+  // Gesammelt im Speicher der Funktion, spaetestens jede Minute als Zeile in der Partition 'geozaehler' abgelegt.
+  const geoZ = new Map(); let geoZLetzt = 0;
+  function geoZaehlen(wer, tx) {
+    const k = new Date(jetzt()).toISOString().slice(0, 7) + '|' + String(wer).slice(0, 80), a = geoZ.get(k) || { suche: 0, route: 0 };
+    a.suche += +tx.suche || 0; a.route += +tx.route || 0; geoZ.set(k, a);
+  }
+  async function geoZFlush(immer, log) {
+    if (!geoZ.size || (!immer && jetzt() - geoZLetzt < 60000)) return;
+    geoZLetzt = jetzt(); const st = speicher(); if (!st) return;
+    const daten = [...geoZ.entries()]; geoZ.clear();
+    for (const [k, a] of daten) {
+      const monat = k.slice(0, 7), wer = k.slice(8);
+      try { await st.anlegen({ partitionKey: 'geozaehler', rowKey: monat + '-' + jetzt() + '-' + crypto.randomBytes(4).toString('hex'), art: 'geo', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: wer, status: 'ok', test: false, monat, suche: a.suche, route: a.route }); }
+      catch (x) { if (log) log('Geo-Zaehler: ' + ((x && x.message) || x)); }
+    }
+  }
+  function geoAuswerten(zeilen) {
+    const mon = {}, je = {};
+    for (const z of zeilen) {
+      const m = mon[z.monat] = mon[z.monat] || { monat: z.monat, suche: 0, route: 0, nutzer: new Set() };
+      m.suche += +z.suche || 0; m.route += +z.route || 0; m.nutzer.add(z.ref);
+      const kto = /^[0-9a-f]{64}$/.test(z.ref), k = z.monat + '|' + z.ref;
+      const n = je[k] = je[k] || { monat: z.monat, kennung: kto ? z.ref.slice(0, 12) : (String(z.ref).startsWith('g:') ? 'Gerät ' + z.ref.slice(2, 8) : 'ohne Konto'), konto: kto, suche: 0, route: 0 };
+      n.suche += +z.suche || 0; n.route += +z.route || 0;
+    }
+    const monate = Object.values(mon).map((m) => ({ monat: m.monat, suche: m.suche, route: m.route, nutzer: m.nutzer.size })).sort((a, b) => b.monat.localeCompare(a.monat)).slice(0, 13);
+    const letzte = monate.slice(0, 2).map((m) => m.monat);
+    return { monate, jeNutzer: Object.values(je).filter((n) => letzte.includes(n.monat)).sort((a, b) => (b.suche + b.route) - (a.suche + a.route)).slice(0, 300) };
+  }
+  async function geoAnfrage(urlText) {
+    const schl = env.AZURE_MAPS_SCHLUESSEL;
+    if (!schl) return { status: 503, body: { status: 503, message: 'Azure Maps ist an dieser Weiterleitung nicht eingerichtet (Einrichtungsskript erneut ausführen).' } };
+    let u; try { u = new URL(String(urlText || '')); } catch (_) { return { status: 400, body: { status: 400, message: 'Adresse ungültig.' } }; }
+    const q = u.searchParams, hol = async (pfad, opt) => {
+      const r = await holeFetch()(GEO_MAPS + pfad, Object.assign({ headers: { 'subscription-key': schl, 'Content-Type': 'application/json', 'Accept-Language': 'de-DE' } }, opt || {}));
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) { const e = new Error('Azure Maps ' + r.status); e.status = r.status; throw e; }
+      return j;
+    };
+    const zahl = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; };
+    if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/search') {
+      const p = new URLSearchParams({ 'api-version': '2025-01-01', top: String(Math.min(10, Math.max(1, +q.get('limit') || 1))) });
+      if (q.get('postalcode')) { p.set('postalCode', q.get('postalcode').slice(0, 10)); p.set('countryRegion', 'DE'); }
+      else p.set('query', String(q.get('q') || '').slice(0, 200));
+      const cc = String(q.get('countrycodes') || '').split(',').filter(Boolean);
+      if (cc.length === 1) p.set('countryRegion', cc[0].toUpperCase());
+      const vb = String(q.get('viewbox') || '').split(',').map(zahl);
+      if (vb.length === 4 && vb.every(Number.isFinite)) {
+        const [x1, y1, x2, y2] = vb;
+        if (q.get('bounded') === '1') p.set('bbox', [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)].join(','));
+        else p.set('coordinates', ((x1 + x2) / 2).toFixed(5) + ',' + ((y1 + y2) / 2).toFixed(5));
+      }
+      const j = await hol('/geocode?' + p.toString());
+      return { status: 200, tx: { suche: 1 }, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse) };
+    }
+    if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/reverse') {
+      const lat = zahl(q.get('lat')), lon = zahl(q.get('lon'));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { status: 400, body: { error: 'lat/lon fehlt' } };
+      const j = await hol('/reverseGeocode?api-version=2025-01-01&coordinates=' + lon.toFixed(6) + ',' + lat.toFixed(6));
+      const f = (j.features || [])[0];
+      return { status: 200, tx: { suche: 1 }, body: f ? Object.assign(geoAdresse(f), { lat: String(lat), lon: String(lon) }) : { error: 'Unable to geocode' } };
+    }
+    const osrm = /^\/(routed-foot\/)?(route|table)\/v1\/driving\/([-0-9.,;]+)$/.exec(u.pathname);
+    if (osrm && (u.hostname === 'router.project-osrm.org' || u.hostname === 'routing.openstreetmap.de')) {
+      const fuss = !!osrm[1] || u.hostname === 'routing.openstreetmap.de', pkt = osrm[3].split(';').map((t) => t.split(',').map(zahl));
+      if (pkt.length < 2 || pkt.length > 25 || pkt.some((x) => x.length !== 2 || !x.every(Number.isFinite))) return { status: 400, body: { code: 'InvalidQuery' } };
+      const modus = fuss ? 'pedestrian' : 'car';
+      if (osrm[2] === 'table') {
+        if (pkt.length > 10) return { status: 400, body: { code: 'TooBig' } };
+        const mp = { type: 'MultiPoint', coordinates: pkt };
+        const j = await hol('/route/matrix/sync/json?api-version=1.0&travelMode=' + modus, { method: 'POST', body: JSON.stringify({ origins: mp, destinations: mp }) });
+        const m = j.matrix || [], z = (f) => m.map((reihe) => reihe.map((c) => (c && c.response && c.response.routeSummary ? f(c.response.routeSummary) : null)));
+        return { status: 200, tx: { route: Math.ceil(pkt.length * pkt.length / 4) }, body: { code: 'Ok', durations: z((s) => s.travelTimeInSeconds), distances: z((s) => s.lengthInMeters) } };
+      }
+      const voll = q.get('overview') === 'full', alt = q.get('alternatives') === 'true';
+      const p = new URLSearchParams({ 'api-version': '1.0', travelMode: modus, query: pkt.map(([lo, la]) => la.toFixed(6) + ',' + lo.toFixed(6)).join(':'), routeRepresentation: voll ? 'polyline' : 'summaryOnly' });
+      if (alt && pkt.length === 2) p.set('maxAlternatives', '2');
+      const j = await hol('/route/directions/json?' + p.toString());
+      const routen = (j.routes || []).map((r) => {
+        const o = { distance: (r.summary && r.summary.lengthInMeters) || 0, duration: (r.summary && r.summary.travelTimeInSeconds) || 0, weight: (r.summary && r.summary.travelTimeInSeconds) || 0,
+          legs: (r.legs || []).map((l) => ({ distance: (l.summary && l.summary.lengthInMeters) || 0, duration: (l.summary && l.summary.travelTimeInSeconds) || 0, steps: [] })) };
+        if (voll) o.geometry = { type: 'LineString', coordinates: [].concat(...(r.legs || []).map((l) => (l.points || []).map((x) => [x.longitude, x.latitude]))) };
+        return o;
+      });
+      return { status: 200, tx: { route: 1 }, body: routen.length ? { code: 'Ok', routes: routen, waypoints: pkt.map((x) => ({ location: x })) } : { code: 'NoRoute', routes: [] } };
+    }
+    return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
+  }
+
+  // ---------- Alarm (Wunsch 17.12.2026) ----------
+  // Ein Kontoschluessel fragt etwas ab, was die App nie tut (unbekannter Pfad, fremder Auftrag): Eintrag "alarm",
+  // Konto gesperrt (der Betreiber entsperrt es in der Statistik), Push-Nachricht an die Geraete des Betreibers.
+  // Web Push (RFC 8291/8292) ohne Zusatzpaket; der VAPID-Schluessel entsteht beim ersten Gebrauch im Speicher.
+  const b64u = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64uLesen = (x) => Buffer.from(String(x || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  const PUSH_DIENSTE = /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)\//i;
+  async function vapid() {
+    const alt = (await speicher().partition('vapid')).find((e) => e.rowKey === 'k');
+    if (alt && alt.ref) { const jwk = JSON.parse(alt.ref); return { jwk, oeffentlich: b64u(Buffer.concat([Buffer.from([4]), b64uLesen(jwk.x), b64uLesen(jwk.y)])) }; }
+    const jwk = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+    await speicher().anlegen({ partitionKey: 'vapid', rowKey: 'k', art: 'vapid', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: JSON.stringify(jwk), status: 'ok', test: false });
+    return vapid();   // legen zwei gleichzeitig an, gilt der gespeicherte
+  }
+  function pushVerschluesseln(abo, text) {
+    const ua = b64uLesen(abo.keys.p256dh), auth = b64uLesen(abo.keys.auth);
+    const ecdh = crypto.createECDH('prime256v1'), asPub = ecdh.generateKeys(), geteilt = ecdh.computeSecret(ua);
+    const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest(), eins = Buffer.from([1]);
+    const ikm = hmac(hmac(auth, geteilt), Buffer.concat([Buffer.from('WebPush: info\0'), ua, asPub, eins]));
+    const salz = crypto.randomBytes(16), prk = hmac(salz, ikm);
+    const cek = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), eins])).subarray(0, 16);
+    const nonce = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), eins])).subarray(0, 12);
+    const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+    const inhalt = Buffer.concat([c.update(Buffer.concat([Buffer.from(String(text), 'utf8'), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+    const kopf = Buffer.alloc(21); salz.copy(kopf, 0); kopf.writeUInt32BE(4096, 16); kopf[20] = asPub.length;
+    return Buffer.concat([kopf, asPub, inhalt]);
+  }
+  async function pushSenden(abo, text) {
+    const v = await vapid(), aud = new URL(abo.endpoint).origin;
+    const kj = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), nj = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:' + (env.PUSH_KONTAKT || 'alarm@dienstdoc.de') }));
+    const sig = crypto.sign('sha256', Buffer.from(kj + '.' + nj), { key: crypto.createPrivateKey({ key: v.jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
+    return holeFetch()(abo.endpoint, { method: 'POST', body: pushVerschluesseln(abo, text), headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',
+      Authorization: 'vapid t=' + kj + '.' + nj + '.' + b64u(sig) + ', k=' + v.oeffentlich } });
+  }
+  async function pushAnAlle(titel, text, log) {
+    let n = 0;
+    for (const a of await speicher().partition('push')) {
+      try {
+        const r = await pushSenden(JSON.parse(a.ref), JSON.stringify({ titel, text, ziel: 'statistik' }));
+        if (r && (r.status === 404 || r.status === 410)) await speicher().loeschen('push', a.rowKey); else if (r && r.status < 300) n++;
+      } catch (e) { log('Push: ' + ((e && e.message) || e)); }
+    }
+    return n;
+  }
+  async function alarm(kid, grund, log, sperren) {
+    const zeit = new Date(jetzt()).toISOString();
+    await speicher().anlegen({ partitionKey: 'alarm', rowKey: zeit.replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(3).toString('hex'), art: 'alarm', betrag: 0, zeit, seiten: 0, ref: kid, grund: String(grund).slice(0, 200), gesperrt: !!sperren, status: 'ok', test: false });
+    if (sperren && !(await kontoGesperrt(kid))) await kontoSperren(kid, 'Alarm: ' + String(grund).slice(0, 80));
+    log('ALARM Konto ' + kid.slice(0, 12) + ': ' + grund + (sperren ? ' (gesperrt)' : ''));
+    await pushAnAlle('DienstDoc-Alarm', 'Konto ' + kid.slice(0, 12) + ': ' + grund + (sperren ? ' – Konto gesperrt.' : ''), log);
+  }
+  async function alarmeListe() {
+    const sp = new Set((await speicher().partition('sperre')).map((e) => e.rowKey));
+    return (await speicher().partition('alarm')).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(0, 50)
+      .map((e) => ({ zeit: e.zeit, kennung: String(e.ref).slice(0, 12), grund: e.grund || '', gesperrt: sp.has(e.ref) }));
+  }
+  async function betreiberPush(d, log) {
+    const v = await vapid();
+    if (d.abo) {
+      const a = d.abo, ep = String(a.endpoint || '');
+      if (!PUSH_DIENSTE.test(ep) || !a.keys || b64uLesen(a.keys.p256dh).length !== 65 || b64uLesen(a.keys.auth).length !== 16) return { ok: false, message: 'Push-Anmeldung ungültig.' };
+      await speicher().ersetzen({ partitionKey: 'push', rowKey: crypto.createHash('sha256').update(ep).digest('hex').slice(0, 32), art: 'push', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0,
+        ref: JSON.stringify({ endpoint: ep, keys: { p256dh: a.keys.p256dh, auth: a.keys.auth } }), status: 'ok', test: false });
+    }
+    if (d.abmelden) await speicher().loeschen('push', crypto.createHash('sha256').update(String(d.abmelden)).digest('hex').slice(0, 32));
+    const gesendet = d.test ? await pushAnAlle('DienstDoc-Alarm (Test)', 'So sieht ein Alarm aus. Es ist nichts passiert.', log) : undefined;
+    return { ok: true, oeffentlich: v.oeffentlich, geraete: (await speicher().partition('push')).length, gesendet };
+  }
   async function sepaGesperrt(kid) { return (await speicher().partition('zm')).some((z) => z.sperre && zmKonten(z).includes(kid)); }
   // vor der Gutschrift: erstatten statt gutschreiben?
   async function zahlungPruefen(kid, typ, fp) {
@@ -1343,6 +1569,8 @@ function erstelleKern(deps) {
   // (402), bis wieder aufgeladen ist. Jede Rueckbuchung wird hoechstens einmal gebucht (rowKey aus der Vorgangsnummer);
   // gewinnt der Betreiber den Streitfall, wird der Betrag wieder gutgeschrieben (nur wenn vorher abgezogen).
   async function rueckbuchen(kid, rk, betrag, test, art) {
+    // Wunsch 18.12.2026: Push an den Betreiber bei jeder Rueckbuchung (nicht bei Erstattungen durch ihn selbst)
+    if ((art || 'rueckbuchung') === 'rueckbuchung' && !test) pushAnAlle('DienstDoc-Hinweis', 'Rückbuchung Konto ' + kid.slice(0, 12) + ': ' + (Math.abs(+betrag || 0) / 100).toFixed(2).replace('.', ',') + ' €', () => {}).catch(() => {});
     return speicher().anlegen({ partitionKey: kid, rowKey: rk, art: art || 'rueckbuchung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!test });
   }
   async function wiederGutschreiben(kid, rkAbzug, rkNeu, betrag, test) {
@@ -1461,6 +1689,9 @@ function erstelleKern(deps) {
     if (b) await speicher().aendern({ partitionKey: 'geraetbindung', rowKey: kid, ref: geraet, zeit: t });
     else await speicher().anlegen({ partitionKey: 'geraetbindung', rowKey: kid, art: 'geraet', betrag: 0, zeit: t, seiten: 0, ref: geraet, status: 'ok', test: false });
     if (b) await speicher().anlegen({ partitionKey: 'geraetwechsel', rowKey: kid.slice(0, 16) + '-' + jetzt() + '-' + crypto.randomBytes(3).toString('hex'), art: 'geraetwechsel', betrag: 0, zeit: t, seiten: 0, ref: kid, status: 'ok', test: false });
+    // Wunsch 18.12.2026: Push an den Betreiber, wenn ein Konto oefter als einmal in 30 Tagen das Geraet wechselt
+    if (b) { try { const grenze = jetzt() - 30 * 864e5, n = (await speicher().partition('geraetwechsel')).filter((e) => e.ref === kid && Date.parse(e.zeit) >= grenze).length;
+      if (n >= 2) await pushAnAlle('DienstDoc-Hinweis', 'Konto ' + kid.slice(0, 12) + ' wechselt zum ' + n + '. Mal in 30 Tagen das Gerät (Teilen des Kontos?).', () => {}); } catch (_) {} }
     return true;
   }
   const GERAET_ANDERS = 'Dieses Konto ist gerade auf einem anderen Gerät aktiv. Unter „Konto“ kannst du es auf dieses Gerät übernehmen.';
@@ -1687,11 +1918,34 @@ function erstelleKern(deps) {
   async function kontoZurKennung(k) {
     const kennung = String(k || '').toLowerCase();
     if (!/^[0-9a-f]{12,64}$/.test(kennung)) return { fehler: 'Kennung ungültig.' };
-    const treffer = [...new Set((await speicher().alle()).map((e) => e.partitionKey).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
+    // auch gesperrte Konten ohne eigene Eintraege (Alarm-Sperre, Wunsch 17.12.2026)
+    const treffer = [...new Set((await speicher().alle()).map((e) => (e.partitionKey === 'sperre' ? e.rowKey : e.partitionKey)).filter((pk) => /^[0-9a-f]{64}$/.test(pk) && pk.startsWith(kennung)))];
     if (treffer.length !== 1) return { fehler: treffer.length ? 'Kennung nicht eindeutig.' : 'Konto nicht gefunden.' };
     return { kid: treffer[0] };
   }
   // Wunsch 03.12.2026: Notiz des Betreibers je Konto (nur in der Statistik sichtbar)
+  // Globale Schalter (Wunsch 19.12.2026): gelten fuer alle Apps an dieser Weiterleitung; true/false = fuer alle,
+  // fehlt der Wert = jeder entscheidet auf seinem Geraet. Nur bekannte Namen, nur ja/nein.
+  const SCHALTER_NAMEN = ['geoAzure', 'kontoVorschau'];
+  let schalterCache = null;
+  async function globaleSchalter() {
+    if (schalterCache && jetzt() - schalterCache.t < 60000) return schalterCache.w;
+    let w = {};
+    try { const z = (await speicher().partition('schalter')).find((x) => x.rowKey === 'global'); if (z) w = JSON.parse(z.inhalt || '{}') || {}; } catch (_) { w = {}; }
+    const o = {}; SCHALTER_NAMEN.forEach((n) => { if (typeof w[n] === 'boolean') o[n] = w[n]; });
+    schalterCache = { t: jetzt(), w: o };
+    return o;
+  }
+  async function betreiberSchalter(d, log) {
+    const alt = await globaleSchalter(), neu = Object.assign({}, alt);
+    const w = (d && d.schalter) || {};
+    SCHALTER_NAMEN.forEach((n) => { if (!(n in w)) return; if (w[n] === true || w[n] === false) neu[n] = w[n]; else delete neu[n]; });
+    await speicher().loeschen('schalter', 'global');
+    await speicher().anlegen({ partitionKey: 'schalter', rowKey: 'global', art: 'schalter', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(neu) });
+    schalterCache = { t: jetzt(), w: neu };
+    log('Globale Schalter geaendert');
+    return { ok: true, schalter: neu };
+  }
   async function betreiberNotiz(d) {
     const t = await kontoZurKennung(d.kennung);
     if (t.fehler) return { ok: false, message: t.fehler };
@@ -1743,15 +1997,17 @@ function erstelleKern(deps) {
 
   // ---------- anonyme Statistik fuer den Betreiber ----------
   async function statistikBerechnen(log) {
+    await geoZFlush(true, log);
     const alle = await speicher().alle();
     const monate = {}, konten = {};
     let vorgemerkt = 0;
-    const nutzungRoh = [], durch = [], briefstat = [], install = [];
+    const nutzungRoh = [], durch = [], briefstat = [], install = [], geoZeilen = [];
     for (const e of alle) {
       if (e.partitionKey === 'nutzung') { nutzungRoh.push(e); continue; }
       if (e.partitionKey === 'durchleitung') { durch.push(e); continue; }
       if (e.partitionKey === 'briefstat') { briefstat.push(e); continue; }
       if (e.partitionKey === 'installation') { install.push(e); continue; }
+      if (e.partitionKey === 'geozaehler') { geoZeilen.push(e); continue; }
       if (!/^[0-9a-f]{64}$/.test(e.partitionKey)) continue;
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
@@ -1809,6 +2065,7 @@ function erstelleKern(deps) {
     } catch (_) { log('Statistik: LetterXpress-Guthaben nicht abrufbar'); }
     const liste_ = Object.values(konten).sort((a, b) => String(b.zuletzt).localeCompare(String(a.zuletzt)));
     return {
+      geo: geoAuswerten(geoZeilen),   // Azure-Maps-Abfragen (Wunsch 19.12.2026)
       stand: new Date(jetzt()).toISOString(),
       testmodus: nurTest(),
       konten: liste_.length,

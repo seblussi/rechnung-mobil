@@ -222,6 +222,17 @@ module.exports = async ({ browser, basis, pr })=>{
     const sch = await p.evaluate(async ()=>{ document.querySelector('.bs-reiter [data-r="schalter"]').click(); const c = document.getElementById('bsGeoAzure'), vorher = geoAzureAn(); c.click(); const nach = geoAzureAn(); c.click();
       return { da: !!c && !!document.getElementById('bsKontoVorschau'), vorher, nach, zurueck: geoAzureAn(), sichtbar: !document.querySelector('[data-reiter="schalter"]').hidden }; });
     pr('Statistik › Schalter: Azure Maps und Konto-Seite schaltbar, wirkt sofort', sch.da && sch.sichtbar && sch.vorher === false && sch.nach === true && sch.zurueck === false, sch);
+    // Globale Schalter (Wunsch 19.12.2026): am Server, gelten für alle Apps
+    await p.evaluate(()=>{ const s = document.getElementById('bsGeoAzureG'); s.value = 'an'; s.dispatchEvent(new Event('change')); });
+    await p.waitForFunction(()=> document.getElementById('bsGeoAzure') && document.getElementById('bsGeoAzure').disabled, null, { timeout: 8000 }).catch(()=>{});
+    const gl = await p.evaluate(async ()=>{ const c = document.getElementById('bsGeoAzure'); const r = { an: geoAzureAn(), gesperrt: c.disabled, haken: c.checked, lokal: !!(ladeEinstellungen() || {}).geoAzure, text: document.querySelector('[data-reiter="schalter"]').textContent };
+      LS.set('global_schalter', {}); const d0 = window.istDemo; window.istDemo = ()=> false; await globSchalterHolen(true); window.istDemo = d0; r.geholt = globSchalter().geoAzure; return r; });
+    pr('Statistik › Schalter global: „An für alle“ liegt am Server, App holt es, Geräte-Schalter gesperrt, eigene Einstellung bleibt', gl.an === true && gl.gesperrt && gl.haken && gl.lokal === false && gl.geholt === true && /Global an für alle/.test(gl.text) && /für alle Alpha-Tester/.test(gl.text), Object.assign({}, gl, { text: /Global an für alle/.test(gl.text) }));
+    if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: process.env.ZIEL + '/statistik_schalter_global.png', fullPage: true }); }
+    await p.evaluate(()=>{ const s = document.getElementById('bsGeoAzureG'); s.value = 'selbst'; s.dispatchEvent(new Event('change')); });
+    await p.waitForFunction(()=> document.getElementById('bsGeoAzure') && !document.getElementById('bsGeoAzure').disabled, null, { timeout: 8000 }).catch(()=>{});
+    const gz = await p.evaluate(()=> ({ an: geoAzureAn(), g: JSON.stringify(globSchalter()) }));
+    pr('Statistik › Schalter global: „Jeder selbst“ gibt den Geräte-Schalter wieder frei', gz.an === false && gz.g === '{}', gz);
     if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: process.env.ZIEL + '/statistik_schalter.png' }); }
     if(process.env.ZIEL){ await p.waitForTimeout(4000); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(150); await p.screenshot({ path: process.env.ZIEL + '/statistik_quer.png' }); }
     await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(2000);   // Umbruch hoch/quer zeichnet die Ansicht neu

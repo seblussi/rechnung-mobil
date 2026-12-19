@@ -155,7 +155,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="25d446358cfc"
+CODE_STAND="304a1cd1c0df"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1123,7 +1123,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1136,6 +1136,8 @@ function erstelleKern(deps) {
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
       if (aktion === 'push') return json(200, cors, await betreiberPush(daten || {}, log));
+      if (aktion === 'schalter') return json(200, cors, await betreiberSchalter(daten || {}, log));
+      if (aktion === 'schalter-lesen') return json(200, cors, { schalter: await globaleSchalter() });   // ohne Konto: jede App holt das beim Start
       if (aktion === 'geo') {   // Wunsch 18.12.2026: ohne Kontoschluessel, ohne Protokoll; hoechstens 120 Anfragen je Minute und Geraet
         const sl = (e.geraet || e.codePseudonym || 'x') + '|' + Math.floor(jetzt() / 60000);
         const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
@@ -1147,7 +1149,7 @@ function erstelleKern(deps) {
         }
         catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
       }
-      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe(), dependabot: await dependabotInfo(log).catch((x) => ({ eingerichtet: true, fehler: x.message })) }));
+      if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe(), dependabot: await dependabotInfo(log).catch((x) => ({ eingerichtet: true, fehler: x.message })), schalter: await globaleSchalter() }));
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
@@ -2301,6 +2303,28 @@ function erstelleKern(deps) {
     return { kid: treffer[0] };
   }
   // Wunsch 03.12.2026: Notiz des Betreibers je Konto (nur in der Statistik sichtbar)
+  // Globale Schalter (Wunsch 19.12.2026): gelten fuer alle Apps an dieser Weiterleitung; true/false = fuer alle,
+  // fehlt der Wert = jeder entscheidet auf seinem Geraet. Nur bekannte Namen, nur ja/nein.
+  const SCHALTER_NAMEN = ['geoAzure', 'kontoVorschau'];
+  let schalterCache = null;
+  async function globaleSchalter() {
+    if (schalterCache && jetzt() - schalterCache.t < 60000) return schalterCache.w;
+    let w = {};
+    try { const z = (await speicher().partition('schalter')).find((x) => x.rowKey === 'global'); if (z) w = JSON.parse(z.inhalt || '{}') || {}; } catch (_) { w = {}; }
+    const o = {}; SCHALTER_NAMEN.forEach((n) => { if (typeof w[n] === 'boolean') o[n] = w[n]; });
+    schalterCache = { t: jetzt(), w: o };
+    return o;
+  }
+  async function betreiberSchalter(d, log) {
+    const alt = await globaleSchalter(), neu = Object.assign({}, alt);
+    const w = (d && d.schalter) || {};
+    SCHALTER_NAMEN.forEach((n) => { if (!(n in w)) return; if (w[n] === true || w[n] === false) neu[n] = w[n]; else delete neu[n]; });
+    await speicher().loeschen('schalter', 'global');
+    await speicher().anlegen({ partitionKey: 'schalter', rowKey: 'global', art: 'schalter', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(neu) });
+    schalterCache = { t: jetzt(), w: neu };
+    log('Globale Schalter geaendert');
+    return { ok: true, schalter: neu };
+  }
   async function betreiberNotiz(d) {
     const t = await kontoZurKennung(d.kennung);
     if (t.fehler) return { ok: false, message: t.fehler };
@@ -2696,7 +2720,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '25d446358cfc' };
+module.exports = { code: '304a1cd1c0df' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
