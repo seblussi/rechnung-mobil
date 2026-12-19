@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TztZ/rsUZtRoU7MqZuVKPxrrRYHSnRdpjE/E6iZ5yQw=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-m5rqWWDp1ZUnlQtiLNi2l0KrGp0duzrym5tG4fj13dc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7155,21 +7155,30 @@ function keinInternetHinweisText(){
     : ' Vermutlich ist gerade keine Internetverbindung vorhanden (oder der Kartendienst ist nicht erreichbar).';
 }
 async function routeKm(start, ziel){
-  const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false`;
-  const res = await geoFetch(url);
-  const data = await res.json();
-  if(!data.routes || !data.routes.length) return null;
-  return data.routes[0].distance/1000;
+  // gleiche Strecke schon als Route mit Verlauf im Zwischenspeicher? Dann ohne Abfrage
+  const w = (LS.get('route_cache', {}) || {})[routeCacheSchluessel('weg', start, ziel)];
+  if(w && Date.now() - w.t < ROUTE_CACHE_TAGE * 864e5 && w.d && w.d[0]) return w.d[0].km;
+  return routeAusCache('km', start, ziel, async ()=>{
+    const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false`;
+    const res = await geoFetch(url);
+    const data = await res.json();
+    if(!data.routes || !data.routes.length) return null;
+    return data.routes[0].distance/1000;
+  });
 }
 // Analog zur PC-Funktion RoutenErmitteln: liefert mehrere Routenalternativen
 // (falls der Routendienst welche findet) statt nur der einen besten Route,
 // jeweils als Einfachstrecke in km + Fahrzeit in Minuten.
 async function routeAlternativen(start, ziel){
-  const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false&alternatives=true`;
-  const res = await geoFetch(url);
-  const data = await res.json();
-  if(!data.routes || !data.routes.length) return [];
-  return data.routes.map(r=>({km:r.distance/1000, minuten:r.duration/60}));
+  const w = (LS.get('route_cache', {}) || {})[routeCacheSchluessel('weg', start, ziel)];
+  if(w && Date.now() - w.t < ROUTE_CACHE_TAGE * 864e5 && w.d && w.d.length) return w.d.map((r)=> ({ km: r.km, minuten: r.minuten }));
+  return routeAusCache('alt', start, ziel, async ()=>{
+    const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false&alternatives=true`;
+    const res = await geoFetch(url);
+    const data = await res.json();
+    if(!data.routes || !data.routes.length) return [];
+    return data.routes.map(r=>({km:r.distance/1000, minuten:r.duration/60}));
+  });
 }
 // Luftlinie (Haversine) -- EINFACHE Strecke, bewusst nicht verdoppelt
 // (analog zur PC-Logik: kmFahrstrecke wird fuer Hin+Rueck verdoppelt,
@@ -21150,12 +21159,31 @@ function nfpZonenBildUrl(){
 // -> { stufe, text, kmText, woher, geo, adresseText } | null
 // ---------- Luftlinie-Werkzeug: Zonenkarte mit Weg ----------
 // Route mit Verlauf (OSRM, nur Koordinaten der Adressen gehen hinaus)
+// Wunsch 19.12.2026: Routen-Zwischenspeicher im Tresor (verschluesselt) -- dieselbe Strecke (Praxis -> Pflegeheim,
+// Bestatter ...) wird nur einmal abgefragt; spart Azure-Maps-Kosten. Schluessel = auf ~10 m gerundete Endpunkte.
+const ROUTE_CACHE_TAGE = 180, ROUTE_CACHE_MAX = 250;
+function routeCacheSchluessel(art, a, b){ const r = (x)=> (+x).toFixed(4); return art + ':' + r(a.lat) + ',' + r(a.lon) + ';' + r(b.lat) + ',' + r(b.lon); }
+async function routeAusCache(art, a, b, holen){
+  const k = routeCacheSchluessel(art, a, b), c = LS.get('route_cache', {}) || {}, e = c[k];
+  if(e && Date.now() - e.t < ROUTE_CACHE_TAGE * 864e5) return e.d;
+  const d = await holen();
+  if(d && (!Array.isArray(d) || d.length)){
+    c[k] = { t: Date.now(), d };
+    const schl = Object.keys(c); if(schl.length > ROUTE_CACHE_MAX) schl.sort((x, y)=> c[x].t - c[y].t).slice(0, schl.length - ROUTE_CACHE_MAX).forEach((x)=> delete c[x]);
+    LS.set('route_cache', c);
+  }
+  return d;
+}
+// Verlauf ausduennen (hoechstens ~300 Punkte) -- reicht fuer die Karte, haelt den Zwischenspeicher klein
+function routeVerlaufKurz(co){ if(!co || co.length <= 300) return co || []; const n = Math.ceil(co.length / 300), o = co.filter((_, i)=> i % n === 0); if(o[o.length - 1] !== co[co.length - 1]) o.push(co[co.length - 1]); return o.map(([x, y])=> [+x.toFixed(5), +y.toFixed(5)]); }
 async function routeMitWeg(start, ziel){
-  const url = 'https://router.project-osrm.org/route/v1/driving/' + start.lon + ',' + start.lat + ';' + ziel.lon + ',' + ziel.lat + '?overview=full&geometries=geojson&alternatives=true';
-  const res = await geoFetch(url);
-  const data = await res.json();
-  if(!data.routes || !data.routes.length) return [];
-  return data.routes.map(r=> ({ km: r.distance / 1000, minuten: r.duration / 60, coords: (r.geometry && r.geometry.coordinates) || [] }));
+  return routeAusCache('weg', start, ziel, async ()=>{
+    const url = 'https://router.project-osrm.org/route/v1/driving/' + start.lon + ',' + start.lat + ';' + ziel.lon + ',' + ziel.lat + '?overview=full&geometries=geojson&alternatives=true';
+    const res = await geoFetch(url);
+    const data = await res.json();
+    if(!data.routes || !data.routes.length) return [];
+    return data.routes.map(r=> ({ km: r.distance / 1000, minuten: r.duration / 60, coords: routeVerlaufKurz((r.geometry && r.geometry.coordinates) || []) }));
+  });
 }
 // Fahrstrecke vom aktuellen GPS-Standort zu einem gesetzten Punkt (fuer beide grossen Karten)
 // -> { pos, km, minuten, coords } | { pos, luft } (ohne Route) | null (kein Standort)
