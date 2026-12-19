@@ -54,24 +54,8 @@ AENDERN=0; STAT_ERNEUERN=0
 # spaeten Fragen liegengebliebene Eingaben verwerfen
 tty_leeren() { local _m; while IFS= read -r -s -t 0.3 -n 4096 _m < /dev/tty 2>/dev/null; do :; done; return 0; }
 if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
-  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben, OneDrive-Konto, GitHub-Token, Statistik-Schluessel)? [j/N]: " ein < /dev/tty || ein=""
-  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
-fi
-# Wunsch 19.12.2026: GitHub-Token gleich am Anfang abfragen (spaet im Lauf ging die Frage am Handy unter) -- gespeichert
-# wird es im Konto-Teil (Key Vault, falls vorhanden)
-GH_VORAB=""; GH_GEFRAGT=0
-if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
-  GAPP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
-  GH_DA=""; [ -n "$GAPP" ] && GH_DA="$(az functionapp config appsettings list -g "$RG" -n "$GAPP" --query "[?name=='GITHUB_TOKEN'].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
-  if [ -z "$GH_DA" ] || [ "$AENDERN" = "1" ]; then
-    echo "GitHub-Token fuer die Dependabot-Warnungen in der Statistik$( [ -n "$GH_DA" ] && echo " (ist schon hinterlegt - Enter = behalten)"):"
-    echo "   GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token,"
-    echo "   Repositories: rechnung-app und rechnung-mobil, Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
-    read -r -s -p "   Token einfuegen (Eingabe bleibt unsichtbar; leer = ueberspringen): " GH_VORAB < /dev/tty || GH_VORAB=""; echo
-    GH_VORAB="$(printf '%s' "$GH_VORAB" | tr -d '\r[:space:]')"; GH_GEFRAGT=1
-    if [ -n "$GH_VORAB" ]; then echo "   Token angenommen (${#GH_VORAB} Zeichen) - wird im Konto-Teil gespeichert."; else echo "   Kein Token eingegeben - uebersprungen."; fi
-  else echo "GitHub-Token: schon hinterlegt."
-  fi
+  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben)? [j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist.";; esac
 fi
 
 # Wunsch 03.12.2026: bei "j" alle Fragen gleich hier stellen -- danach laeuft das Skript ohne Rueckfrage durch
@@ -138,10 +122,49 @@ if [ "$AENDERN" = "1" ]; then
   vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
   vorab KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0 "nein"
   vorab UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0 "19"
-  # Wunsch 19.12.2026: Statistik-Schluessel erneuern (z. B. wenn er in einem Screenshot zu sehen war)
-  read -r -p "   Statistik-Schluessel erneuern? Der alte gilt dann sofort nicht mehr. [j/N]: " ein < /dev/tty || ein=""
-  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) STAT_ERNEUERN=1; echo "   Neuer Statistik-Schluessel wird erzeugt und am Ende angezeigt.";; esac
-  echo "Danke - das Skript laeuft jetzt ohne weitere Fragen durch."
+fi
+# Wunsch 19.12.2026: zweite Frage -- Schluessel (GitHub-Token, OneDrive-Kontoschluessel, neuer Statistik-Schluessel).
+# Alle Fragen kommen VOR dem Einspielen des Codes; Eingabe jeweils in einer eigenen Zeile (am Handy sonst abgeschnitten).
+GH_VORAB=""; OD_VORAB=""; GH_GEFRAGT=0; OD_GEFRAGT=0; MAIL_VORAB=""
+eingabe_geheim() { # eingabe_geheim VAR "Muster" -> bis zu 3 Versuche, leer = ueberspringen
+  local _w="" _i
+  for _i in 1 2 3; do
+    tty_leeren
+    read -r -s -p "   > " _w < /dev/tty || _w=""; echo
+    _w="$(printf '%s' "$_w" | tr -d '\r[:space:]')"
+    if [ -z "$_w" ]; then echo "   (leer - bleibt, wie es ist)"; break; fi
+    if [ "$_w" = "aus" ] || printf '%s' "$_w" | grep -Eq "$2"; then echo "   angenommen (${#_w} Zeichen, endet auf ...${_w: -4})"; break; fi
+    echo "   Das sieht nicht richtig aus (${#_w} Zeichen). Bitte nochmal einfuegen (leer = ueberspringen):"; _w=""
+  done
+  printf -v "$1" '%s' "$_w"
+}
+if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
+  GAPP="$(az functionapp list -g "$RG" --query "[0].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  NAMEN=""; [ -n "$GAPP" ] && NAMEN="$(az functionapp config appsettings list -g "$RG" -n "$GAPP" --query "[].name" -o tsv 2>/dev/null | tr -d '\r' || true)"
+  hat() { printf '%s\n' "$NAMEN" | grep -qx "$1" && echo "da" || echo "fehlt"; }
+  # Alarm-E-Mail (Sicherheitswarnungen): fehlt sie, gleich hier fragen statt am Ende
+  MAIL_VORAB=""
+  if ! printf '%s\n' "$NAMEN" | grep -qx ALARM_EMAIL; then read -r -p "E-Mail-Adresse fuer Sicherheitswarnungen [Enter = keine]: " MAIL_VORAB < /dev/tty || MAIL_VORAB=""; fi
+  echo "Schluessel: GitHub-Token $(hat GITHUB_TOKEN), OneDrive-Konto $(hat ONEDRIVE_KONTEN), Statistik-Schluessel $(hat STATISTIK_SCHLUESSEL)."
+  read -r -p "Schluessel aendern (GitHub-Token, OneDrive-Kontoschluessel, neuer Statistik-Schluessel)? [j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y)
+    echo ""
+    echo "1) GitHub-Token fuer die Dependabot-Warnungen in der Statistik"
+    echo "   GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token,"
+    echo "   Repositories: rechnung-app und rechnung-mobil,"
+    echo "   Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
+    echo "   Token einfuegen (unsichtbar, Enter = bleibt):"
+    eingabe_geheim GH_VORAB '^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$'; GH_GEFRAGT=1
+    echo ""
+    echo "2) OneDrive-Abgleich in der Launch-Version (nur dein eigenes Konto)"
+    echo "   Kontoschluessel aus der App: Konto > Schluessel zeigen > kopieren."
+    echo "   Einfuegen (unsichtbar, Enter = bleibt, \"aus\" = keines):"
+    eingabe_geheim OD_VORAB '^[A-Za-z0-9_-]{32,128}$'; OD_GEFRAGT=1
+    echo ""
+    read -r -p "3) Neuen Statistik-Schluessel erzeugen? Der alte gilt dann sofort nicht mehr. [j/N]: " ein < /dev/tty || ein=""
+    case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) STAT_ERNEUERN=1; echo "   Neuer Statistik-Schluessel wird erzeugt und am Ende angezeigt.";; esac
+    echo "Danke - ab hier laeuft das Skript ohne weitere Fragen durch.";;
+  esac
 fi
 
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
@@ -2940,18 +2963,10 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   # Wunsch 16.12.2026: OneDrive-Abgleich in der Launch-Version nur fuer freigegebene Konten (der Betreiber).
   # Gespeichert wird nur der Hash des Kontoschluessels (wie ihn die Weiterleitung selbst bildet), nie der Schluessel.
   # Wunsch 18.12.2026: das OneDrive-Konto des Betreibers wird abgefragt, solange keines eingetragen ist (Statistik: nur per Statistik-Schluessel)
-  if [ "$AENDERN" != "0" ] || [ -z "$(einst ONEDRIVE_KONTEN)" ]; then
-    od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
-    [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
-    echo "   OneDrive-Abgleich in der Launch-Version nur fuer dein eigenes Konto."
-    tty_leeren
-    read -r -s -p "   Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty || od_s=""; echo
-    od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
-    if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
-    elif printf '%s' "$od_s" | grep -Eq '^[A-Za-z0-9_-]{32,128}$'; then
-      setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$od_s" | sha256sum | cut -c1-64)"; echo "   OneDrive-Abgleich fuer dieses Konto freigeschaltet."
-    elif [ -n "$od_s" ]; then echo "   Das sieht nicht wie ein Kontoschluessel aus – nichts geaendert."; fi
-  fi
+  # abgefragt am Anfang (zweite Frage); gespeichert wird nur der Hash
+  if [ "$OD_VORAB" = "aus" ]; then [ -n "$(einst ONEDRIVE_KONTEN)" ] && loeschen ONEDRIVE_KONTEN; echo "   OneDrive-Abgleich: kein Konto mehr freigeschaltet."
+  elif [ -n "$OD_VORAB" ]; then setzen ONEDRIVE_KONTEN "$(printf 'konto|%s' "$OD_VORAB" | sha256sum | cut -c1-64)"; echo "   OneDrive-Abgleich fuer dein Konto freigeschaltet."; fi
+  OD_VORAB=""
   frage EINKAUF_BRIEF_CENT "Dein Einkaufspreis bei LetterXpress je Brief inkl. 1 Seite in Cent (fuer die Gewinnrechnung)" 0
   frage EINKAUF_SEITE_CENT "Dein Einkaufspreis bei LetterXpress je weitere Seite in Cent" 0
   frage AUFLADE_BETRAEGE "Aufladebetraege in Cent, Komma-getrennt (hoechstens 25000)" 0 "1000,2000,5000"
@@ -3035,8 +3050,8 @@ fi
 # Beim Ausfuehren dieses Skripts kommen diese Mails auch -- das ist dann erwartet.
 # ---------------------------------------------------------------------
 MAIL="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ALARM_EMAIL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
-if [ -z "$MAIL" ] && [ -r /dev/tty ]; then
-  read -r -p "   E-Mail-Adresse fuer Sicherheitswarnungen [Enter = keine]: " MAIL < /dev/tty || MAIL=""
+if [ -z "$MAIL" ]; then
+  MAIL="${MAIL_VORAB:-}"   # Wunsch 19.12.2026: am Anfang gefragt
   MAIL="$(printf '%s' "$MAIL" | tr -d '[:space:]')"
   case "$MAIL" in *@*.*) az functionapp config appsettings set -g "$RG" -n "$APP" --settings "ALARM_EMAIL=$MAIL" -o none;; *) MAIL="";; esac
 fi
