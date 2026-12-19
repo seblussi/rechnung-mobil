@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-DZ90F8IjBqjhMoJPrQjibl3ubERkNJeSUvDgOfngRyU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-8dmqj4o78aa0mZv6tf64MnzgE/yRVcJ0H6yxKD1EcOc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -22449,10 +22449,11 @@ function osmKarteOverlay(d, text, opt){
     d.linie = startGeo ? [startGeo, g] : null; d.weg = [];
     const zf = NFP_ZONEN[wahl.zone];
     info.innerHTML = (woher ? htmlEsc(woher) + ': ' : '') + '<b' + (zf ? ' style="color:' + zf.farbe + '"' : '') + '>' + htmlEsc(wahl.text) + '</b> → Wegepauschale <b>' +
-      htmlEsc(nfpStufeLabel(wahl.stufe)) + '</b><br><small>' + htmlEsc(wahl.kmText) + '<span id="okWegInfo">' + (startGeo ? ' · Fahrstrecke wird berechnet …' : '') + '</span></small><br><small id="okGpsInfo"></small>';
+      htmlEsc(nfpStufeLabel(wahl.stufe)) + '</b><br><small>' + htmlEsc(wahl.kmText) + '<span id="okWegInfo">' + (startGeo && !(W || opt.nurWache) ? ' · Fahrstrecke wird berechnet …' : '') + '</span></small><br><small id="okGpsInfo"></small>';
     const okB = ov.querySelector('.nfp-ok'); if(okB) okB.disabled = false;
     neu();
-    if(startGeo){
+    // Wunsch 19.12.2026: Wegegeld/Wegepauschale haengt allein an der Luftlinie (Zonen) -- dafuer keine Routenabfrage
+    if(startGeo && !(W || opt.nurWache)){
       const merk = wahl;
       geoZweck('karte'); routeMitWeg(startGeo, g).then(r=>{
         if(wahl !== merk || !r || !r.length || !document.body.contains(ov)) return;
@@ -24578,8 +24579,10 @@ function vektorKarteOverlay(d, text, opt){
       const stufe = b && b.stufe && km <= 50 ? b.stufe : gkvStufeFuerKm(km);
       info.innerHTML = '<div class="vk-ziel-info"><div>' + (kopf ? kopf + '<br>' : '') +
         'Luftlinie <b>' + htmlEsc(nfpKmText(km)) + ' km</b> ab ' + htmlEsc(s.adr || 'Ausgangspunkt') + ' · Wegepauschale <b>' + htmlEsc(nfpStufeLabel(stufe)) + '</b>' +
-        '<br><small id="vkWegInfo">Fahrstrecke wird berechnet …</small>' + (nurWache ? '' : '<br><small id="vkGpsInfo"></small>') + '</div>' + naviLink(g) + '</div>';
-      routeMitWeg(s, g).then(r=>{
+        (W || nurWache ? '' : '<br><small id="vkWegInfo">Fahrstrecke wird berechnet …</small>') + (nurWache ? '' : '<br><small id="vkGpsInfo"></small>') + '</div>' + naviLink(g) + '</div>';
+      // Wunsch 19.12.2026: Wegegeld/Wegepauschale haengt allein an der Luftlinie (Zonen) -- dafuer keine Routenabfrage
+      if(W || nurWache){ if(!gpsFertig){ gpsFertig = true; } return; }
+      geoZweck('karte'); routeMitWeg(s, g).then(r=>{
         if(nr !== zielNr || !document.body.contains(ov)) return;
         const wi = ov.querySelector('#vkWegInfo');
         if(!r || !r.length){ if(wi) wi.textContent = 'Fahrstrecke nicht verfügbar (offline?)'; return; }
@@ -24670,7 +24673,7 @@ geocode = (function(basis){
     if(g && k){
       c[k] = [+g.lat.toFixed(6), +g.lon.toFixed(6), Date.now()];
       const schl = Object.keys(c);
-      if(schl.length > 400) schl.sort((a, b)=> c[a][2] - c[b][2]).slice(0, schl.length - 400).forEach(x=> delete c[x]);
+      if(schl.length > 2000) schl.sort((a, b)=> c[a][2] - c[b][2]).slice(0, schl.length - 2000).forEach(x=> delete c[x]);   // 19.12.2026: 2000 statt 400 -- gefundene Adressen nicht erneut abfragen
       LS.set('geo_cache', c);
     }
     return g;

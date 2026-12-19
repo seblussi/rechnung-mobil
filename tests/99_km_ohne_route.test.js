@@ -26,6 +26,18 @@ module.exports = async ({ browser, basis, pr })=>{
   if(process.env.ZIEL){ await p.evaluate(()=> window.scrollBy(0, document.getElementById('txtKm').getBoundingClientRect().top - 120)); await p.waitForTimeout(1500); await p.screenshot({ path: process.env.ZIEL + '/km_ohne_route.png' }); }
   const fern = await lauf('Fernweg 3', '79098 Freiburg');
   pr('Über 25 km Luftlinie: Route wie bisher (Fahrstrecke für die Reiseentschädigung)', fern.routen === 1 && fern.fahr === '104.6' && /Reiseentschädigung greift/.test(fern.info), fern);
+  // GKV: Einsatzstelle für die Wegepauschale wählen -- Zonen nach Luftlinie, keine Route (Raster- und Vektorkarte)
+  for(const vektor of [false, true]){
+    const w = await p.evaluate(async (vektor)=>{ window.__routen = 0; window.__weg = 0;
+      window.gkvStartGeo = ()=> ({ adr: 'Wache Lahr', lat: 48.34, lon: 7.87 });
+      window.wegVomStandort = async ()=>{ window.__weg++; return null; };
+      osmKarteOverlay({ pois: [], nfp: true, rahmen: true }, '', Object.assign({ waehlen: { adresse: { lat: 48.39, lon: 7.90 }, adresseText: 'Nahweg 2, 77933 Lahr' } }, vektor ? {} : { keinVektor: true }));
+      await new Promise(r=> setTimeout(r, 3500));
+      const ov = document.querySelector('.nfp-overlay, .vk-overlay'); const t = ov ? ov.textContent : '';
+      document.querySelectorAll('.nfp-overlay, .vk-overlay').forEach(o=> o.remove());
+      return { routen: window.__routen, weg: window.__weg, pauschale: /Wegepauschale/.test(t), rechnet: /Fahrstrecke wird berechnet/.test(t), offen: !!ov }; }, vektor);
+    pr('GKV Einsatzstelle wählen (' + (vektor ? 'Vektorkarte' : 'Rasterkarte') + '): Wegepauschale nach Luftlinie, keine Routenabfrage', w.offen && w.routen === 0 && w.weg === 0 && w.pauschale && !w.rechnet, w);
+  }
   pr('keine Seitenfehler', fehler.length === 0, fehler);
   await p.context().close();
 };
