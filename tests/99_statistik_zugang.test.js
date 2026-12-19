@@ -20,5 +20,10 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForTimeout(800);
   const nach = await p.evaluate(()=> ({ an: betreiberAn(), titel: document.getElementById('titel').textContent, nav: /Statistik/.test(document.body.innerText.split('\n').slice(-12).join(' ')) }));
   pr('Nach gültigem Schlüssel: Statistik offen, Menüpunkt da', nach.an && /Statistik/.test(nach.titel), nach);
+  // 19.12.2026: „Neu laden“ als Symbol in der Reiterleiste, „Schlüssel vergessen“ nur im Reiter Sicherheit
+  await p.waitForTimeout(600); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_reiter.png' });
+  const k = await p.evaluate(()=>{ const nl = document.getElementById('bsNeuLaden'), vg = document.getElementById('bsVergessen');
+    return { nlInLeiste: !!(nl && nl.closest('.bs-reiter')), vgSich: !!(vg && vg.closest('.bs-seite') && vg.closest('.bs-seite') === (document.querySelector('.bs-seite[data-k="sich"]') || vg.closest('.bs-seite'))), vgAnzahl: document.querySelectorAll('#bsVergessen').length, knr: !!document.querySelector('.bs-knr') }; });
+  pr('Statistik: Neu-laden-Symbol in der Reiterleiste, „Schlüssel vergessen“ nur einmal in einem Reiter', k.nlInLeiste && k.vgSich && k.vgAnzahl === 1 && !k.knr, k);
   await p.context().close();
 };

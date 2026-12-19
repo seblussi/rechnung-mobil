@@ -7,6 +7,13 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForTimeout(1200); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_konto_abo.png' });
   const k = await p.evaluate(()=> ({ t: app.textContent, oeffnen: !!document.getElementById('btnKontoOeffnen'), stat: !!document.getElementById('btnBetreiberStatistik'), hz: !!document.getElementById('chkHinweiseAus') }));
   pr('Konto & Abo: kein „Konto öffnen“, keine Statistik ohne Schlüssel, Hinweise-Schalter, anderes Gerät mit Kundennummer', !k.oeffnen && !k.stat && k.hz && /a1b2-c3d4-e5f6/.test(k.t) && /anderen Gerät/.test(k.t), k);
+  // 19.12.2026: Kontoschluessel im Dunkelmodus lesbar, „Anderes Gerät“ als eigene Box
+  await p.evaluate(()=>{ document.body.classList.add('dunkel'); kontoSchluesselZeigen(); }); await p.waitForTimeout(600);
+  const d = await p.evaluate(()=>{ const e = document.querySelector('.kt-schl-text'); if(!e) return null; const c = getComputedStyle(e); return { bg: c.backgroundColor, fg: c.color }; });
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/schluessel_dunkel.png' });
+  pr('Kontoschlüssel im Dunkelmodus: dunkle Fläche, helle Schrift', d && d.bg === 'rgb(42, 47, 55)' && d.fg === 'rgb(241, 243, 246)', d);
+  await p.evaluate(()=>{ betaOverlay.schliessen(); document.querySelectorAll('.beta-overlay.aktiv').forEach(o=> o.classList.remove('aktiv')); document.body.classList.remove('dunkel'); });
+  pr('„Konto auf einem anderen Gerät“ eigener Abschnitt', await p.evaluate(()=> /Konto auf einem anderen Gerät/.test(app.textContent) && /Das Konto hat keinen Namen/.test(app.textContent)));
   await p.evaluate(()=> ansichtEinstellungen('arzt')); await p.waitForTimeout(1000);
   await p.evaluate(()=>{ const c = document.getElementById('ini_TITEL_DRMED'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const n = document.getElementById('ini_ARZTNAME'); n.value = 'Sergej Muster'; n.dispatchEvent(new Event('input', { bubbles: true })); });
   await p.waitForTimeout(300);
@@ -14,6 +21,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Arzt: Titel vor dem Namensfeld, Reihenfolge Dr. med., Dr., Priv.-Doz., Prof.', a.titel === 'Dr. med.' && a.reihen === 'Dr. med.,Dr.,Priv.-Doz.,Prof.', a);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_arzt.png' });
   await p.evaluate(()=> ansichtEinstellungen('brief')); await p.waitForTimeout(1000); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_brief.png' });
+  pr('Briefversand: keine „Eigene Weiterleitung“ mehr', await p.evaluate(()=> !/Eigene Weiterleitung/.test(app.textContent)));
   await p.evaluate(()=>{ LS.set('einr_aus_einst', true); ansichtEinrichtung('start'); }); await p.waitForTimeout(800);
   const v = await p.evaluate(()=> !!document.querySelector('.einr-verlassen'));
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einrichtung_verlassen.png' });
