@@ -1,0 +1,24 @@
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 815 });
+  const fehler = []; p.on('pageerror', e=> fehler.push(String(e)));
+  await oeffnen(p, basis); await appLaeuft(p);
+  await p.evaluate(()=>{ document.querySelectorAll('.beta-overlay.aktiv').forEach(o=> o.classList.remove('aktiv')); LS.set('konto_vorschau', true); LS.set('konto_stand_kopie', { kennung: 'a1b2c3d4e5f6' }); ansichtEinstellungen('konto'); });
+  await p.waitForTimeout(1200); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_konto_abo.png' });
+  const k = await p.evaluate(()=> ({ t: app.textContent, oeffnen: !!document.getElementById('btnKontoOeffnen'), stat: !!document.getElementById('btnBetreiberStatistik'), hz: !!document.getElementById('chkHinweiseAus') }));
+  pr('Konto & Abo: kein „Konto öffnen“, keine Statistik ohne Schlüssel, Hinweise-Schalter, anderes Gerät mit Kundennummer', !k.oeffnen && !k.stat && k.hz && /a1b2-c3d4-e5f6/.test(k.t) && /anderen Gerät/.test(k.t), k);
+  await p.evaluate(()=> ansichtEinstellungen('arzt')); await p.waitForTimeout(1000);
+  await p.evaluate(()=>{ const c = document.getElementById('ini_TITEL_DRMED'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); const n = document.getElementById('ini_ARZTNAME'); n.value = 'Sergej Muster'; n.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.waitForTimeout(300);
+  const a = await p.evaluate(()=> ({ titel: (document.getElementById('iniNameTitel') || {}).textContent, reihen: [...document.querySelectorAll('.ini-titel-reihe .txt')].map(x=> x.textContent.trim()).join(',') }));
+  pr('Arzt: Titel vor dem Namensfeld, Reihenfolge Dr. med., Dr., Priv.-Doz., Prof.', a.titel === 'Dr. med.' && a.reihen === 'Dr. med.,Dr.,Priv.-Doz.,Prof.', a);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_arzt.png' });
+  await p.evaluate(()=> ansichtEinstellungen('brief')); await p.waitForTimeout(1000); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einst_brief.png' });
+  await p.evaluate(()=>{ LS.set('einr_aus_einst', true); ansichtEinrichtung('start'); }); await p.waitForTimeout(800);
+  const v = await p.evaluate(()=> !!document.querySelector('.einr-verlassen'));
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einrichtung_verlassen.png' });
+  await p.evaluate(()=> document.querySelector('.einr-verlassen').click()); await p.waitForTimeout(600);
+  pr('Einrichtungsassistent aus den Einstellungen: „Assistent verlassen“ führt zurück', v && await p.evaluate(()=> !document.querySelector('.einr-verlassen') && !LS.get('einr_aus_einst', false)));
+  pr('keine Seitenfehler', fehler.length === 0, fehler);
+  await p.context().close();
+};

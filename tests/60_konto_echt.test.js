@@ -389,8 +389,9 @@ module.exports = async ({ browser, basis, pr })=>{
     if(B) await p.screenshot({ path: B + '/kecht_sperre_statistik.png' });
     await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(1500);
     const kg = await p.evaluate(()=> ({ t: document.getElementById('app').textContent, auf: !!document.getElementById('ktAufladen') }));
-    pr('Konto zeigt die Kundennummer (gleich der Kennung in der Statistik)', await p.evaluate((k)=> (document.querySelector('.kt-kennung') || {}).textContent === k.replace(/(.{4})(?=.)/g, '$1-'), kid.slice(0, 12)));
-    pr('Gesperrtes Konto: Hinweis, kein Aufladen-Knopf', /Dieses Konto ist gesperrt/.test(kg.t) && !kg.auf, kg.t.slice(0, 200));
+    pr('Gesperrtes Konto: Infobox nennt die Kundennummer (gleich der Kennung in der Statistik), Knopf „Support kontaktieren“', await p.evaluate((k)=>{ const b = document.querySelector('.kt-gesperrt'); return !!b && b.textContent.includes(k.replace(/(.{4})(?=.)/g, '$1-')) && !!b.querySelector('.kt-support'); }, kid.slice(0, 12)));
+    pr('Gesperrtes Konto: Hinweis, kein Aufladen-Knopf', /Konto gesperrt/.test(kg.t) && /Sicherheitsprüfung/.test(kg.t) && !kg.auf, kg.t.slice(0, 200));
+    if(B) await p.screenshot({ path: B + '/konto_gesperrt.png' });
     if(B) await p.screenshot({ path: B + '/kecht_sperre_konto.png' });
     await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> !!document.querySelector('[data-sperre]'), null, { timeout: 8000 }).catch(()=>{});
     await p.evaluate((k)=> document.querySelector('[data-sperre="' + k + '"]').click(), kid.slice(0, 12)); await p.waitForTimeout(300);

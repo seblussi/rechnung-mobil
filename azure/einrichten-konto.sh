@@ -202,7 +202,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="435b63cef825"
+CODE_STAND="6f671e514bb7"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1664,7 +1664,11 @@ function erstelleKern(deps) {
   }
   async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
   async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
-  async function kontoSperren(kid, grund) { await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
+  // Wunsch 19.12.2026: das eigene Konto des Betreibers (im Skript als OneDrive-Konto eingetragen) wird nie gesperrt --
+  // weder automatisch (Alarm, Seitenzahl, Zahlungsmittel) noch von Hand; Alarme werden trotzdem gemeldet.
+  const betreiberKonto = (kid) => onedriveFrei(String(kid || '').toLowerCase());
+  async function kontoSperren(kid, grund) {
+    if (betreiberKonto(kid)) return; await speicher().anlegen({ partitionKey: 'sperre', rowKey: kid, art: 'sperre', betrag: 0, grund: String(grund || '').slice(0, 100), zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }); }
 
   // ---------- Adresssuche/Routen ueber Azure Maps (Wunsch 18.12.2026) ----------
   // Die App schickt die bisherige Nominatim-/OSRM-Adresse; hier wird sie in eine Azure-Maps-Anfrage (Datenhaltung EU,
@@ -2401,6 +2405,7 @@ function erstelleKern(deps) {
     const t = await kontoZurKennung(d.kennung);
     if (t.fehler) return { ok: false, message: t.fehler };
     const kid = t.kid, aufheben = !!d.aufheben;
+    if (!aufheben && betreiberKonto(kid)) return { ok: false, message: 'Das ist dein eigenes Konto (Betreiber) – es lässt sich nicht sperren.' };
     if (aufheben) await speicher().loeschen('sperre', kid); else await kontoSperren(kid, 'Betreiber');
     let n = 0;
     for (const z of await speicher().partition('zm')) {
@@ -2443,7 +2448,7 @@ function erstelleKern(deps) {
       if (!/^[0-9a-f]{64}$/.test(e.partitionKey)) continue;
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
-      const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
+      const k = konten[pk] = konten[pk] || { pseudonym: pk.slice(0, 12), betreiber: betreiberKonto(pk), guthaben: 0, eingezahlt: 0, aufladungen: 0, briefe: 0, seiten: 0, briefumsatz: 0, stornos: 0, testbriefe: 0, seit: e.zeit, zuletzt: e.zeit, briefeJeMonat: {} };
       if (e.art === 'produkt') { k.produkt = e.ref || ''; continue; }
       if (e.art === 'kontakt') {
         if (e.rowKey === 'k-erst') k.ersterKontakt = e.zeit;
@@ -2773,7 +2778,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '435b63cef825' };
+module.exports = { code: '6f671e514bb7' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
