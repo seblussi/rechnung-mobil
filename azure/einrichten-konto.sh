@@ -2960,6 +2960,7 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     read -r -s -p "   Token einfuegen (leer = ueberspringen bzw. bisheriges behalten): " GH_TOKEN < /dev/tty || GH_TOKEN=""; echo
     if [ -n "$GH_TOKEN" ]; then setzen GITHUB_TOKEN "$GH_TOKEN"; echo "   GitHub-Token gespeichert (Key Vault)."; fi
     GH_TOKEN=""
+  else echo "   GitHub-Token: schon hinterlegt (aendern: Skript neu starten und die erste Frage mit j beantworten)."
   fi
   # Azure Maps fuer Adresssuche und Routen (Wunsch 18.12.2026): Datenhaltung EU, Schluessel nur hier in der Weiterleitung.
   if [ -z "$(einst AZURE_MAPS_SCHLUESSEL)" ]; then
@@ -2973,6 +2974,8 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Adresssuche und Routen ueber die Weiterleitung, Datenhaltung EU)."
     else echo "   Hinweis: Azure Maps konnte nicht angelegt werden – die Adresssuche laeuft weiter ueber OpenStreetMap."; fi
   fi
+else
+  echo "   Hinweis: Konto-Teil uebersprungen (kein Guthabenkonto gefunden, Aufruf ohne \"konto\") -- GitHub-Token, Azure Maps, Key Vault und Alarm wurden NICHT eingerichtet."
 fi
 
 # ---------------------------------------------------------------------
