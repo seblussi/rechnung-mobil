@@ -155,7 +155,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="d10ab1a08578"
+CODE_STAND="25d446358cfc"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1140,7 +1140,11 @@ function erstelleKern(deps) {
         const sl = (e.geraet || e.codePseudonym || 'x') + '|' + Math.floor(jetzt() / 60000);
         const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
         if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
-        try { const g = await geoAnfrage(daten && daten.url); return json(g.status, cors, g.body); }
+        try {
+          const g = await geoAnfrage(daten && daten.url);
+          if (g.tx) { const kz = kontoId(daten && daten.token); geoZaehlen(kz || (e.geraet ? 'g:' + e.geraet : 'c:' + (e.codePseudonym || '?')), g.tx); await geoZFlush(false, log); }
+          return json(g.status, cors, g.body);
+        }
         catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
       }
       if (statistik) return json(200, cors, Object.assign(await statistikBerechnen(log), { server: await serverInfo(), alarme: await alarmeListe(), dependabot: await dependabotInfo(log).catch((x) => ({ eingerichtet: true, fehler: x.message })) }));
@@ -1626,6 +1630,36 @@ function erstelleKern(deps) {
     Object.keys(adr).forEach((x) => adr[x] === undefined && delete adr[x]);
     return { lat: String(k[1]), lon: String(k[0]), display_name: a.formattedAddress || [a.addressLine, [a.postalCode, a.locality].filter(Boolean).join(' ')].filter(Boolean).join(', '), address: adr, importance: pr.confidence === 'High' ? 0.9 : pr.confidence === 'Medium' ? 0.6 : 0.3, type: pr.type || '' };
   }
+  // Wunsch 19.12.2026: Azure-Maps-Abfragen zaehlen (je Monat und Nutzer, ohne Adressen) -- fuer Kosten und Ausreisser.
+  // Gesammelt im Speicher der Funktion, spaetestens jede Minute als Zeile in der Partition 'geozaehler' abgelegt.
+  const geoZ = new Map(); let geoZLetzt = 0;
+  function geoZaehlen(wer, tx) {
+    const k = new Date(jetzt()).toISOString().slice(0, 7) + '|' + String(wer).slice(0, 80), a = geoZ.get(k) || { suche: 0, route: 0 };
+    a.suche += +tx.suche || 0; a.route += +tx.route || 0; geoZ.set(k, a);
+  }
+  async function geoZFlush(immer, log) {
+    if (!geoZ.size || (!immer && jetzt() - geoZLetzt < 60000)) return;
+    geoZLetzt = jetzt(); const st = speicher(); if (!st) return;
+    const daten = [...geoZ.entries()]; geoZ.clear();
+    for (const [k, a] of daten) {
+      const monat = k.slice(0, 7), wer = k.slice(8);
+      try { await st.anlegen({ partitionKey: 'geozaehler', rowKey: monat + '-' + jetzt() + '-' + crypto.randomBytes(4).toString('hex'), art: 'geo', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: wer, status: 'ok', test: false, monat, suche: a.suche, route: a.route }); }
+      catch (x) { if (log) log('Geo-Zaehler: ' + ((x && x.message) || x)); }
+    }
+  }
+  function geoAuswerten(zeilen) {
+    const mon = {}, je = {};
+    for (const z of zeilen) {
+      const m = mon[z.monat] = mon[z.monat] || { monat: z.monat, suche: 0, route: 0, nutzer: new Set() };
+      m.suche += +z.suche || 0; m.route += +z.route || 0; m.nutzer.add(z.ref);
+      const kto = /^[0-9a-f]{64}$/.test(z.ref), k = z.monat + '|' + z.ref;
+      const n = je[k] = je[k] || { monat: z.monat, kennung: kto ? z.ref.slice(0, 12) : (String(z.ref).startsWith('g:') ? 'Gerät ' + z.ref.slice(2, 8) : 'ohne Konto'), konto: kto, suche: 0, route: 0 };
+      n.suche += +z.suche || 0; n.route += +z.route || 0;
+    }
+    const monate = Object.values(mon).map((m) => ({ monat: m.monat, suche: m.suche, route: m.route, nutzer: m.nutzer.size })).sort((a, b) => b.monat.localeCompare(a.monat)).slice(0, 13);
+    const letzte = monate.slice(0, 2).map((m) => m.monat);
+    return { monate, jeNutzer: Object.values(je).filter((n) => letzte.includes(n.monat)).sort((a, b) => (b.suche + b.route) - (a.suche + a.route)).slice(0, 300) };
+  }
   async function geoAnfrage(urlText) {
     const schl = env.AZURE_MAPS_SCHLUESSEL;
     if (!schl) return { status: 503, body: { status: 503, message: 'Azure Maps ist an dieser Weiterleitung nicht eingerichtet (Einrichtungsskript erneut ausführen).' } };
@@ -1650,14 +1684,14 @@ function erstelleKern(deps) {
         else p.set('coordinates', ((x1 + x2) / 2).toFixed(5) + ',' + ((y1 + y2) / 2).toFixed(5));
       }
       const j = await hol('/geocode?' + p.toString());
-      return { status: 200, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse) };
+      return { status: 200, tx: { suche: 1 }, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse) };
     }
     if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/reverse') {
       const lat = zahl(q.get('lat')), lon = zahl(q.get('lon'));
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { status: 400, body: { error: 'lat/lon fehlt' } };
       const j = await hol('/reverseGeocode?api-version=2025-01-01&coordinates=' + lon.toFixed(6) + ',' + lat.toFixed(6));
       const f = (j.features || [])[0];
-      return { status: 200, body: f ? Object.assign(geoAdresse(f), { lat: String(lat), lon: String(lon) }) : { error: 'Unable to geocode' } };
+      return { status: 200, tx: { suche: 1 }, body: f ? Object.assign(geoAdresse(f), { lat: String(lat), lon: String(lon) }) : { error: 'Unable to geocode' } };
     }
     const osrm = /^\/(routed-foot\/)?(route|table)\/v1\/driving\/([-0-9.,;]+)$/.exec(u.pathname);
     if (osrm && (u.hostname === 'router.project-osrm.org' || u.hostname === 'routing.openstreetmap.de')) {
@@ -1669,7 +1703,7 @@ function erstelleKern(deps) {
         const mp = { type: 'MultiPoint', coordinates: pkt };
         const j = await hol('/route/matrix/sync/json?api-version=1.0&travelMode=' + modus, { method: 'POST', body: JSON.stringify({ origins: mp, destinations: mp }) });
         const m = j.matrix || [], z = (f) => m.map((reihe) => reihe.map((c) => (c && c.response && c.response.routeSummary ? f(c.response.routeSummary) : null)));
-        return { status: 200, body: { code: 'Ok', durations: z((s) => s.travelTimeInSeconds), distances: z((s) => s.lengthInMeters) } };
+        return { status: 200, tx: { route: Math.ceil(pkt.length * pkt.length / 4) }, body: { code: 'Ok', durations: z((s) => s.travelTimeInSeconds), distances: z((s) => s.lengthInMeters) } };
       }
       const voll = q.get('overview') === 'full', alt = q.get('alternatives') === 'true';
       const p = new URLSearchParams({ 'api-version': '1.0', travelMode: modus, query: pkt.map(([lo, la]) => la.toFixed(6) + ',' + lo.toFixed(6)).join(':'), routeRepresentation: voll ? 'polyline' : 'summaryOnly' });
@@ -1681,7 +1715,7 @@ function erstelleKern(deps) {
         if (voll) o.geometry = { type: 'LineString', coordinates: [].concat(...(r.legs || []).map((l) => (l.points || []).map((x) => [x.longitude, x.latitude]))) };
         return o;
       });
-      return { status: 200, body: routen.length ? { code: 'Ok', routes: routen, waypoints: pkt.map((x) => ({ location: x })) } : { code: 'NoRoute', routes: [] } };
+      return { status: 200, tx: { route: 1 }, body: routen.length ? { code: 'Ok', routes: routen, waypoints: pkt.map((x) => ({ location: x })) } : { code: 'NoRoute', routes: [] } };
     }
     return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
   }
@@ -2318,15 +2352,17 @@ function erstelleKern(deps) {
 
   // ---------- anonyme Statistik fuer den Betreiber ----------
   async function statistikBerechnen(log) {
+    await geoZFlush(true, log);
     const alle = await speicher().alle();
     const monate = {}, konten = {};
     let vorgemerkt = 0;
-    const nutzungRoh = [], durch = [], briefstat = [], install = [];
+    const nutzungRoh = [], durch = [], briefstat = [], install = [], geoZeilen = [];
     for (const e of alle) {
       if (e.partitionKey === 'nutzung') { nutzungRoh.push(e); continue; }
       if (e.partitionKey === 'durchleitung') { durch.push(e); continue; }
       if (e.partitionKey === 'briefstat') { briefstat.push(e); continue; }
       if (e.partitionKey === 'installation') { install.push(e); continue; }
+      if (e.partitionKey === 'geozaehler') { geoZeilen.push(e); continue; }
       if (!/^[0-9a-f]{64}$/.test(e.partitionKey)) continue;
       const b = +e.betrag || 0, pk = e.partitionKey;
       // Pseudonym: gekuerzter Konto-Hash -- ohne den Schluessel des Nutzers keinem Menschen zuzuordnen
@@ -2384,6 +2420,7 @@ function erstelleKern(deps) {
     } catch (_) { log('Statistik: LetterXpress-Guthaben nicht abrufbar'); }
     const liste_ = Object.values(konten).sort((a, b) => String(b.zuletzt).localeCompare(String(a.zuletzt)));
     return {
+      geo: geoAuswerten(geoZeilen),   // Azure-Maps-Abfragen (Wunsch 19.12.2026)
       stand: new Date(jetzt()).toISOString(),
       testmodus: nurTest(),
       konten: liste_.length,
@@ -2659,7 +2696,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'd10ab1a08578' };
+module.exports = { code: '25d446358cfc' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-9QVUMc6zZXm8Lr1GD8c3GExfC/7ddXX26+IgWOp1uho=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TztZ/rsUZtRoU7MqZuVKPxrrRYHSnRdpjE/E6iZ5yQw=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7093,7 +7093,7 @@ async function geoFetch(url, opt){
   if(!geoAzureAn() || !GEO_OSM_HOSTS.test(String(url))) return fetch(url, opt);
   const w = ((iniCacheLaden() || {}).werte) || {};
   return fetch(lxpBasisUrl(w) + '/konto/geo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
-    body: JSON.stringify(lxpMitZugang({ url: String(url) }, w)), signal: opt && opt.signal });
+    body: JSON.stringify(lxpMitZugang(Object.assign({ url: String(url) }, LS.get('konto_schluessel', '') ? { token: kontoSchluessel(false) } : {}), w)), signal: opt && opt.signal });   // Konto nur fuer den Zaehler (19.12.2026)
 }
 async function geocode(adresse, opts){
   const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(adresse);
@@ -9808,7 +9808,7 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = 'd10ab1a08578';
+const AZURE_CODE_STAND = '25d446358cfc';
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
 async function einrFetchZeit(url, opt, ms){
@@ -26172,7 +26172,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v669';
+const APP_VERSION = 'v670';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28589,6 +28589,24 @@ function bsReiterEinrichten(j){
   const start = String(LS.get('bs_reiter', '') || '');
   zeigen(offen ? 'ueb' : (BS_REITER.some(([k])=> k === start) ? start : 'ueb'));
 }
+// Wunsch 19.12.2026: Azure-Maps-Abfragen insgesamt, je Nutzer und je Nutzer einzeln (Ausreisser rot).
+// Kosten grob: frei 5.000 Suchen und 1.000 Routen im Monat, darueber ca. 4,50 $ je 1.000 (Preis bei Microsoft pruefen).
+const GEO_FREI = { suche: 5000, route: 1000 }, GEO_PREIS_USD = 4.5;
+function bsGeoKosten(m){ return (Math.max(0, m.suche - GEO_FREI.suche) + Math.max(0, m.route - GEO_FREI.route)) / 1000 * GEO_PREIS_USD; }
+function bsGeoKarteHtml(g, tab){
+  if(!g || !g.monate) return '<div class="kt-k"><div class="kt-t">Azure Maps (Adresssuche und Routen)</div><p class="kt-h" style="margin-top:0;">Zähler kommt mit dem nächsten Azure-Update.</p></div>';
+  const usd = (x)=> 'ca. ' + x.toFixed(2).replace('.', ',') + ' $';
+  if(!g.monate.length) return '<div class="kt-k"><div class="kt-t">Azure Maps (Adresssuche und Routen)</div><p class="kt-h" style="margin-top:0;">Noch keine Abfragen gezählt.</p></div>';
+  const m0 = g.monate[0], je = (g.jeNutzer || []).filter((n)=> n.monat === m0.monat), sum = (n)=> n.suche + n.route;
+  const werte = je.map(sum).sort((a, b)=> a - b), median = werte.length ? werte[Math.floor((werte.length - 1) / 2)] : 0, grenze = Math.max(50, median * 3);
+  const schnitt = m0.nutzer ? (m0.suche + m0.route) / m0.nutzer : 0;
+  return '<div class="kt-k"><div class="kt-t">Azure Maps (Adresssuche und Routen)</div>' +
+    '<p class="kt-h" style="margin-top:0;">' + htmlEsc(m0.monat) + ': ' + m0.suche + ' Suchen, ' + m0.route + ' Routen, ' + m0.nutzer + ' Nutzer · Ø ' + schnitt.toFixed(1).replace('.', ',') + ' Abfragen je Nutzer · Kosten über dem Freikontingent ' + usd(bsGeoKosten(m0)) + '</p>' +
+    tab(['Monat', 'Suchen', 'Routen', 'Nutzer', 'Ø je Nutzer', 'Kosten (ca.)'], g.monate.map((m)=> [m.monat, m.suche, m.route, m.nutzer, (m.nutzer ? (m.suche + m.route) / m.nutzer : 0).toFixed(1).replace('.', ','), usd(bsGeoKosten(m))])) +
+    '<p class="kt-h">Je Nutzer im ' + htmlEsc(m0.monat) + ' (rot = mehr als das Dreifache des Medians, ' + median + '):</p>' +
+    tab(['Kennung', 'Suchen', 'Routen', 'Summe'], je.map((n)=> { const rot = sum(n) > grenze; const f = (x)=> rot ? { html: '<b style="color:#c0392b;">' + htmlEsc(String(x)) + '</b>' } : x; return [f(n.kennung), f(n.suche), f(n.route), f(sum(n))]; })) +
+    '<p class="kt-h">Frei je Monat ' + GEO_FREI.suche + ' Suchen und ' + GEO_FREI.route + ' Routen; darüber geschätzt ' + GEO_PREIS_USD.toFixed(2).replace('.', ',') + ' $ je 1.000 (aktuellen Preis bei Microsoft prüfen). Entfernungstabellen zählen 1 Route je 4 Felder. „Gerät …“ = ohne Konto.</p></div>';
+}
 async function ansichtBetreiberStatistik(opt){
   opt = opt || {};
   setzeTitel('Statistik', ()=> ansichtStart());
@@ -28651,6 +28669,7 @@ async function ansichtBetreiberStatistik(opt){
       (j.geraetwechsel.auffaellig && j.geraetwechsel.auffaellig.length ? '<p class="kt-h" style="margin-top:0;color:#c2410c;"><b>⚠ ' + j.geraetwechsel.auffaellig.length + (j.geraetwechsel.auffaellig.length === 1 ? ' Konto wechselt' : ' Konten wechseln') + ' öfter als einmal in 30 Tagen</b> – mögliches Teilen des Kontos: ' + j.geraetwechsel.auffaellig.map((k)=> htmlEsc(k.kennung) + ' (' + k.anzahl30 + '×)').join(', ') + '</p>' : '') +
       '<div class="kt-zahlen"><div><b>' + (j.geraetwechsel.letzte30 || 0) + '</b><span>letzte 30 Tage</span></div><div><b>' + (j.geraetwechsel.gesamt || 0) + '</b><span>insgesamt</span></div></div>' +
       (j.geraetwechsel.konten && j.geraetwechsel.konten.length ? tab(['Kennung', '30 Tage', 'gesamt', 'zuletzt'], j.geraetwechsel.konten.slice(0, 30).map((k)=> [k.kennung, k.anzahl30, k.anzahl, dz(k.zuletzt)])) : '') + '</div>' : '') +
+    bsGeoKarteHtml(j.geo, tab) +
     '<div class="kt-k"><div class="kt-t">Je Monat</div>' + (j.monate.length ? tab(['Monat', 'Aktive Konten', 'Aufladungen', 'Eingezahlt', 'Briefe', 'Seiten', 'Briefumsatz', 'Stornos'],
       j.monate.map(m=> [m.monat, m.konten, m.aufladungen, kontoCent(m.eingezahlt), m.briefe, m.seiten, kontoCent(m.briefumsatz), m.stornos])) : '<p class="kt-h">Noch keine Buchungen.</p>') + '</div>' +
     '<div class="kt-k"><div class="kt-t">Je Konto (pseudonym)</div><p class="kt-h" style="margin-top:0;">Kennung = Anfang des Konto-Hashes = Kundennummer, die der Nutzer in der App unter Konto sieht. Wer dahintersteht, weiß nur der Nutzer selbst (und der Zahlungsdienst bei Aufladungen).</p>' +
