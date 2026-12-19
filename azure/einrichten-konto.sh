@@ -2995,7 +2995,7 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     MAPS_NAME="$(az maps account list -g "$RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
     if [ -z "$MAPS_NAME" ]; then
       MAPS_NAME="karten-$(openssl rand -hex 4)"
-      az maps account create -g "$RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>/dev/null || MAPS_NAME=""
+      MAPSF="$(az maps account create -g "$RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>&1)" || { MAPS_NAME=""; echo "   Grund (Azure Maps): $(printf '%s' "$MAPSF" | grep -v '^ *$' | head -3)"; }
     fi
     MAPS_KEY=""; [ -n "$MAPS_NAME" ] && MAPS_KEY="$(az maps account keys list -g "$RG" -n "$MAPS_NAME" --query primaryKey -o tsv 2>/dev/null | tr -d '\r' || true)"
     if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Adresssuche und Routen ueber die Weiterleitung, Datenhaltung EU)."
