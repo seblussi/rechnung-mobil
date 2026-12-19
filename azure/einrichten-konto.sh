@@ -2795,7 +2795,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   if [ -z "$KV" ]; then
     KV="dd-geheim-$(openssl rand -hex 4)"
     az provider register --namespace Microsoft.KeyVault --wait -o none 2>/dev/null || true
-    if KVF="$(az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 --enable-purge-protection false -o none 2>&1)"; then
+    if KVF="$(az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 -o none 2>&1)"; then
       echo "   Key Vault $KV angelegt (Geheimnisse der Weiterleitung)."
     else KV=""; echo "   Hinweis: Key Vault konnte nicht angelegt werden – Geheimnisse bleiben in den Einstellungen der Funktion."; echo "   Grund: $(printf '%s' "$KVF" | head -3)"; fi
   fi
