@@ -49,9 +49,12 @@ if [ "${2:-}" != "konto" ] && [ "${1:-}" != "konto" ] && [ "${KONTO:-}" != "1" ]
   fi
 fi
 # Wunsch 02.12.2026: die einzige Frage gleich am Anfang -- danach laeuft alles ohne Rueckfrage durch
-AENDERN=0
+AENDERN=0; STAT_ERNEUERN=0
+# Wunsch 19.12.2026: am Handy kommt ein Enter manchmal doppelt an und beantwortet die naechste Frage gleich mit -- vor
+# spaeten Fragen liegengebliebene Eingaben verwerfen
+tty_leeren() { local _m; while IFS= read -r -s -t 0.3 -n 4096 _m < /dev/tty 2>/dev/null; do :; done; return 0; }
 if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
-  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben, OneDrive-Konto, GitHub-Token)? [j/N]: " ein < /dev/tty || ein=""
+  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben, OneDrive-Konto, GitHub-Token, Statistik-Schluessel)? [j/N]: " ein < /dev/tty || ein=""
   case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist. Das Skript laeuft jetzt ohne weitere Fragen durch.";; esac
 fi
 
@@ -119,6 +122,9 @@ if [ "$AENDERN" = "1" ]; then
   vorab FIRMA_ANSCHRIFT "Firmenanschrift fuer die Belege (eine Zeile)" 0
   vorab KLEINUNTERNEHMER "Kleinunternehmer nach Paragraf 19 UStG - keine Umsatzsteuer auf den Belegen (ja/nein)" 0 "nein"
   vorab UST_SATZ "Umsatzsteuersatz in Prozent (bei Kleinunternehmer egal)" 0 "19"
+  # Wunsch 19.12.2026: Statistik-Schluessel erneuern (z. B. wenn er in einem Screenshot zu sehen war)
+  read -r -p "   Statistik-Schluessel erneuern? Der alte gilt dann sofort nicht mehr. [j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) STAT_ERNEUERN=1; echo "   Neuer Statistik-Schluessel wird erzeugt und am Ende angezeigt.";; esac
   echo "Danke - das Skript laeuft jetzt ohne weitere Fragen durch."
 fi
 
@@ -2916,6 +2922,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     od_alt="$(einst ONEDRIVE_KONTEN)"; od_hinweis=""
     [ -n "$od_alt" ] && od_hinweis=" [jetzt: $(printf '%s' "$od_alt" | tr ',' '\n' | grep -c .) Konto/Konten frei - Enter = behalten, \"aus\" = keines]"
     echo "   OneDrive-Abgleich in der Launch-Version nur fuer dein eigenes Konto."
+    tty_leeren
     read -r -s -p "   Kontoschluessel aus der App (Konto > Schluessel zeigen; leer = keiner)$od_hinweis: " od_s < /dev/tty || od_s=""; echo
     od_s="$(printf '%s' "$od_s" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
     if [ "$od_s" = "aus" ]; then [ -n "$od_alt" ] && loeschen ONEDRIVE_KONTEN
@@ -2977,15 +2984,18 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     if [ -n "$PPWID" ]; then setzen PAYPAL_WEBHOOK_ID "$PPWID"; setzen PAYPAL_WEBHOOK_FUER "$PPMODUS"; echo "   PayPal-Webhook angelegt (Rueckbuchungen und Erstattungen)."
     else echo "   PayPal-Webhook konnte nicht angelegt werden:"; echo "$PPWH" | head -c 300; echo; fi
   fi
-  if [ -z "$(einst STATISTIK_SCHLUESSEL)" ]; then
+  if [ -z "$(einst STATISTIK_SCHLUESSEL)" ] || [ "$STAT_ERNEUERN" = "1" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
+    [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der App neu eingeben (5x auf die App-Version tippen)."
   fi
   # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault
   if [ -z "$(einst GITHUB_TOKEN)" ] || [ "$AENDERN" != "0" ]; then
     echo "   Dependabot-Warnungen in der Statistik (optional): GitHub > Settings > Developer settings > Fine-grained tokens >"
     echo "   Generate new token, Repositories: rechnung-app und rechnung-mobil, Rechte: Dependabot alerts = Read-only, Pull requests = Read-only."
+    tty_leeren
     read -r -s -p "   Token einfuegen (leer = ueberspringen bzw. bisheriges behalten): " GH_TOKEN < /dev/tty || GH_TOKEN=""; echo
-    if [ -n "$GH_TOKEN" ]; then setzen GITHUB_TOKEN "$GH_TOKEN"; echo "   GitHub-Token gespeichert (Key Vault)."; fi
+    if [ -n "$GH_TOKEN" ]; then setzen GITHUB_TOKEN "$GH_TOKEN"; echo "   GitHub-Token gespeichert$( [ -n "$KV" ] && echo " (Key Vault)")."
+    else echo "   Kein Token eingegeben - uebersprungen."; fi
     GH_TOKEN=""
   else echo "   GitHub-Token: schon hinterlegt (aendern: Skript neu starten und die erste Frage mit j beantworten)."
   fi
