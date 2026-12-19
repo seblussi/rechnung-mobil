@@ -18,8 +18,10 @@
 # die bestehende Funktions-App (nichts wird doppelt angelegt).
 # =====================================================================
 set -euo pipefail
+# Wunsch 19.12.2026: bricht das Skript ab, steht jetzt deutlich da, wo und woran
 # Alles in einer Funktion: bash liest bei "curl | bash" so erst das ganze Skript ein.
 haupt() {
+trap 'rc=$?; echo; echo "!!! ABBRUCH in Zeile $LINENO (Fehler $rc): $BASH_COMMAND"; echo "!!! Bitte diese Zeilen an Claude schicken."' ERR
 
 RG="rechnung-weiterleitung"
 ORT="germanywestcentral"
@@ -121,7 +123,7 @@ if [ "$AENDERN" = "1" ]; then
 fi
 
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
-for ns in Microsoft.Web Microsoft.Storage Microsoft.Insights; do
+for ns in Microsoft.Web Microsoft.Storage Microsoft.Insights Microsoft.KeyVault; do
   az provider register --namespace "$ns" --wait >/dev/null
 done
 
@@ -2792,9 +2794,10 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   KV="$(az keyvault list -g "$RG" --query "[?starts_with(name,'dd-geheim-')].name | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
   if [ -z "$KV" ]; then
     KV="dd-geheim-$(openssl rand -hex 4)"
-    if az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 --enable-purge-protection false -o none 2>/dev/null; then
+    az provider register --namespace Microsoft.KeyVault --wait -o none 2>/dev/null || true
+    if KVF="$(az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 --enable-purge-protection false -o none 2>&1)"; then
       echo "   Key Vault $KV angelegt (Geheimnisse der Weiterleitung)."
-    else KV=""; echo "   Hinweis: Key Vault konnte nicht angelegt werden – Geheimnisse bleiben in den Einstellungen der Funktion."; fi
+    else KV=""; echo "   Hinweis: Key Vault konnte nicht angelegt werden – Geheimnisse bleiben in den Einstellungen der Funktion."; echo "   Grund: $(printf '%s' "$KVF" | head -3)"; fi
   fi
   if [ -n "$KV" ]; then
     MI="$(az functionapp identity assign -g "$RG" -n "$APP" --query principalId -o tsv 2>/dev/null | tr -d '\r' || true)"
