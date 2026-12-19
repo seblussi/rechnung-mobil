@@ -10,7 +10,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const fest = await p.evaluate(()=> kontoFest());
   const vorher = await navKonto();
   pr(fest ? 'Launch: „Konto“ steht immer in der Leiste' : 'Alpha: „Konto“ erst nach dem Einschalten in den Einstellungen', fest ? vorher : !vorher, { fest, vorher });
-  await p.evaluate(()=>{ ansichtEinstellungen(); const kv = document.getElementById('chkKontoVorschau'); if(kv){ kv.checked = true; kv.dispatchEvent(new Event('change')); } });
+  await p.evaluate(()=>{ LS.set('konto_vorschau', true); designGlobalNav(); ansichtEinstellungen(); });   // Schalter jetzt in der Statistik (19.12.2026)
   pr('„Konto“ in der Leiste nach dem Einschalten', await navKonto());
   await p.evaluate(()=> designNavAktion('konto')); await p.waitForTimeout(400);
   const k = await p.evaluate(()=> ({ titel: document.getElementById('titel').textContent, gut: !!document.querySelector('.kt-gut'), hinweis: !!document.querySelector('.kt-vorschau'), an: !!document.querySelector('#dsGlobalNav [data-nav="konto"].an') }));

@@ -218,6 +218,11 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(500); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(300);
     const sp = await p.evaluate(()=>{ const r = document.querySelector('.bs-raster'); return r ? getComputedStyle(r).gridTemplateColumns.split(' ').length : 0; });
     pr('Betreiber-Statistik im Querformat breiter, Karten in zwei Spalten', sp >= 2, sp);
+    // Reiter „Schalter“ (Wunsch 19.12.2026): Test-Schalter an einem Ort, nur in der Alpha
+    const sch = await p.evaluate(async ()=>{ document.querySelector('.bs-reiter [data-r="schalter"]').click(); const c = document.getElementById('bsGeoAzure'), vorher = geoAzureAn(); c.click(); const nach = geoAzureAn(); c.click();
+      return { da: !!c && !!document.getElementById('bsKontoVorschau'), vorher, nach, zurueck: geoAzureAn(), sichtbar: !document.querySelector('[data-reiter="schalter"]').hidden }; });
+    pr('Statistik › Schalter: Azure Maps und Konto-Seite schaltbar, wirkt sofort', sch.da && sch.sichtbar && sch.vorher === false && sch.nach === true && sch.zurueck === false, sch);
+    if(process.env.ZIEL){ await p.evaluate(()=> window.scrollTo(0, 0)); await p.waitForTimeout(200); await p.screenshot({ path: process.env.ZIEL + '/statistik_schalter.png' }); }
     if(process.env.ZIEL){ await p.waitForTimeout(4000); await p.evaluate(()=> ansichtBetreiberStatistik()); await p.waitForFunction(()=> document.querySelector('.bs-raster'), null, { timeout: 8000 }).catch(()=>{}); await p.waitForTimeout(150); await p.screenshot({ path: process.env.ZIEL + '/statistik_quer.png' }); }
     await p.setViewportSize({ width: 412, height: 915 }); await p.waitForTimeout(2000);   // Umbruch hoch/quer zeichnet die Ansicht neu
     pr('Betreiber-Statistik: Überblick, Monate, Konten pseudonym, Zugriffe je IP', /Konten/.test(k.t) && /Je Monat/.test(k.t) && /Je Konto \(pseudonym\)/.test(k.t) && /Zugriffe der letzten 24 Stunden/.test(k.t) && /127\.0\.0\.1|unbekannt/.test(k.t) && k.zeilen >= 3 && k.gemerkt, { z: k.zeilen, t: k.t.slice(0, 300) });

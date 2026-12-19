@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-sbMipgQoqkdepbXjuqIup1eE44pVUkiS8ptCE1eLq0A=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-9QVUMc6zZXm8Lr1GD8c3GExfC/7ddXX26+IgWOp1uho=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7086,14 +7086,23 @@ async function geocodeOfflineMitHinweis(adresse, opts){
   geocodeOfflineQuittiert.add(adresse);
   return g;
 }
+const GEO_OSM_HOSTS = /^https:\/\/(nominatim\.openstreetmap\.org|router\.project-osrm\.org|routing\.openstreetmap\.de)\//;
+// Launch: Adresssuche/Routen immer ueber Azure Maps (DSGVO, Wunsch 19.12.2026); Alpha: Schalter im Statistik-Reiter „Schalter“
+function geoAzureAn(){ try{ return kontoFest() || !!(ladeEinstellungen() || {}).geoAzure; }catch(_){ return false; } }
+async function geoFetch(url, opt){
+  if(!geoAzureAn() || !GEO_OSM_HOSTS.test(String(url))) return fetch(url, opt);
+  const w = ((iniCacheLaden() || {}).werte) || {};
+  return fetch(lxpBasisUrl(w) + '/konto/geo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+    body: JSON.stringify(lxpMitZugang({ url: String(url) }, w)), signal: opt && opt.signal });
+}
 async function geocode(adresse, opts){
   const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(adresse);
   if(typeof navigator !== 'undefined' && navigator.onLine === false){ const g = await geocodeOfflineMitHinweis(adresse, opts); if(g) return g; throw new Error('offline'); }
   await geocodeTakt();
   let res;
-  try{ res = await fetch(url, {headers:{'Accept':'application/json'}}); }
+  try{ res = await geoFetch(url, {headers:{'Accept':'application/json'}}); }
   catch(e){ const g = await geocodeOfflineMitHinweis(adresse, opts); if(g) return g; throw e; }   // kein Netz (Funkloch)
-  if(res.status === 429 || res.status === 503){ await new Promise(r=> setTimeout(r, 2500)); await geocodeTakt(); res = await fetch(url, {headers:{'Accept':'application/json'}}); }
+  if(res.status === 429 || res.status === 503){ await new Promise(r=> setTimeout(r, 2500)); await geocodeTakt(); res = await geoFetch(url, {headers:{'Accept':'application/json'}}); }
   if(!res.ok) throw new Error('Ortssuche HTTP ' + res.status);
   const data = await res.json();
   if(!data || !data.length) return null;
@@ -7117,7 +7126,7 @@ function plzAusText(text){
 async function ortErmitteln(plz){
   try{
     const url = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&country=Germany&postalcode='+encodeURIComponent(plz);
-    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    const res = await geoFetch(url, {headers:{'Accept':'application/json'}});
     const data = await res.json();
     if(!data || !data.length) return '';
     const a = data[0].address || {};
@@ -7127,7 +7136,7 @@ async function ortErmitteln(plz){
 async function plzErmitteln(adresse){
   try{
     const url = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q='+encodeURIComponent(adresse);
-    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    const res = await geoFetch(url, {headers:{'Accept':'application/json'}});
     const data = await res.json();
     if(!data || !data.length) return '';
     const a = data[0].address || {};
@@ -7147,7 +7156,7 @@ function keinInternetHinweisText(){
 }
 async function routeKm(start, ziel){
   const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false`;
-  const res = await fetch(url);
+  const res = await geoFetch(url);
   const data = await res.json();
   if(!data.routes || !data.routes.length) return null;
   return data.routes[0].distance/1000;
@@ -7157,7 +7166,7 @@ async function routeKm(start, ziel){
 // jeweils als Einfachstrecke in km + Fahrzeit in Minuten.
 async function routeAlternativen(start, ziel){
   const url = `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false&alternatives=true`;
-  const res = await fetch(url);
+  const res = await geoFetch(url);
   const data = await res.json();
   if(!data.routes || !data.routes.length) return [];
   return data.routes.map(r=>({km:r.distance/1000, minuten:r.duration/60}));
@@ -8025,7 +8034,7 @@ async function notapothekenSucheOeffnen(){
     try{
       const {latitude, longitude} = pos.coords;
       const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`;
-      const res = await fetch(url, {headers:{'Accept':'application/json'}});
+      const res = await geoFetch(url, {headers:{'Accept':'application/json'}});
       const data = await res.json();
       const a = (data && data.address) || {};
       const plz = a.postcode;
@@ -8108,9 +8117,9 @@ async function tourSuchen(text, nahe){
   const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=de,fr,ch,at&q=' + encodeURIComponent(text) + vb;
   await geocodeTakt();
   let res;
-  try{ res = await fetch(url, { headers: { 'Accept': 'application/json' } }); }
+  try{ res = await geoFetch(url, { headers: { 'Accept': 'application/json' } }); }
   catch(e){ const g = await geocodeOffline(text); return g ? { lat: g.lat, lon: g.lon, name: g.ort || text, offline: true } : null; }
-  if(res.status === 429 || res.status === 503){ await new Promise(r=> setTimeout(r, 2500)); await geocodeTakt(); res = await fetch(url, { headers: { 'Accept': 'application/json' } }); }
+  if(res.status === 429 || res.status === 503){ await new Promise(r=> setTimeout(r, 2500)); await geocodeTakt(); res = await geoFetch(url, { headers: { 'Accept': 'application/json' } }); }
   if(!res.ok) throw new Error('Ortssuche HTTP ' + res.status);
   const d = await res.json(); if(!d || !d.length) return null;
   const teile = String(d[0].display_name || text).split(',').map(x=> x.trim());
@@ -8119,13 +8128,13 @@ async function tourSuchen(text, nahe){
 // Fahrzeiten/-strecken aller Paare (ein Aufruf) -> { min: [][], km: [][] } | null
 async function tourMatrix(punkte){
   const url = 'https://router.project-osrm.org/table/v1/driving/' + punkte.map(q=> q.lon.toFixed(6) + ',' + q.lat.toFixed(6)).join(';') + '?annotations=duration,distance';
-  const r = await fetch(url); if(!r.ok) return null;
+  const r = await geoFetch(url); if(!r.ok) return null;
   const d = await r.json(); if(!d || d.code !== 'Ok' || !d.durations) return null;
   return { min: d.durations.map(z=> z.map(x=> x == null ? 1e9 : x / 60)), km: (d.distances || d.durations).map(z=> z.map(x=> x == null ? 1e9 : x / 1000)) };
 }
 async function tourRoute(punkte){
   const url = 'https://router.project-osrm.org/route/v1/driving/' + punkte.map(q=> q.lon.toFixed(6) + ',' + q.lat.toFixed(6)).join(';') + '?overview=full&geometries=geojson';
-  const r = await fetch(url); if(!r.ok) return null;
+  const r = await geoFetch(url); if(!r.ok) return null;
   const d = await r.json(); return d && d.routes && d.routes[0] ? { coords: d.routes[0].geometry.coordinates, km: d.routes[0].distance / 1000, min: d.routes[0].duration / 60 } : null;
 }
 function tourMapsUrl(punkte){
@@ -8324,7 +8333,7 @@ function ansichtLuftlinienTool(){
     const lat = g.lat, lon = g.lon;
     let adresse = '';
     try{
-      const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&lat=' + lat + '&lon=' + lon, { headers:{ 'Accept':'application/json' } });
+      const r = await geoFetch('https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&lat=' + lat + '&lon=' + lon, { headers:{ 'Accept':'application/json' } });
       const d = await r.json(); const a = (d && d.address) || {};
       const strasse = [a.road || a.pedestrian || a.footway || '', a.house_number || ''].join(' ').trim();
       const ort = [a.postcode || '', a.city || a.town || a.village || a.municipality || ''].join(' ').trim();
@@ -19336,7 +19345,7 @@ async function gkvOrtSuchen(q){
   q = String(q || '').trim(); if(!q) return null;
   const basis = 'https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=de&q=' + encodeURIComponent(q);
   for(const zusatz of ['&viewbox=' + GKV_REGION_VIEWBOX + '&bounded=1', '']){
-    const r = await fetch(basis + zusatz, { headers: { 'Accept': 'application/json' } });
+    const r = await geoFetch(basis + zusatz, { headers: { 'Accept': 'application/json' } });
     const d = await r.json();
     if(d && d.length){
       const a = d[0].address || {};
@@ -21143,7 +21152,7 @@ function nfpZonenBildUrl(){
 // Route mit Verlauf (OSRM, nur Koordinaten der Adressen gehen hinaus)
 async function routeMitWeg(start, ziel){
   const url = 'https://router.project-osrm.org/route/v1/driving/' + start.lon + ',' + start.lat + ';' + ziel.lon + ',' + ziel.lat + '?overview=full&geometries=geojson&alternatives=true';
-  const res = await fetch(url);
+  const res = await geoFetch(url);
   const data = await res.json();
   if(!data.routes || !data.routes.length) return [];
   return data.routes.map(r=> ({ km: r.distance / 1000, minuten: r.duration / 60, coords: (r.geometry && r.geometry.coordinates) || [] }));
@@ -22476,7 +22485,7 @@ function osmKarteOverlay(d, text, opt){
     // Adresse zum Punkt (wenn online) in die Suchfelder und die Auswahl
     try{
       const merk = wahl;
-      const res = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + g.lat.toFixed(6) + '&lon=' + g.lon.toFixed(6) + '&zoom=18&addressdetails=1', { headers: { 'Accept': 'application/json' } });
+      const res = await geoFetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + g.lat.toFixed(6) + '&lon=' + g.lon.toFixed(6) + '&zoom=18&addressdetails=1', { headers: { 'Accept': 'application/json' } });
       const a = ((await res.json()) || {}).address || {};
       if(wahl !== merk || !document.body.contains(ov)) return;
       const str = [a.road || a.pedestrian || a.footway || a.path || '', a.house_number || ''].join(' ').trim();
@@ -23866,7 +23875,7 @@ function vkAedWegZeigen(map){
 async function vkFussweg(a, b){
   const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), 12000);
   try{
-    const r = await fetch('https://routing.openstreetmap.de/routed-foot/route/v1/driving/' + a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat + '?overview=full&geometries=geojson', { signal: ac.signal });
+    const r = await geoFetch('https://routing.openstreetmap.de/routed-foot/route/v1/driving/' + a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat + '?overview=full&geometries=geojson', { signal: ac.signal });
     const j = await r.json(); const w = j.routes && j.routes[0];
     return w ? { meter: w.distance, minuten: w.duration / 60, coords: (w.geometry && w.geometry.coordinates) || [] } : null;
   }catch(_){ return null; } finally{ clearTimeout(tm); }
@@ -24523,7 +24532,7 @@ function vektorKarteOverlay(d, text, opt){
     };
     const adresseZu = async (g)=>{
       try{
-        const res = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + g.lat.toFixed(6) + '&lon=' + g.lon.toFixed(6) + '&zoom=18&addressdetails=1', { headers: { 'Accept': 'application/json' } });
+        const res = await geoFetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + g.lat.toFixed(6) + '&lon=' + g.lon.toFixed(6) + '&zoom=18&addressdetails=1', { headers: { 'Accept': 'application/json' } });
         const a = ((await res.json()) || {}).address || {};
         const str = [a.road || a.pedestrian || a.footway || a.path || '', a.house_number || ''].join(' ').trim();
         const ort = [a.postcode || '', (a.city || a.town || a.village || a.municipality || '').split('/')[0].trim()].join(' ').trim();
@@ -28438,7 +28447,20 @@ async function kontoJahresuebersicht(s, jahr){
 // ---------- Statistik fuer den Betreiber (pseudonym je Konto, Zugriffe je IP der letzten 24 Stunden) ----------
 // Wunsch 18.12.2026: Statistik in Reiter (Übersicht · Sicherheit · Finanzen · Konten); Übersicht = Dashboard mit den
 // wichtigsten Zahlen und allen sicherheitsrelevanten Meldungen; Tipp auf eine Meldung -> Reiter Sicherheit
-const BS_REITER = [['ueb', 'Übersicht'], ['sich', 'Sicherheit'], ['fin', 'Finanzen'], ['konten', 'Konten'], ['wart', 'Wartung']];
+const BS_REITER_ALLE = [['ueb', 'Übersicht'], ['sich', 'Sicherheit'], ['fin', 'Finanzen'], ['konten', 'Konten'], ['wart', 'Wartung'], ['schalter', 'Schalter']];
+// Reiter „Schalter“ (Wunsch 19.12.2026): Betreiber-Konsole -- alle zentralen Test-Schalter an einem Ort; nur in der Alpha
+let BS_REITER = BS_REITER_ALLE;
+const BS_SCHALTER = [
+  { id: 'bsGeoAzure', titel: 'Adresssuche und Routen über Azure Maps', text: 'Adressen, Positionen und Routen gehen an deine Weiterleitung und von dort ohne Protokoll an Azure Maps (Datenhaltung EU). Aus: direkt an OpenStreetMap (Nominatim/OSRM). In der Launch immer an.',
+    an: ()=> !!(ladeEinstellungen() || {}).geoAzure, setzen: (v)=>{ const e = ladeEinstellungen() || {}; e.geoAzure = v; speichereEinstellungen(e); } },
+  { id: 'bsKontoVorschau', titel: 'Konto-Seite zum Ausprobieren', text: 'Guthabenkonto, Pro und Briefversand wie in der Launch (Menüpunkt Konto).',
+    an: ()=> !!LS.get('konto_vorschau', false), setzen: (v)=>{ LS.set('konto_vorschau', v); designGlobalNav(); } }
+];
+function bsSchalterHtml(){
+  return '<div class="kt-k"><div class="kt-t">Schalter zum Testen</div>' + BS_SCHALTER.map((x)=> '<div class="einstellung-zeile"><input type="checkbox" id="' + x.id + '"' + (x.an() ? ' checked' : '') + '><div class="txt">' + htmlEsc(x.titel) + '<span class="hinweis">' + htmlEsc(x.text) + '</span></div></div>').join('') +
+    '<p class="kt-h">Gilt nur auf diesem Gerät. Weitere Test-Schalter kommen hierher.</p></div>';
+}
+function bsSchalterVerdrahten(seite){ BS_SCHALTER.forEach((x)=>{ const c = seite.querySelector('#' + x.id); if(c) c.onchange = ()=>{ x.setzen(c.checked); appToastAnzeigen(x.titel + ': ' + (c.checked ? 'an' : 'aus')); }; }); }
 // Wunsch 18.12.2026: Wartung -- was sonst der monatliche Check meldet, soweit es ohne Websuche geht, an einem Ort:
 // Bibliotheken (OSV + npm, live), EBM-Orientierungswert fürs nächste Jahr, GOÄ-Stand, Azure-Code-Stand
 const bsVgl = (a, b)=>{ const x = String(a).split(/[.-]/).map(Number), y = String(b).split(/[.-]/).map(Number); for(let i = 0; i < 3; i++){ if((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
@@ -28521,6 +28543,7 @@ function bsMeldungen(j){
   return m.sort((a, b)=> ({ rot: 0, gelb: 1, info: 2 }[a.stufe] - { rot: 0, gelb: 1, info: 2 }[b.stufe]) || String(b.zeit || '').localeCompare(String(a.zeit || '')));
 }
 function bsReiterEinrichten(j){
+  BS_REITER = kontoFest() ? BS_REITER_ALLE.filter(([k])=> k !== 'schalter') : BS_REITER_ALLE;
   const karten = [...app.querySelectorAll(':scope > .kt-k')], titel = (k)=> ((k.querySelector('.kt-t') || {}).textContent || '').replace(/^⚠\s*/, '');
   const zu = (k)=>{ const t = titel(k); if(k.id === 'bsAlarme' || /^(Gerätewechsel|Zugriffe)/.test(t)) return 'sich'; if(/^(Überblick|Umsatz|Pro-Abos|Je Monat)/.test(t)) return 'fin'; if(/^Je Konto/.test(t)) return 'konten'; return 'fin'; };
   const f = j.finanzen || {}, gw = j.geraetwechsel || {}, z = j.zugriffe, meld = bsMeldungen(j);
@@ -28562,6 +28585,7 @@ function bsReiterEinrichten(j){
       if(erg.meld.length){ const ul = ueb.querySelector('.bs-meld') || (()=>{ const p0 = ueb.querySelector('.kt-k:nth-child(2) .kt-h'); const u = document.createElement('ul'); u.className = 'bs-meld'; if(p0 && /Keine Auffälligkeiten/.test(p0.textContent)) p0.replaceWith(u); else ueb.querySelector('.kt-k:nth-child(2)').appendChild(u); return u; })();
         erg.meld.forEach((x)=>{ const li = document.createElement('li'); li.className = x.stufe; li.dataset.ziel = 'wart'; li.textContent = x.text; ul.appendChild(li); });
         const rb = leiste.querySelector('[data-r="wart"]'); if(rb && !rb.querySelector('.bs-punkt')) rb.insertAdjacentHTML('beforeend', ' <span class="bs-punkt" style="background:#d97706;">' + erg.meld.length + '</span>'); } }); }
+  if(seiten.schalter){ seiten.schalter.innerHTML = bsSchalterHtml(); bsSchalterVerdrahten(seiten.schalter); }
   const start = String(LS.get('bs_reiter', '') || '');
   zeigen(offen ? 'ueb' : (BS_REITER.some(([k])=> k === start) ? start : 'ueb'));
 }
@@ -29637,7 +29661,7 @@ function ansichtEinstellungen(seite){
     ${betaHaftungHtml()}
     <div class="abschnitt" style="margin-top:20px;">
       <div class="trennlinie">Konto &amp; Abo</div>
-      ${kontoFest() ? '' : '<div class="einstellung-zeile"><input type="checkbox" id="chkKontoVorschau"' + (kontoAn() ? ' checked' : '') + '><div class="txt">Konto-Seite zum Ausprobieren<span class="hinweis">Zeigt „Konto“ ganz rechts in der Leiste: Guthaben, Abo, Statistik und Belege – noch mit Beispieldaten, ohne echte Zahlungen.</span></div></div>'}
+      ${''/* Konto-Seite zum Ausprobieren: jetzt in der Statistik, Reiter „Schalter“ (19.12.2026) */}
       <button type="button" class="btn-sekundaer" id="btnKontoOeffnen"${kontoAn() ? '' : ' hidden'}>Konto öffnen</button>
       ${kontoFest() && !betreiberAn() ? '' : '<button type="button" class="btn-sekundaer" id="btnBetreiberStatistik" style="margin-top:8px;">Statistik (nur Betreiber)</button>'}
     </div>
