@@ -127,7 +127,10 @@ function erstelleKern(deps) {
 
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
-  const codes = () => liste(env.ZUGANGSCODES);
+  // Wunsch 20.12.2026: Freischaltcodes in zwei Gruppen -- ZUGANGSCODES (Alpha, die ersten 50) und ZUGANGSCODES_LAUNCH (20 fuer die Launch)
+  const codesAlpha = () => liste(env.ZUGANGSCODES);
+  const codesLaunch = () => liste(env.ZUGANGSCODES_LAUNCH);
+  const codes = () => [...new Set(codesAlpha().concat(codesLaunch()))];
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
   const PRODUKTE = ['dienstdoc', 'notarztdoc'];
   const preise = (produkt) => produkt === 'notarztdoc'
@@ -744,7 +747,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -753,6 +756,8 @@ function erstelleKern(deps) {
     try {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
+      if (aktion === 'codes') return json(200, cors, await betreiberCodes());
+      if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
@@ -1955,6 +1960,26 @@ function erstelleKern(deps) {
     schalterCache = { t: jetzt(), w: neu };
     log('Globale Schalter geaendert');
     return { ok: true, schalter: neu };
+  }
+  // Wunsch 20.12.2026: Reiter „Codes“ in der Statistik -- alle Freischaltcodes je Gruppe, ob benutzt (Installation je
+  // Code-Pseudonym), ob einem Konto zugeordnet, und eine Notiz des Betreibers (z. B. wem gegeben). Nur mit Statistik-Schluessel.
+  async function betreiberCodes() {
+    const inst = {}, ck = {}, nz = {};
+    try { (await speicher().partition('installation')).forEach((x) => { let i = {}; try { i = JSON.parse(x.inhalt || '{}') || {}; } catch (_) {} inst[x.rowKey] = Object.assign({ tage: +x.betrag || 0 }, i); }); } catch (_) {}
+    try { (await speicher().partition('codekonto')).forEach((x) => { ck[x.rowKey] = true; }); } catch (_) {}
+    try { (await speicher().partition('codenotiz')).forEach((x) => { nz[x.rowKey] = String(x.text || ''); }); } catch (_) {}
+    const zeile = (c) => { const ps = sha('code|' + c).slice(0, 8), i = inst[ps] || null;
+      return { code: c, ps, notiz: nz[ps] || '', erst: i ? String(i.erst || '') : '', zuletzt: i ? String(i.zuletzt || '') : '', tage: i ? i.tage : 0, app: i ? String(i.app || '') : '', version: i ? String(i.version || '') : '', konto: !!ck[ps] }; };
+    const a = codesAlpha(), l = codesLaunch().filter((c) => !a.includes(c));
+    return { ok: true, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(zeile) }, { k: 'launch', name: 'Launch', codes: l.map(zeile) }] };
+  }
+  async function betreiberCodeNotiz(d) {
+    const ps = String(d.ps || '');
+    if (!/^[0-9a-f]{8}$/.test(ps) || !codes().some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
+    const text = String(d.text || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200).trim();
+    await speicher().loeschen('codenotiz', ps);
+    if (text) await speicher().anlegen({ partitionKey: 'codenotiz', rowKey: ps, art: 'codenotiz', betrag: 0, text, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    return { ok: true, ps, text };
   }
   async function betreiberNotiz(d) {
     const t = await kontoZurKennung(d.kennung);

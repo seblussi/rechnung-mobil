@@ -30,6 +30,20 @@ HERKUNFT="${1:-https://seblussi.github.io}"; case "$HERKUNFT" in https://*) ;; *
 echo
 echo "== LetterXpress-Weiterleitung einrichten (Azure, Frankfurt) =="
 echo
+# Wunsch 20.12.2026: jeder Lauf wird in ~/dienstdoc-einrichten.log mitgeschrieben; erste Frage: letztes Log anzeigen
+LOGDATEI="$HOME/dienstdoc-einrichten.log"
+if [ -s "$LOGDATEI" ]; then
+  read -r -p "Letztes Log anzeigen ($(date -r "$LOGDATEI" '+%d.%m.%Y %H:%M' 2>/dev/null || echo 'frueher'))? [j/N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in
+    j|J|ja|Ja|JA|y|Y)
+      echo; echo "----- letztes Log -----"; cat "$LOGDATEI"; echo "----- Ende des Logs -----"; echo
+      read -r -p "Jetzt trotzdem neu einrichten? [j/N]: " ein < /dev/tty || ein=""
+      case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) ;; *) echo "Gut - nichts geaendert."; return 0;; esac ;;
+  esac
+  mv -f "$LOGDATEI" "$LOGDATEI.vorher" 2>/dev/null || true
+fi
+exec > >(tee "$LOGDATEI") 2>&1
+echo "Lauf vom $(date '+%d.%m.%Y %H:%M')"
 
 if ! az account show >/dev/null 2>&1; then
   echo "Kein Azure-Abonnement gefunden."
@@ -202,7 +216,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="6f671e514bb7"
+CODE_STAND="6c2975d92a01"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -553,7 +567,10 @@ function erstelleKern(deps) {
 
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
-  const codes = () => liste(env.ZUGANGSCODES);
+  // Wunsch 20.12.2026: Freischaltcodes in zwei Gruppen -- ZUGANGSCODES (Alpha, die ersten 50) und ZUGANGSCODES_LAUNCH (20 fuer die Launch)
+  const codesAlpha = () => liste(env.ZUGANGSCODES);
+  const codesLaunch = () => liste(env.ZUGANGSCODES_LAUNCH);
+  const codes = () => [...new Set(codesAlpha().concat(codesLaunch()))];
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
   const PRODUKTE = ['dienstdoc', 'notarztdoc'];
   const preise = (produkt) => produkt === 'notarztdoc'
@@ -1170,7 +1187,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1179,6 +1196,8 @@ function erstelleKern(deps) {
     try {
       if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
+      if (aktion === 'codes') return json(200, cors, await betreiberCodes());
+      if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
@@ -2382,6 +2401,26 @@ function erstelleKern(deps) {
     log('Globale Schalter geaendert');
     return { ok: true, schalter: neu };
   }
+  // Wunsch 20.12.2026: Reiter „Codes“ in der Statistik -- alle Freischaltcodes je Gruppe, ob benutzt (Installation je
+  // Code-Pseudonym), ob einem Konto zugeordnet, und eine Notiz des Betreibers (z. B. wem gegeben). Nur mit Statistik-Schluessel.
+  async function betreiberCodes() {
+    const inst = {}, ck = {}, nz = {};
+    try { (await speicher().partition('installation')).forEach((x) => { let i = {}; try { i = JSON.parse(x.inhalt || '{}') || {}; } catch (_) {} inst[x.rowKey] = Object.assign({ tage: +x.betrag || 0 }, i); }); } catch (_) {}
+    try { (await speicher().partition('codekonto')).forEach((x) => { ck[x.rowKey] = true; }); } catch (_) {}
+    try { (await speicher().partition('codenotiz')).forEach((x) => { nz[x.rowKey] = String(x.text || ''); }); } catch (_) {}
+    const zeile = (c) => { const ps = sha('code|' + c).slice(0, 8), i = inst[ps] || null;
+      return { code: c, ps, notiz: nz[ps] || '', erst: i ? String(i.erst || '') : '', zuletzt: i ? String(i.zuletzt || '') : '', tage: i ? i.tage : 0, app: i ? String(i.app || '') : '', version: i ? String(i.version || '') : '', konto: !!ck[ps] }; };
+    const a = codesAlpha(), l = codesLaunch().filter((c) => !a.includes(c));
+    return { ok: true, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(zeile) }, { k: 'launch', name: 'Launch', codes: l.map(zeile) }] };
+  }
+  async function betreiberCodeNotiz(d) {
+    const ps = String(d.ps || '');
+    if (!/^[0-9a-f]{8}$/.test(ps) || !codes().some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
+    const text = String(d.text || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200).trim();
+    await speicher().loeschen('codenotiz', ps);
+    if (text) await speicher().anlegen({ partitionKey: 'codenotiz', rowKey: ps, art: 'codenotiz', betrag: 0, text, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    return { ok: true, ps, text };
+  }
   async function betreiberNotiz(d) {
     const t = await kontoZurKennung(d.kennung);
     if (t.fehler) return { ok: false, message: t.fehler };
@@ -2778,7 +2817,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '6f671e514bb7' };
+module.exports = { code: '6c2975d92a01' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2825,6 +2864,14 @@ if [ -z "$CODES" ]; then
   NEUER_CODE="w$(openssl rand -hex 2)-$(openssl rand -hex 2)-$(openssl rand -hex 2)"
   echo "   Zugangscode anlegen ..."
   az functionapp config appsettings set -g "$RG" -n "$APP" --settings "ZUGANGSCODES=$NEUER_CODE" -o none
+fi
+# Wunsch 20.12.2026: 20 Freischaltcodes fuer die Launch (Format l26-xxxx-xxxx: ein Konto je Code), einmalig.
+# Liste und Notizen (wem gegeben) stehen in der App unter Statistik > Codes.
+if [ -z "$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ZUGANGSCODES_LAUNCH'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)" ]; then
+  LCODES=""
+  for i in $(seq 1 20); do LCODES="${LCODES:+$LCODES,}l26-$(openssl rand -hex 2)-$(openssl rand -hex 2)"; done
+  echo "   20 Freischaltcodes fuer die Launch anlegen (in der App: Statistik > Codes) ..."
+  az functionapp config appsettings set -g "$RG" -n "$APP" --settings "ZUGANGSCODES_LAUNCH=$LCODES" -o none
 fi
 
 # ---------------------------------------------------------------------
