@@ -131,6 +131,18 @@ function erstelleKern(deps) {
   const codesAlpha = () => liste(env.ZUGANGSCODES);
   const codesLaunch = () => liste(env.ZUGANGSCODES_LAUNCH);
   const codes = () => [...new Set(codesAlpha().concat(codesLaunch()))];
+  // Wunsch 20.12.2026: neue Codes erzeugt der Betreiber in der App -- sie liegen im Speicher (Partition 'freicode'), nicht
+  // in den Azure-Einstellungen (die Funktion bekommt bewusst keine Schreibrechte auf ihre eigene Konfiguration).
+  let freiCache = { t: 0, l: [] };
+  async function codesTabelle() {
+    if (!speicherAn()) return [];
+    if (jetzt() - freiCache.t < 60000) return freiCache.l;
+    let l = freiCache.l;
+    try { l = (await speicher().partition('freicode')).map((x) => ({ code: String(x.code || ''), gruppe: x.gruppe === 'alpha' ? 'alpha' : 'launch', zeit: String(x.zeit || '') })).filter((x) => x.code); } catch (_) {}
+    freiCache = { t: jetzt(), l };
+    return l;
+  }
+  async function codesAlle() { return [...new Set(codes().concat((await codesTabelle()).map((x) => x.code)))]; }
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
   const PRODUKTE = ['dienstdoc', 'notarztdoc'];
   const preise = (produkt) => produkt === 'notarztdoc'
@@ -693,7 +705,7 @@ function erstelleKern(deps) {
         return json(200, corsKopf(herkunft), { weiterleitung: VERSION, code: CODE_STAND, methoden: METHODEN, zugangscode: codes().length > 0, konto: kontoBereit() });
       }
     }
-    const e = await eingang(request, context, '_zugang', codes());
+    const e = await eingang(request, context, '_zugang', await codesAlle());
     if (e.antwort) return e.antwort;
     const { cors, codePseudonym } = e;
     let { daten, text } = e;
@@ -747,19 +759,23 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : codes());
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog';
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle());
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
     if (e.aushang && !statistik && daten && daten.token) { const k0 = kontoId(daten.token); if (k0) await kontoCodeMerken(k0, e.codePseudonym); }
     try {
-      if (aktion === 'sperren') return json(200, cors, await betreiberSperren(daten || {}));
+      // Wunsch 20.12.2026: jede verändernde Betreiber-Aktion steht im Sicherheitsprotokoll und loest einen Push aus --
+      // wer den Statistik-Schluessel stiehlt, faellt sofort auf (dann Schluessel per Skript erneuern)
+      if (aktion === 'sperren') { const r = await betreiberSperren(daten || {}); if (r.ok) await betreiberMelden('Konto ' + (r.kennung || '') + (daten && daten.aufheben ? ' entsperrt' : ' gesperrt'), log); return json(200, cors, r); }
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
+      if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
+      if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
-      if (aktion === 'stufe') return json(200, cors, await betreiberStufe(daten || {}));
+      if (aktion === 'stufe') { const r = await betreiberStufe(daten || {}); if (r.ok) await betreiberMelden('Konto ' + r.kennung + ' auf ' + ((daten && daten.stufe) || 'automatisch') + ' gestellt', log); return json(200, cors, r); }
       if (aktion === 'widerspruch') return json(200, cors, await betreiberWiderspruch(daten || {}));
       if (aktion === 'push') return json(200, cors, await betreiberPush(daten || {}, log));
       if (aktion === 'schalter') return json(200, cors, await betreiberSchalter(daten || {}, log));
@@ -1958,7 +1974,7 @@ function erstelleKern(deps) {
     await speicher().loeschen('schalter', 'global');
     await speicher().anlegen({ partitionKey: 'schalter', rowKey: 'global', art: 'schalter', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(neu) });
     schalterCache = { t: jetzt(), w: neu };
-    log('Globale Schalter geaendert');
+    log('Globale Schalter geaendert'); await betreiberMelden('Globale Schalter geändert', log);
     return { ok: true, schalter: neu };
   }
   // Wunsch 20.12.2026: Reiter „Codes“ in der Statistik -- alle Freischaltcodes je Gruppe, ob benutzt (Installation je
@@ -1970,12 +1986,47 @@ function erstelleKern(deps) {
     try { (await speicher().partition('codenotiz')).forEach((x) => { nz[x.rowKey] = String(x.text || ''); }); } catch (_) {}
     const zeile = (c) => { const ps = sha('code|' + c).slice(0, 8), i = inst[ps] || null;
       return { code: c, ps, notiz: nz[ps] || '', erst: i ? String(i.erst || '') : '', zuletzt: i ? String(i.zuletzt || '') : '', tage: i ? i.tage : 0, app: i ? String(i.app || '') : '', version: i ? String(i.version || '') : '', konto: !!ck[ps] }; };
-    const a = codesAlpha(), l = codesLaunch().filter((c) => !a.includes(c));
-    return { ok: true, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(zeile) }, { k: 'launch', name: 'Launch', codes: l.map(zeile) }] };
+    const tab = await codesTabelle(), neuSet = new Set(tab.map((x) => x.code));
+    const a = [...new Set(codesAlpha().concat(tab.filter((x) => x.gruppe === 'alpha').map((x) => x.code)))];
+    const l = [...new Set(codesLaunch().concat(tab.filter((x) => x.gruppe === 'launch').map((x) => x.code)))].filter((c) => !a.includes(c));
+    const z2 = (c) => Object.assign(zeile(c), { inApp: neuSet.has(c) });
+    return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
+  }
+  const CODES_JE_TAG = 50;
+  const codesHeute = (tab) => { const h = new Date(jetzt()).toISOString().slice(0, 10); return tab.filter((x) => x.zeit.slice(0, 10) === h).length; };
+  async function betreiberCodesNeu(d, log) {
+    const anzahl = Math.floor(Number(d.anzahl)), gruppe = d.gruppe === 'alpha' ? 'alpha' : 'launch';
+    if (!(anzahl >= 1 && anzahl <= CODES_JE_TAG)) return { ok: false, message: 'Bitte 1 bis ' + CODES_JE_TAG + ' Codes.' };
+    freiCache.t = 0;
+    const tab = await codesTabelle(), heute = codesHeute(tab);
+    if (heute + anzahl > CODES_JE_TAG) return { ok: false, message: 'Höchstens ' + CODES_JE_TAG + ' neue Codes pro Tag (heute schon ' + heute + ').' };
+    const vorhanden = new Set(await codesAlle()), zeichen = 'abcdefghjkmnpqrstuvwxyz23456789', neu = [];
+    const teil = () => Array.from({ length: 4 }, () => zeichen[crypto.randomInt(zeichen.length)]).join('');
+    const vor = (gruppe === 'alpha' ? 'a' : 'l') + new Date(jetzt()).toISOString().slice(2, 4);
+    while (neu.length < anzahl) { const c = vor + '-' + teil() + '-' + teil(); if (!vorhanden.has(c)) { vorhanden.add(c); neu.push(c); } }
+    const zeit = new Date(jetzt()).toISOString();
+    for (const c of neu) await speicher().anlegen({ partitionKey: 'freicode', rowKey: sha('code|' + c).slice(0, 8), art: 'freicode', betrag: 0, code: c, gruppe, zeit, seiten: 0, ref: '', status: 'ok', test: false });
+    freiCache.t = 0;
+    await betreiberMelden(anzahl + ' neue Freischaltcodes (' + (gruppe === 'alpha' ? 'Alpha' : 'Launch') + ') erzeugt', log);
+    return { ok: true, codes: neu, gruppe };
+  }
+  // Wunsch 20.12.2026: das Einrichtungsskript legt sein (bereinigtes) Log hier ab -- Statistik > Wartung
+  async function betreiberSkriptlog() {
+    let e = null; try { e = (await speicher().partition('skriptlog')).find((x) => x.rowKey === 'letzter') || null; } catch (_) {}
+    if (!e) return { ok: true, log: null };
+    return { ok: true, log: { zeit: String(e.zeit || ''), rc: Number(e.rc) || 0, stand: String(e.stand || ''), text: String(e.text || '') } };
+  }
+  async function betreiberMelden(grund, log) {
+    try {
+      const zeit = new Date(jetzt()).toISOString();
+      await speicher().anlegen({ partitionKey: 'alarm', rowKey: zeit.replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(3).toString('hex'), art: 'alarm', betrag: 0, zeit, seiten: 0, ref: 'betreiber', grund: ('Betreiber: ' + grund).slice(0, 200), gesperrt: false, status: 'ok', test: false });
+      log('BETREIBER ' + grund);
+      await pushAnAlle('DienstDoc: Betreiber-Aktion', grund + ' – warst du das nicht, Statistik-Schlüssel per Skript erneuern.', log);
+    } catch (_) {}
   }
   async function betreiberCodeNotiz(d) {
     const ps = String(d.ps || '');
-    if (!/^[0-9a-f]{8}$/.test(ps) || !codes().some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
+    if (!/^[0-9a-f]{8}$/.test(ps) || !(await codesAlle()).some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
     const text = String(d.text || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 200).trim();
     await speicher().loeschen('codenotiz', ps);
     if (text) await speicher().anlegen({ partitionKey: 'codenotiz', rowKey: ps, art: 'codenotiz', betrag: 0, text, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });

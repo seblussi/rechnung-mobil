@@ -15,7 +15,7 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForTimeout(400);
   const dlg = await p.evaluate(()=> !!document.getElementById('bsSchluessel'));
   pr('5× auf die App-Version: Eingabe des Statistik-Schlüssels (Seite ' + kat + ')', dlg, kat);
-  await p.evaluate(()=>{ window.fetch = async (u, o)=> /konto\/codes/.test(String(u)) ? new Response(JSON.stringify({ ok: true, gruppen: [{ k: 'alpha', name: 'Alpha', codes: [{ code: 'abc-123', ps: '0123abcd', notiz: 'Kollege A', erst: '2026-12-01T10:00:00Z', zuletzt: '2026-12-18T10:00:00Z', app: 'alpha' }] }, { k: 'launch', name: 'Launch', codes: [{ code: 'l26-1a2b-3c4d', ps: '89abcdef', notiz: '', erst: '' }] }] }), { status: 200 }) : /konto\/code-notiz/.test(String(u)) ? (window._codeNotiz = JSON.parse(o.body), new Response(JSON.stringify({ ok: true }), { status: 200 })) : /konto\/statistik/.test(String(u)) ? new Response(JSON.stringify({ konten: 0, guthabenSumme: 0, monate: [], kontenDetail: [], alarme: [], stand: new Date().toISOString() }), { status: 200 }) : new Response('{}', { status: 200 });
+  await p.evaluate(()=>{ window.fetch = async (u, o)=> /konto\/codes-neu/.test(String(u)) ? new Response(JSON.stringify({ ok: true, codes: ['l26-abcd-efgh', 'l26-ijkm-npqr'], gruppe: 'launch' }), { status: 200 }) : /konto\/skriptlog/.test(String(u)) ? new Response(JSON.stringify({ ok: true, log: { zeit: '2026-12-20T10:00:00Z', rc: 0, stand: '6c2975d92a01', text: 'Lauf vom 20.12.2026 11:00\nFertig.' } }), { status: 200 }) : /konto\/codes/.test(String(u)) ? new Response(JSON.stringify({ ok: true, gruppen: [{ k: 'alpha', name: 'Alpha', codes: [{ code: 'abc-123', ps: '0123abcd', notiz: 'Kollege A', erst: '2026-12-01T10:00:00Z', zuletzt: '2026-12-18T10:00:00Z', app: 'alpha' }] }, { k: 'launch', name: 'Launch', codes: [{ code: 'l26-1a2b-3c4d', ps: '89abcdef', notiz: '', erst: '' }] }] }), { status: 200 }) : /konto\/code-notiz/.test(String(u)) ? (window._codeNotiz = JSON.parse(o.body), new Response(JSON.stringify({ ok: true }), { status: 200 })) : /konto\/statistik/.test(String(u)) ? new Response(JSON.stringify({ konten: 0, guthabenSumme: 0, monate: [], kontenDetail: [], alarme: [], stand: new Date().toISOString() }), { status: 200 }) : new Response('{}', { status: 200 });
     document.getElementById('bsSchluessel').value = 'stat-x'; [...document.querySelectorAll('.beta-overlay.aktiv button')].find((b)=> b.textContent === 'Anzeigen').click(); });
   await p.waitForTimeout(800);
   const nach = await p.evaluate(()=> ({ an: betreiberAn(), titel: document.getElementById('titel').textContent, nav: /Statistik/.test(document.body.innerText.split('\n').slice(-12).join(' ')) }));
@@ -32,5 +32,13 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=>{ const f = document.querySelector('[data-code-notiz="89abcdef"]'); f.value = 'Dr. B'; f.dispatchEvent(new Event('change')); }); await p.waitForTimeout(300);
   const gespeichert = await p.evaluate(()=> window._codeNotiz);
   pr('Reiter Codes: Alpha und Launch mit Textfeld je Code, Notiz wird gespeichert', cz.zeilen === 2 && cz.felder === 2 && /Alpha · 1 Code/.test(cz.t) && /Launch · 1 Code/.test(cz.t) && gespeichert && gespeichert.ps === '89abcdef' && gespeichert.text === 'Dr. B' && gespeichert.schluessel, { cz, gespeichert });
+  await p.evaluate(()=>{ document.getElementById('bsCnAnzahl').value = '2'; document.getElementById('bsCnLos').click(); }); await p.waitForTimeout(500);
+  await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /^Erzeugen$/.test(x.textContent.trim())); if(b) b.click(); }); await p.waitForTimeout(800);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_codes_neu.png' });
+  pr('Codes erzeugen: neue Codes werden angezeigt', await p.evaluate(()=> /l26-abcd-efgh/.test((document.getElementById('bsCnErgebnis') || {}).textContent || '')));
+  await p.evaluate(()=> document.querySelector('.bs-reiter [data-r="wart"]').click()); await p.waitForTimeout(400);
+  await p.evaluate(()=>{ const d = document.querySelector('.bs-skriptlog details'); if(d) d.open = true; }); await p.waitForTimeout(200);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_skriptlog.png' });
+  pr('Wartung: Letzter Skriptlauf mit Status und Code-Stand', await p.evaluate(()=>{ const b = document.querySelector('.bs-skriptlog'); return !!b && /durchgelaufen/.test(b.textContent) && /6c2975d92a01/.test(b.textContent) && /Fertig\./.test(b.textContent); }));
   await p.context().close();
 };
