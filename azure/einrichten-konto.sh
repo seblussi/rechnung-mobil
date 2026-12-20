@@ -190,7 +190,7 @@ fi
 
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
 for ns in Microsoft.Web Microsoft.Storage Microsoft.Insights Microsoft.KeyVault; do
-  az provider register --namespace "$ns" --wait >/dev/null
+  [ "$(az provider show -n "$ns" --query registrationState -o tsv 2>/dev/null | tr -d '\r')" = "Registered" ] || az provider register --namespace "$ns" --wait >/dev/null
 done
 
 echo "2/6 Ressourcengruppe $RG ..."
@@ -223,7 +223,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="300776e67fe3"
+CODE_STAND="1fa0c6971877"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -575,8 +575,10 @@ function erstelleKern(deps) {
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   // Wunsch 20.12.2026: Freischaltcodes in zwei Gruppen -- ZUGANGSCODES (Alpha, die ersten 50) und ZUGANGSCODES_LAUNCH (20 fuer die Launch)
-  const codesAlpha = () => liste(env.ZUGANGSCODES);
-  const codesLaunch = () => liste(env.ZUGANGSCODES_LAUNCH);
+  // 20.12.2026: in ZUGANGSCODES stehen vorne die 50 Alpha-Codes (a01-a50), dahinter die Aushang-Codes fuer die Launch
+  const ALPHA_ANZAHL = Math.max(0, parseInt(env.ZUGANGSCODES_ALPHA_ANZAHL || '50', 10) || 0);
+  const codesAlpha = () => liste(env.ZUGANGSCODES).slice(0, ALPHA_ANZAHL);
+  const codesLaunch = () => liste(env.ZUGANGSCODES).slice(ALPHA_ANZAHL).concat(liste(env.ZUGANGSCODES_LAUNCH));
   const codes = () => [...new Set(codesAlpha().concat(codesLaunch()))];
   // Wunsch 20.12.2026: neue Codes erzeugt der Betreiber in der App -- sie liegen im Speicher (Partition 'freicode'), nicht
   // in den Azure-Einstellungen (die Funktion bekommt bewusst keine Schreibrechte auf ihre eigene Konfiguration).
@@ -588,6 +590,16 @@ function erstelleKern(deps) {
     try { l = (await speicher().partition('freicode')).map((x) => ({ code: String(x.code || ''), gruppe: x.gruppe === 'alpha' ? 'alpha' : 'launch', zeit: String(x.zeit || '') })).filter((x) => x.code); } catch (_) {}
     freiCache = { t: jetzt(), l };
     return l;
+  }
+  const CODE_ENTZOGEN_TEXT = 'Freischaltcode abgelaufen oder entzogen. Die App läuft nur noch zum Ansehen und Exportieren. Bitte wende dich an den Support.';
+  let entzogenCache = { t: 0, s: new Set() };
+  async function codesEntzogen() {
+    if (!speicherAn()) return new Set();
+    if (jetzt() - entzogenCache.t < 60000) return entzogenCache.s;
+    let st = entzogenCache.s;
+    try { st = new Set((await speicher().partition('codeentzug')).map((x) => x.rowKey)); } catch (_) {}
+    entzogenCache = { t: jetzt(), s: st };
+    return st;
   }
   async function codesAlle() { return [...new Set(codes().concat((await codesTabelle()).map((x) => x.code)))]; }
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
@@ -713,7 +725,7 @@ function erstelleKern(deps) {
   async function kontoCodeMerken(kid, ps) {
     try { if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) await speicher().anlegen({ partitionKey: 'kontocode', rowKey: kid, art: 'kontocode', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false }); } catch (_) {}
   }
-  async function eingang(request, context, geheimFeld, geheimListe) {
+  async function eingang(request, context, geheimFeld, geheimListe, opt) {
     const herkunft = request.headers.get('origin') || '';
     const cors = corsKopf(herkunft);
     if (request.method === 'OPTIONS') return { antwort: { status: 204, headers: cors } };
@@ -734,6 +746,8 @@ function erstelleKern(deps) {
     FEHL.delete(id);
     delete daten[geheimFeld];
     const ps = sha('code|' + c).slice(0, 8);
+    // Wunsch 20.12.2026: entzogener Code -> nur noch Lesen (die App schaltet in den Nur-Lesen-Modus); nur 'stand' bleibt erlaubt
+    if (geheimFeld === '_zugang' && (await codesEntzogen()).has(ps) && !(opt && opt.entzogenOk)) return { antwort: json(403, cors, { status: 403, message: CODE_ENTZOGEN_TEXT, entzogen: true }) };
     const kidCode = daten && typeof daten === 'object' ? kontoId(daten.token || daten._konto || daten._kontoSchluessel) : '';
     const geraet = daten && typeof daten === 'object' && /^[0-9a-f]{16}$/.test(String(daten._geraet || '')) ? String(daten._geraet) : '';
     if (daten && typeof daten === 'object') { delete daten._geraet; delete daten._kontoSchluessel; }
@@ -1121,8 +1135,20 @@ function erstelleKern(deps) {
     if (log) log('Dependabot: ' + d.repos.map((r) => r.repo + ' ' + r.warnungen.length + '/' + r.vorschlaege.length).join(', '));
     depCache = { t: jetzt(), d }; return d;
   }
+  // Wunsch 20.12.2026: SheetJS veroeffentlicht nur noch auf cdn.sheetjs.com -- neueste Version dort abfragen (12 h gemerkt)
+  let sheetjsCache = { t: 0, v: '' };
+  async function sheetjsNeueste() {
+    if (sheetjsCache.v && jetzt() - sheetjsCache.t < 12 * 3600000) return sheetjsCache.v;
+    try {
+      const st = new AbortController(), t = setTimeout(() => st.abort(), 5000);
+      const r = await holeFetch()('https://cdn.sheetjs.com/xlsx-latest/package/package.json', { signal: st.signal }); clearTimeout(t);
+      const v = r.ok ? String(((await r.json()) || {}).version || '') : '';
+      if (/^\d+\.\d+\.\d+$/.test(v)) sheetjsCache = { t: jetzt(), v };
+    } catch (_) {}
+    return sheetjsCache.v;
+  }
   async function serverInfo() {
-    const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '' };
+    const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '', sheetjs: await sheetjsNeueste() };
     try {
       const std = await tlsVersuch('api.letterxpress.de', {});
       const hyb = await tlsVersuch('api.letterxpress.de', { ecdhCurve: 'X25519MLKEM768', minVersion: 'TLSv1.3' });
@@ -1206,8 +1232,8 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle());
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen';
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
@@ -1220,6 +1246,7 @@ function erstelleKern(deps) {
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
       if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
+      if (aktion === 'code-entziehen') return json(200, cors, await betreiberCodeEntziehen(daten || {}, log));
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') { const r = await betreiberStufe(daten || {}); if (r.ok) await betreiberMelden('Konto ' + r.kennung + ' auf ' + ((daten && daten.stufe) || 'automatisch') + ' gestellt', log); return json(200, cors, r); }
@@ -2436,7 +2463,8 @@ function erstelleKern(deps) {
     const tab = await codesTabelle(), neuSet = new Set(tab.map((x) => x.code));
     const a = [...new Set(codesAlpha().concat(tab.filter((x) => x.gruppe === 'alpha').map((x) => x.code)))];
     const l = [...new Set(codesLaunch().concat(tab.filter((x) => x.gruppe === 'launch').map((x) => x.code)))].filter((c) => !a.includes(c));
-    const z2 = (c) => Object.assign(zeile(c), { inApp: neuSet.has(c) });
+    const ent = await codesEntzogen();
+    const z2 = (c) => { const z = zeile(c); return Object.assign(z, { inApp: neuSet.has(c), entzogen: ent.has(z.ps) }); };
     return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
   }
   const CODES_JE_TAG = 50;
@@ -2456,6 +2484,15 @@ function erstelleKern(deps) {
     freiCache.t = 0;
     await betreiberMelden(anzahl + ' neue Freischaltcodes (' + (gruppe === 'alpha' ? 'Alpha' : 'Launch') + ') erzeugt', log);
     return { ok: true, codes: neu, gruppe };
+  }
+  async function betreiberCodeEntziehen(d, log) {
+    const ps = String(d.ps || ''), auf = !!d.aufheben;
+    if (!/^[0-9a-f]{8}$/.test(ps) || !(await codesAlle()).some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
+    await speicher().loeschen('codeentzug', ps);
+    if (!auf) await speicher().anlegen({ partitionKey: 'codeentzug', rowKey: ps, art: 'codeentzug', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    entzogenCache.t = 0;
+    await betreiberMelden('Freischaltcode ' + ps + (auf ? ' wieder freigegeben' : ' entzogen'), log);
+    return { ok: true, ps, entzogen: !auf };
   }
   // Wunsch 20.12.2026: das Einrichtungsskript legt sein (bereinigtes) Log hier ab -- Statistik > Wartung
   async function betreiberSkriptlog() {
@@ -2875,7 +2912,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '300776e67fe3' };
+module.exports = { code: '1fa0c6971877' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -2948,7 +2985,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   KV="$(az keyvault list -g "$RG" --query "[?starts_with(name,'dd-geheim-')].name | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
   if [ -z "$KV" ]; then
     KV="dd-geheim-$(openssl rand -hex 4)"
-    az provider register --namespace Microsoft.KeyVault --wait -o none 2>/dev/null || true
+    [ "$(az provider show -n Microsoft.KeyVault --query registrationState -o tsv 2>/dev/null | tr -d '\r')" = "Registered" ] || az provider register --namespace Microsoft.KeyVault --wait -o none 2>/dev/null || true
     if KVF="$(az keyvault create -g "$RG" -n "$KV" -l "$ORT" --enable-rbac-authorization false --retention-days 7 -o none 2>&1)"; then
       echo "   Key Vault $KV angelegt (Geheimnisse der Weiterleitung)."
     else KV=""; echo "   Hinweis: Key Vault konnte nicht angelegt werden – Geheimnisse bleiben in den Einstellungen der Funktion."; echo "   Grund: $(printf '%s' "$KVF" | head -3)"; fi
@@ -3023,32 +3060,35 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   frage PAYPAL_CLIENT_ID "PayPal Client-ID (developer.paypal.com > Apps & Credentials)" 0
   frage PAYPAL_GEHEIM "PayPal Secret" 1
   frage PAYPAL_MODUS "PayPal-Modus (sandbox zum Ausprobieren oder live)" 0 sandbox
-  while [ -n "$(einst LXP_BENUTZER)" ] && ! lxp_ok "$(einst LXP_BENUTZER)" "$(einst LXP_APIKEY)"; do
-    echo "   LetterXpress lehnt Benutzername oder API-Key ab (Gross-/Kleinschreibung, Leerzeichen?)."
-    read -r -p "   LetterXpress-Benutzername erneut [Enter = behalten]: " ein < /dev/tty
-    ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"; [ -n "$ein" ] && setzen LXP_BENUTZER "$ein"
-    read -r -s -p "   LetterXpress-API-Key erneut: " ein < /dev/tty; echo
-    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; [ -n "$ein" ] && setzen LXP_APIKEY "$ein"
-  done
-  [ -n "$(einst LXP_BENUTZER)" ] && echo "   LetterXpress-Zugang geprueft: ok."
-  while [ -n "$(einst STRIPE_GEHEIM)" ] && ! stripe_ok "$(einst STRIPE_GEHEIM)"; do
-    echo "   Stripe lehnt den Secret Key ab (falsch oder unvollstaendig kopiert?)."
-    echo "   Tipp: auf dashboard.stripe.com/apikeys den Schluessel anklicken (kopiert ihn ganz) und hier einfuegen."
-    read -r -s -p "   Stripe Secret Key erneut [Enter = Stripe weglassen]: " ein < /dev/tty; echo
-    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
-    if [ -z "$ein" ]; then loeschen STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM STRIPE_WEBHOOK_FUER; else echo "   (${#ein} Zeichen erhalten)"; setzen STRIPE_GEHEIM "$ein"; fi
-  done
-  [ -n "$(einst STRIPE_GEHEIM)" ] && echo "   Stripe-Schluessel geprueft: ok."
-  while [ -n "$(einst PAYPAL_CLIENT_ID)" ] && ! paypal_ok "$(einst PAYPAL_CLIENT_ID)" "$(einst PAYPAL_GEHEIM)"; do
-    echo "   PayPal lehnt Client-ID/Secret ab (falsch kopiert oder Modus sandbox/live vertauscht?)."
-    read -r -p "   PayPal Client-ID erneut [Enter = PayPal weglassen]: " ein < /dev/tty
-    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
-    if [ -z "$ein" ]; then loeschen PAYPAL_CLIENT_ID PAYPAL_GEHEIM PAYPAL_WEBHOOK_ID PAYPAL_WEBHOOK_FUER; break; fi
-    setzen PAYPAL_CLIENT_ID "$ein"
-    read -r -s -p "   PayPal Secret erneut: " ein < /dev/tty; echo
-    ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; setzen PAYPAL_GEHEIM "$ein"
-  done
-  [ -n "$(einst PAYPAL_CLIENT_ID)" ] && echo "   PayPal-Zugang geprueft: ok."
+  # Wunsch 20.12.2026: Verbindungstests (LetterXpress, Stripe, PayPal) nur, wenn Zugaenge geaendert wurden -- schneller
+  if [ "$AENDERN" = "1" ]; then
+    while [ -n "$(einst LXP_BENUTZER)" ] && ! lxp_ok "$(einst LXP_BENUTZER)" "$(einst LXP_APIKEY)"; do
+      echo "   LetterXpress lehnt Benutzername oder API-Key ab (Gross-/Kleinschreibung, Leerzeichen?)."
+      read -r -p "   LetterXpress-Benutzername erneut [Enter = behalten]: " ein < /dev/tty
+      ein="$(printf '%s' "$ein" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"; [ -n "$ein" ] && setzen LXP_BENUTZER "$ein"
+      read -r -s -p "   LetterXpress-API-Key erneut: " ein < /dev/tty; echo
+      ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; [ -n "$ein" ] && setzen LXP_APIKEY "$ein"
+    done
+    [ -n "$(einst LXP_BENUTZER)" ] && echo "   LetterXpress-Zugang geprueft: ok."
+    while [ -n "$(einst STRIPE_GEHEIM)" ] && ! stripe_ok "$(einst STRIPE_GEHEIM)"; do
+      echo "   Stripe lehnt den Secret Key ab (falsch oder unvollstaendig kopiert?)."
+      echo "   Tipp: auf dashboard.stripe.com/apikeys den Schluessel anklicken (kopiert ihn ganz) und hier einfuegen."
+      read -r -s -p "   Stripe Secret Key erneut [Enter = Stripe weglassen]: " ein < /dev/tty; echo
+      ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
+      if [ -z "$ein" ]; then loeschen STRIPE_GEHEIM STRIPE_WEBHOOK_GEHEIM STRIPE_WEBHOOK_FUER; else echo "   (${#ein} Zeichen erhalten)"; setzen STRIPE_GEHEIM "$ein"; fi
+    done
+    [ -n "$(einst STRIPE_GEHEIM)" ] && echo "   Stripe-Schluessel geprueft: ok."
+    while [ -n "$(einst PAYPAL_CLIENT_ID)" ] && ! paypal_ok "$(einst PAYPAL_CLIENT_ID)" "$(einst PAYPAL_GEHEIM)"; do
+      echo "   PayPal lehnt Client-ID/Secret ab (falsch kopiert oder Modus sandbox/live vertauscht?)."
+      read -r -p "   PayPal Client-ID erneut [Enter = PayPal weglassen]: " ein < /dev/tty
+      ein="$(printf '%s' "$ein" | tr -d '[:space:]')"
+      if [ -z "$ein" ]; then loeschen PAYPAL_CLIENT_ID PAYPAL_GEHEIM PAYPAL_WEBHOOK_ID PAYPAL_WEBHOOK_FUER; break; fi
+      setzen PAYPAL_CLIENT_ID "$ein"
+      read -r -s -p "   PayPal Secret erneut: " ein < /dev/tty; echo
+      ein="$(printf '%s' "$ein" | tr -d '[:space:]')"; echo "   (${#ein} Zeichen erhalten)"; setzen PAYPAL_GEHEIM "$ein"
+    done
+    [ -n "$(einst PAYPAL_CLIENT_ID)" ] && echo "   PayPal-Zugang geprueft: ok."
+  else echo "   Zugaenge unveraendert - Verbindungstests uebersprungen (LetterXpress, Stripe, PayPal)."; fi
   frage PREIS_BRIEF_CENT "Preis je Brief inkl. 1 Seite in Cent" 0 150
   frage PREIS_SEITE_CENT "Preis je weitere Seite in Cent" 0 10
   frage PREIS_BRIEF_NOTARZT_CENT "NotarztDoc: Festpreis je Brief in Cent (keine Extraseiten)" 0 499
@@ -3133,14 +3173,24 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   GH_VORAB=""
   # Azure Maps fuer Adresssuche und Routen (Wunsch 18.12.2026): Datenhaltung EU, Schluessel nur hier in der Weiterleitung.
   if [ -z "$(einst AZURE_MAPS_SCHLUESSEL)" ]; then
-    az provider register --namespace Microsoft.Maps --wait -o none 2>/dev/null || true
+    [ "$(az provider show -n Microsoft.Maps --query registrationState -o tsv 2>/dev/null | tr -d '\r')" = "Registered" ] || az provider register --namespace Microsoft.Maps --wait -o none 2>/dev/null || true
+    # Fix 20.12.2026: Azure Maps gibt es nicht in Frankfurt; die Richtlinie „Nur Rechenzentrum Frankfurt“ der Haupt-
+    # Ressourcengruppe blockierte das Anlegen. Maps kommt deshalb in eine eigene Gruppe mit der Regel „nur Westeuropa“ (EU).
+    MAPS_RG="${RG}-karten"
     MAPS_NAME="$(az maps account list -g "$RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "$MAPS_NAME" ]; then MAPS_RG="$RG"; else
+      az group create -n "$MAPS_RG" -l westeurope -o none
+      az policy assignment create -n nur-westeuropa --display-name "Nur Rechenzentrum Westeuropa (Azure Maps)" \
+        --policy e56962a6-4747-49cd-b67b-bf8b01975c4c --scope "$(az group show -n "$MAPS_RG" --query id -o tsv | tr -d '\r')" \
+        --params '{"listOfAllowedLocations":{"value":["westeurope"]}}' -o none 2>/dev/null || true
+      MAPS_NAME="$(az maps account list -g "$MAPS_RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
+    fi
     if [ -z "$MAPS_NAME" ]; then
       MAPS_NAME="karten-$(openssl rand -hex 4)"
-      MAPSF="$(az maps account create -g "$RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>&1)" || { MAPS_NAME=""; echo "   Grund (Azure Maps): $(printf '%s' "$MAPSF" | grep -v '^ *$' | grep -vi 'WARNING\|License (\|Privacy Statement' | head -4)"; }
+      MAPSF="$(az maps account create -g "$MAPS_RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>&1)" || { MAPS_NAME=""; echo "   Grund (Azure Maps): $(printf '%s' "$MAPSF" | grep -iE 'error|code|message|disallow|polic|quota|not (allowed|available|supported)' | head -4)"; }
     fi
-    MAPS_KEY=""; [ -n "$MAPS_NAME" ] && MAPS_KEY="$(az maps account keys list -g "$RG" -n "$MAPS_NAME" --query primaryKey -o tsv 2>/dev/null | tr -d '\r' || true)"
-    if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Adresssuche und Routen ueber die Weiterleitung, Datenhaltung EU)."
+    MAPS_KEY=""; [ -n "$MAPS_NAME" ] && MAPS_KEY="$(az maps account keys list -g "$MAPS_RG" -n "$MAPS_NAME" --query primaryKey -o tsv 2>/dev/null | tr -d '\r' || true)"
+    if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Westeuropa, Ressourcengruppe $MAPS_RG; Adresssuche und Routen ueber die Weiterleitung)."
     else echo "   Hinweis: Azure Maps konnte nicht angelegt werden – die Adresssuche laeuft weiter ueber OpenStreetMap."; fi
   fi
 else

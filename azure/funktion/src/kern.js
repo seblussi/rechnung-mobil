@@ -128,8 +128,10 @@ function erstelleKern(deps) {
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
   const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
   // Wunsch 20.12.2026: Freischaltcodes in zwei Gruppen -- ZUGANGSCODES (Alpha, die ersten 50) und ZUGANGSCODES_LAUNCH (20 fuer die Launch)
-  const codesAlpha = () => liste(env.ZUGANGSCODES);
-  const codesLaunch = () => liste(env.ZUGANGSCODES_LAUNCH);
+  // 20.12.2026: in ZUGANGSCODES stehen vorne die 50 Alpha-Codes (a01-a50), dahinter die Aushang-Codes fuer die Launch
+  const ALPHA_ANZAHL = Math.max(0, parseInt(env.ZUGANGSCODES_ALPHA_ANZAHL || '50', 10) || 0);
+  const codesAlpha = () => liste(env.ZUGANGSCODES).slice(0, ALPHA_ANZAHL);
+  const codesLaunch = () => liste(env.ZUGANGSCODES).slice(ALPHA_ANZAHL).concat(liste(env.ZUGANGSCODES_LAUNCH));
   const codes = () => [...new Set(codesAlpha().concat(codesLaunch()))];
   // Wunsch 20.12.2026: neue Codes erzeugt der Betreiber in der App -- sie liegen im Speicher (Partition 'freicode'), nicht
   // in den Azure-Einstellungen (die Funktion bekommt bewusst keine Schreibrechte auf ihre eigene Konfiguration).
@@ -141,6 +143,16 @@ function erstelleKern(deps) {
     try { l = (await speicher().partition('freicode')).map((x) => ({ code: String(x.code || ''), gruppe: x.gruppe === 'alpha' ? 'alpha' : 'launch', zeit: String(x.zeit || '') })).filter((x) => x.code); } catch (_) {}
     freiCache = { t: jetzt(), l };
     return l;
+  }
+  const CODE_ENTZOGEN_TEXT = 'Freischaltcode abgelaufen oder entzogen. Die App läuft nur noch zum Ansehen und Exportieren. Bitte wende dich an den Support.';
+  let entzogenCache = { t: 0, s: new Set() };
+  async function codesEntzogen() {
+    if (!speicherAn()) return new Set();
+    if (jetzt() - entzogenCache.t < 60000) return entzogenCache.s;
+    let st = entzogenCache.s;
+    try { st = new Set((await speicher().partition('codeentzug')).map((x) => x.rowKey)); } catch (_) {}
+    entzogenCache = { t: jetzt(), s: st };
+    return st;
   }
   async function codesAlle() { return [...new Set(codes().concat((await codesTabelle()).map((x) => x.code)))]; }
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
@@ -266,7 +278,7 @@ function erstelleKern(deps) {
   async function kontoCodeMerken(kid, ps) {
     try { if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) await speicher().anlegen({ partitionKey: 'kontocode', rowKey: kid, art: 'kontocode', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false }); } catch (_) {}
   }
-  async function eingang(request, context, geheimFeld, geheimListe) {
+  async function eingang(request, context, geheimFeld, geheimListe, opt) {
     const herkunft = request.headers.get('origin') || '';
     const cors = corsKopf(herkunft);
     if (request.method === 'OPTIONS') return { antwort: { status: 204, headers: cors } };
@@ -287,6 +299,8 @@ function erstelleKern(deps) {
     FEHL.delete(id);
     delete daten[geheimFeld];
     const ps = sha('code|' + c).slice(0, 8);
+    // Wunsch 20.12.2026: entzogener Code -> nur noch Lesen (die App schaltet in den Nur-Lesen-Modus); nur 'stand' bleibt erlaubt
+    if (geheimFeld === '_zugang' && (await codesEntzogen()).has(ps) && !(opt && opt.entzogenOk)) return { antwort: json(403, cors, { status: 403, message: CODE_ENTZOGEN_TEXT, entzogen: true }) };
     const kidCode = daten && typeof daten === 'object' ? kontoId(daten.token || daten._konto || daten._kontoSchluessel) : '';
     const geraet = daten && typeof daten === 'object' && /^[0-9a-f]{16}$/.test(String(daten._geraet || '')) ? String(daten._geraet) : '';
     if (daten && typeof daten === 'object') { delete daten._geraet; delete daten._kontoSchluessel; }
@@ -674,8 +688,20 @@ function erstelleKern(deps) {
     if (log) log('Dependabot: ' + d.repos.map((r) => r.repo + ' ' + r.warnungen.length + '/' + r.vorschlaege.length).join(', '));
     depCache = { t: jetzt(), d }; return d;
   }
+  // Wunsch 20.12.2026: SheetJS veroeffentlicht nur noch auf cdn.sheetjs.com -- neueste Version dort abfragen (12 h gemerkt)
+  let sheetjsCache = { t: 0, v: '' };
+  async function sheetjsNeueste() {
+    if (sheetjsCache.v && jetzt() - sheetjsCache.t < 12 * 3600000) return sheetjsCache.v;
+    try {
+      const st = new AbortController(), t = setTimeout(() => st.abort(), 5000);
+      const r = await holeFetch()('https://cdn.sheetjs.com/xlsx-latest/package/package.json', { signal: st.signal }); clearTimeout(t);
+      const v = r.ok ? String(((await r.json()) || {}).version || '') : '';
+      if (/^\d+\.\d+\.\d+$/.test(v)) sheetjsCache = { t: jetzt(), v };
+    } catch (_) {}
+    return sheetjsCache.v;
+  }
   async function serverInfo() {
-    const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '' };
+    const info = { node: process.version, openssl: (process.versions && process.versions.openssl) || '', sheetjs: await sheetjsNeueste() };
     try {
       const std = await tlsVersuch('api.letterxpress.de', {});
       const hyb = await tlsVersuch('api.letterxpress.de', { ecdhCurve: 'X25519MLKEM768', minVersion: 'TLSv1.3' });
@@ -759,8 +785,8 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle());
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen';
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
@@ -773,6 +799,7 @@ function erstelleKern(deps) {
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
       if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
+      if (aktion === 'code-entziehen') return json(200, cors, await betreiberCodeEntziehen(daten || {}, log));
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') { const r = await betreiberStufe(daten || {}); if (r.ok) await betreiberMelden('Konto ' + r.kennung + ' auf ' + ((daten && daten.stufe) || 'automatisch') + ' gestellt', log); return json(200, cors, r); }
@@ -1989,7 +2016,8 @@ function erstelleKern(deps) {
     const tab = await codesTabelle(), neuSet = new Set(tab.map((x) => x.code));
     const a = [...new Set(codesAlpha().concat(tab.filter((x) => x.gruppe === 'alpha').map((x) => x.code)))];
     const l = [...new Set(codesLaunch().concat(tab.filter((x) => x.gruppe === 'launch').map((x) => x.code)))].filter((c) => !a.includes(c));
-    const z2 = (c) => Object.assign(zeile(c), { inApp: neuSet.has(c) });
+    const ent = await codesEntzogen();
+    const z2 = (c) => { const z = zeile(c); return Object.assign(z, { inApp: neuSet.has(c), entzogen: ent.has(z.ps) }); };
     return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
   }
   const CODES_JE_TAG = 50;
@@ -2009,6 +2037,15 @@ function erstelleKern(deps) {
     freiCache.t = 0;
     await betreiberMelden(anzahl + ' neue Freischaltcodes (' + (gruppe === 'alpha' ? 'Alpha' : 'Launch') + ') erzeugt', log);
     return { ok: true, codes: neu, gruppe };
+  }
+  async function betreiberCodeEntziehen(d, log) {
+    const ps = String(d.ps || ''), auf = !!d.aufheben;
+    if (!/^[0-9a-f]{8}$/.test(ps) || !(await codesAlle()).some((c) => sha('code|' + c).slice(0, 8) === ps)) return { ok: false, message: 'Unbekannter Code.' };
+    await speicher().loeschen('codeentzug', ps);
+    if (!auf) await speicher().anlegen({ partitionKey: 'codeentzug', rowKey: ps, art: 'codeentzug', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    entzogenCache.t = 0;
+    await betreiberMelden('Freischaltcode ' + ps + (auf ? ' wieder freigegeben' : ' entzogen'), log);
+    return { ok: true, ps, entzogen: !auf };
   }
   // Wunsch 20.12.2026: das Einrichtungsskript legt sein (bereinigtes) Log hier ab -- Statistik > Wartung
   async function betreiberSkriptlog() {
