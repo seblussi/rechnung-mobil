@@ -39,6 +39,9 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.evaluate(()=> document.querySelector('.bs-reiter [data-r="wart"]').click()); await p.waitForTimeout(400);
   await p.evaluate(()=>{ const d = document.querySelector('.bs-skriptlog details'); if(d) d.open = true; }); await p.waitForTimeout(200);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_skriptlog.png' });
+  const fehlerSl = []; p.on('pageerror', (e)=> fehlerSl.push(e.message));
+  const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(()=> null), p.evaluate(()=> document.getElementById('bsSlExport').click())]);
+  pr('Wartung: Log exportieren lädt eine Textdatei', !!dl && /^Skriptlauf_.*\.txt$/.test(dl.suggestedFilename()), { datei: dl && dl.suggestedFilename(), fehlerSl });
   pr('Wartung: Letzter Skriptlauf mit Status und Code-Stand', await p.evaluate(()=>{ const b = document.querySelector('.bs-skriptlog'); return !!b && /durchgelaufen/.test(b.textContent) && /6c2975d92a01/.test(b.textContent) && /Fertig\./.test(b.textContent); }));
   await p.context().close();
 };
