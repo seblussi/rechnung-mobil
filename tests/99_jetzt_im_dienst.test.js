@@ -12,7 +12,8 @@ module.exports = async ({ browser, basis, pr })=>{
     try{ gkvEntwurf = null; }catch(_){}
     ansichtMaske('ls'); ergebnis.lsOhne = [document.getElementById('txtDatumExcel').value, document.getElementById('txtZeitLS').value];
     try{ maskenEntwuerfe.ls = null; maskenEntwuerfe.pt = null; }catch(_){}
-    LS.set('live_dienst', { datum: iso, von: hm(vonD), bis: hm(bisD), art: 'fahrdienst' });
+    // kurz nach/vor Mitternacht nicht ueber den Tag hinaus (sonst schlug der Test zwischen 0 und 1 Uhr fehl)
+    LS.set('live_dienst', { datum: iso, von: vonD.getDate() === j.getDate() ? hm(vonD) : '00:00', bis: bisD.getDate() === j.getDate() ? hm(bisD) : '23:59', art: 'fahrdienst' });
     ergebnis.imDienst = jetztImDienst();
     ansichtGkv(); ergebnis.gkvMit = [document.getElementById('gkvDatum').value, document.getElementById('gkvZeit') ? document.getElementById('gkvZeit').value : '?'];
     try{ gkvEntwurf = null; }catch(_){}
