@@ -223,7 +223,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="1fa0c6971877"
+CODE_STAND="6718f934fcb0"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -587,7 +587,7 @@ function erstelleKern(deps) {
     if (!speicherAn()) return [];
     if (jetzt() - freiCache.t < 60000) return freiCache.l;
     let l = freiCache.l;
-    try { l = (await speicher().partition('freicode')).map((x) => ({ code: String(x.code || ''), gruppe: x.gruppe === 'alpha' ? 'alpha' : 'launch', zeit: String(x.zeit || '') })).filter((x) => x.code); } catch (_) {}
+    try { l = (await speicher().partition('freicode')).map((x) => ({ code: String(x.code || ''), gruppe: x.gruppe === 'alpha' ? 'alpha' : 'launch', charge: String(x.charge || ''), zeit: String(x.zeit || '') })).filter((x) => x.code); } catch (_) {}
     freiCache = { t: jetzt(), l };
     return l;
   }
@@ -601,6 +601,29 @@ function erstelleKern(deps) {
     entzogenCache = { t: jetzt(), s: st };
     return st;
   }
+  // Wunsch 20.12.2026: Chargen -- jede Erzeugung ist eine Charge mit eigenen Einstellungen (Freibriefe, gueltig bis,
+  // Pro gratis fuer X Monate, App). Die Codes aus den Azure-Einstellungen bilden die Chargen 'alpha' und 'aushang'.
+  const CHARGE_STANDARD = { alpha: { name: 'Alpha (Start)', gruppe: 'alpha' }, aushang: { name: 'Aushang', gruppe: 'launch' } };
+  const chargeNormal = (id, x) => { x = x || {}; const d = CHARGE_STANDARD[id] || {};
+    const fb = x.freibriefe === '' || x.freibriefe === null || x.freibriefe === undefined ? null : Math.max(0, Math.min(50, ganz(x.freibriefe, 0)));
+    return { id, name: String(x.name || d.name || id).slice(0, 40), gruppe: (x.gruppe || d.gruppe) === 'alpha' ? 'alpha' : 'launch', freibriefe: fb,
+      bis: /^\d{4}-\d{2}-\d{2}$/.test(String(x.bis || '')) ? String(x.bis) : '', proMonate: Math.max(0, Math.min(24, ganz(x.proMonate, 0))),
+      app: x.app === 'alpha' || x.app === 'launch' ? x.app : 'beide', zeit: String(x.zeit || '') }; };
+  let chargeCache = { t: 0, k: null };
+  async function chargeKarte() {
+    if (chargeCache.k && jetzt() - chargeCache.t < 60000) return chargeCache.k;
+    const einst = {}; try { if (speicherAn()) (await speicher().partition('charge')).forEach((x) => { let i = {}; try { i = JSON.parse(x.inhalt || '{}') || {}; } catch (_) {} einst[x.rowKey] = Object.assign({ zeit: x.zeit }, i); }); } catch (_) {}
+    const chargen = {}, psCharge = {}, codesJe = {};
+    const dazu = (id, c) => { if (!chargen[id]) chargen[id] = chargeNormal(id, einst[id]); const ps = sha('code|' + c).slice(0, 8); psCharge[ps] = id; (codesJe[id] = codesJe[id] || []).push(c); };
+    codesAlpha().forEach((c) => dazu('alpha', c));
+    codesLaunch().forEach((c) => { if (!codesAlpha().includes(c)) dazu('aushang', c); });
+    (await codesTabelle()).forEach((x) => dazu(x.charge || (x.gruppe === 'alpha' ? 'alpha' : 'aushang'), x.code));
+    Object.keys(einst).forEach((id) => { if (!chargen[id]) chargen[id] = chargeNormal(id, einst[id]); });
+    chargeCache = { t: jetzt(), k: { chargen, psCharge, codesJe } };
+    return chargeCache.k;
+  }
+  async function chargeFuer(ps) { const k = await chargeKarte(); const id = k.psCharge[ps]; return id ? k.chargen[id] : null; }
+  const heuteTag = () => new Date(jetzt()).toISOString().slice(0, 10);
   async function codesAlle() { return [...new Set(codes().concat((await codesTabelle()).map((x) => x.code)))]; }
   // Wunsch 13.12.2026: eigener Briefpreis fuer die NotarztDoc (Pro-Funktionen inklusive, kein Abo)
   const PRODUKTE = ['dienstdoc', 'notarztdoc'];
@@ -621,6 +644,19 @@ function erstelleKern(deps) {
   function aktionAufladen() { const t = aktTeile(env.AKTION_AUFLADEN), z = aktRaum(t[2], t[3]), ab = ganz(t[0], 0), briefe = ganz(t[1], 0); return z && ab > 0 && briefe > 0 ? Object.assign({ id: 'auf-' + z.von, ab, briefe }, z) : null; }
   function aktionBriefpreis() { const t = aktTeile(env.AKTION_BRIEFPREIS), z = aktRaum(t[1], t[2]); return z && t[0] !== '' && /^\d+$/.test(t[0]) ? Object.assign({ id: 'bp-' + z.von, preis: +t[0] }, z) : null; }
   function aktionPro() { const t = aktTeile(env.AKTION_PRO), z = aktRaum(t[3], t[4]); if (!z) return null; const m = { monat: ganz(t[0], 0), quartal: ganz(t[1], 0), jahr: ganz(t[2], 0) }; return m.monat || m.quartal || m.jahr ? Object.assign({ id: 'pro-' + z.von, monate: m }, z) : null; }
+  let aktionCache = { t: 0, l: [] };
+  async function aktionCodesTabelle() {
+    if (!speicherAn()) return [];
+    if (jetzt() - aktionCache.t < 60000) return aktionCache.l;
+    let l = aktionCache.l;
+    try { l = (await speicher().partition('aktion')).map((x) => { let i = {}; try { i = JSON.parse(x.inhalt || '{}') || {}; } catch (_) {} return Object.assign({ code: x.rowKey, einl: ganz(x.einl, 0) }, i); }); } catch (_) {}
+    aktionCache = { t: jetzt(), l };
+    return l;
+  }
+  async function aktionCodesAlle() {
+    const tab = (await aktionCodesTabelle()).map((x) => ({ code: x.code, briefe: ganz(x.briefe, 0), proMonate: ganz(x.proMonate, 0), max: ganz(x.max, 0), einl: x.einl, bis: x.bis || '', b: x.bis ? aktTag(x.bis, true) : Infinity, name: x.name || '', tabelle: true }));
+    return tab.concat(aktionCodes().filter((c) => !tab.some((t) => t.code === c.code)));
+  }
   function aktionCodes() {
     return String(env.AKTION_CODES || '').split(/[;,\n]/).map(aktTeile).filter((t) => /^[A-Za-z0-9-]{3,30}$/.test(t[0] || '') && ganz(t[1], 0) > 0 && aktTag(t[2]))
       .map((t) => ({ code: t[0].toUpperCase(), briefe: ganz(t[1], 0), bis: t[2], b: aktTag(t[2], true) }));
@@ -723,7 +759,8 @@ function erstelleKern(deps) {
   }
   // Freibriefe (Bonus) je Aushang-Code nur einmal: Konto merkt sich seinen Code
   async function kontoCodeMerken(kid, ps) {
-    try { if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) await speicher().anlegen({ partitionKey: 'kontocode', rowKey: kid, art: 'kontocode', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false }); } catch (_) {}
+    try { if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) { const ch = await chargeFuer(ps); if (ch && ch.proMonate > 0) await proGratisGeben(kid, ch.proMonate); }
+      if (!(await speicher().partition('kontocode')).some((x) => x.rowKey === kid)) await speicher().anlegen({ partitionKey: 'kontocode', rowKey: kid, art: 'kontocode', betrag: 0, zeit: heute(), seiten: 0, ref: ps, status: 'ok', test: false }); } catch (_) {}
   }
   async function eingang(request, context, geheimFeld, geheimListe, opt) {
     const herkunft = request.headers.get('origin') || '';
@@ -748,6 +785,12 @@ function erstelleKern(deps) {
     const ps = sha('code|' + c).slice(0, 8);
     // Wunsch 20.12.2026: entzogener Code -> nur noch Lesen (die App schaltet in den Nur-Lesen-Modus); nur 'stand' bleibt erlaubt
     if (geheimFeld === '_zugang' && (await codesEntzogen()).has(ps) && !(opt && opt.entzogenOk)) return { antwort: json(403, cors, { status: 403, message: CODE_ENTZOGEN_TEXT, entzogen: true }) };
+    if (geheimFeld === '_zugang' && speicherAn()) {
+      const ch = await chargeFuer(ps);
+      if (ch && ch.bis && heuteTag() > ch.bis && !(opt && opt.entzogenOk)) return { antwort: json(403, cors, { status: 403, message: CODE_ENTZOGEN_TEXT, entzogen: true, abgelaufen: true }) };
+      const app = daten && typeof daten === 'object' ? String(daten._app || '') : '';
+      if (ch && ch.app !== 'beide' && (app === 'alpha' || app === 'launch') && app !== ch.app) return { antwort: json(403, cors, { status: 403, message: 'Dieser Freischaltcode gilt nur für die ' + (ch.app === 'alpha' ? 'Alpha' : 'Launch') + '.', codeGrenze: true }) };
+    }
     const kidCode = daten && typeof daten === 'object' ? kontoId(daten.token || daten._konto || daten._kontoSchluessel) : '';
     const geraet = daten && typeof daten === 'object' && /^[0-9a-f]{16}$/.test(String(daten._geraet || '')) ? String(daten._geraet) : '';
     if (daten && typeof daten === 'object') { delete daten._geraet; delete daten._kontoSchluessel; }
@@ -777,7 +820,8 @@ function erstelleKern(deps) {
       await speicher().anlegen({ partitionKey: kid, rowKey: 'f-' + v.rowKey.slice(2), art: 'aufladung', betrag: +v.gesperrt || 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: !!v.test, sepa: true });
     }
     if (faellig.length) alle = (await speicher().partition(kid)).filter((e) => e.art !== 'kontakt' && e.art !== 'produkt');
-    const bo = bonus(produkt), hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
+    let bo = bonus(produkt); try { const kc0 = (await speicher().partition('kontocode')).find((x) => x.rowKey === kid); const ch0 = kc0 && kc0.ref ? await chargeFuer(kc0.ref) : null; if (ch0 && ch0.freibriefe !== null) bo = Object.assign({}, bo, { briefe: ch0.freibriefe }); } catch (_) {}   // Freibriefe je Charge
+    const hatBonus = alle.find((e) => e.rowKey === 'g-bonus'), rueck = alle.some((e) => e.art === 'rueckbuchung');
     let neu = false;
     if (!hatBonus && bo.briefe > 0 && !rueck) {
       const q = alle.filter((e) => e.art === 'aufladung' && (+e.betrag || 0) >= bo.ab).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))[0];
@@ -1232,7 +1276,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1247,6 +1291,9 @@ function erstelleKern(deps) {
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
       if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
       if (aktion === 'code-entziehen') return json(200, cors, await betreiberCodeEntziehen(daten || {}, log));
+      if (aktion === 'charge-aendern') return json(200, cors, await betreiberChargeAendern(daten || {}, log));
+      if (aktion === 'aktion-neu') return json(200, cors, await betreiberAktionNeu(daten || {}, log));
+      if (aktion === 'aktion-loeschen') return json(200, cors, await betreiberAktionLoeschen(daten || {}, log));
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
       if (aktion === 'stufe') { const r = await betreiberStufe(daten || {}); if (r.ok) await betreiberMelden('Konto ' + r.kennung + ' auf ' + ((daten && daten.stufe) || 'automatisch') + ' gestellt', log); return json(200, cors, r); }
@@ -1302,14 +1349,17 @@ function erstelleKern(deps) {
       if (aktion === 'aktionscode') {
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
         const code = String(daten.code || '').trim().toUpperCase();
-        const c = aktionCodes().find((x) => x.code === code && jetzt() <= x.b);
+        const c = (await aktionCodesAlle()).find((x) => x.code === code && jetzt() <= x.b);
         if (!c) return json(404, cors, { status: 404, message: 'Diesen Aktionscode gibt es nicht (mehr).' });
+        if (c.max && c.einl >= c.max) return json(410, cors, { status: 410, message: 'Dieser Aktionscode ist schon vergriffen.' });
         const roh = await speicher().partition(kid);
         if (roh.some((e) => e.rowKey === 'k-c-' + code)) return json(409, cors, { status: 409, message: 'Diesen Aktionscode hast du schon eingelöst.' });
         const geladen = roh.some((e) => e.art === 'aufladung');
+        if (c.tabelle) { await speicher().aendern({ partitionKey: 'aktion', rowKey: code, einl: c.einl + 1 }); aktionCache.t = 0; }
+        if (c.proMonate > 0) await proGratisGeben(kid, c.proMonate);
         await speicher().anlegen({ partitionKey: kid, rowKey: 'k-c-' + code, art: 'aktion-frei', betrag: 0, briefe: c.briefe, grund: 'Aktionscode ' + code, wartet: !geladen, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
         const b2 = await buchungen(kid);
-        return json(200, cors, { ok: true, briefe: c.briefe, wartet: !geladen, freibriefe: freibriefe(b2) });
+        return json(200, cors, { ok: true, briefe: c.briefe, proMonate: c.proMonate || 0, wartet: !geladen, freibriefe: freibriefe(b2), pro: await proStand(kid) });
       }
       // Kolleg*innen werben: Werbecode eines anderen Kontos eintragen (nur vor der ersten Aufladung, einmal)
       if (aktion === 'werben') {
@@ -2243,7 +2293,7 @@ function erstelleKern(deps) {
       aufladen: aktLaeuft(aa) ? { ab: aa.ab, briefe: aa.briefe, bis: aa.bis, erhalten: hat('k-' + aa.id) } : null,
       briefpreis: aktLaeuft(bp) && produkt !== 'notarztdoc' ? { preis: bp.preis, normal: preise(produkt).brief, bis: bp.bis } : null,
       pro: aktLaeuft(ap) && produkt !== 'notarztdoc' ? { monate: ap.monate, bis: ap.bis, erhalten: hat('k-' + ap.id) } : null,
-      codes: aktionCodes().some((c) => jetzt() <= c.b),
+      codes: true,   // Wunsch 20.12.2026: Feld „Aktionscode einlösen“ immer zeigen
       werben: wb > 0 && produkt !== 'notarztdoc' ? { code: await werbecodeMerken(kid), briefe: wb, geworben: roh.filter((e) => /^k-geworben-/.test(e.rowKey)).length, max: werbenMax(),
         eingetragen: roh.some((e) => e.art === 'geworben'), moeglich: !geladen && !roh.some((e) => e.art === 'geworben') } : null
     };
@@ -2254,13 +2304,18 @@ function erstelleKern(deps) {
     if (alt.rowKey) await speicher().aendern(Object.assign({ partitionKey: 'pro', rowKey: kid }, felder));
     else await speicher().anlegen(Object.assign({ partitionKey: 'pro', rowKey: kid, art: 'pro', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, vorgabe: '', testStart: '' }, felder));
   }
+  async function proGratisGeben(kid, monate) {
+    const z = await proLesen(kid), ab = Math.max(jetzt(), Date.parse(z.gratisBis || '') || 0);
+    await proSchreiben(kid, { gratisBis: new Date(plusMonate(ab, monate)).toISOString() });
+  }
   async function proStand(kid) {
     const z = await proLesen(kid);
+    const gratis = !!z.gratisBis && jetzt() < Date.parse(z.gratisBis);
     const testBis = z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
     const test = !!testBis && jetzt() < testBis;
     const vorgabe = z.vorgabe === 'pro' || z.vorgabe === 'basis' ? z.vorgabe : '';
     const abo = aboAktiv(z);
-    return { stufe: vorgabe || (abo ? 'pro' : test ? 'test' : 'basis'), vorgabe, testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE(),
+    return { stufe: vorgabe || (abo || gratis ? 'pro' : test ? 'test' : 'basis'), vorgabe, gratisBis: gratis ? z.gratisBis : '', testGenutzt: !!z.testStart, testBis: testBis ? new Date(testBis).toISOString() : '', testTage: PRO_TEST_TAGE(),
       abo: z.aboSub ? { takt: z.aboTakt || '', status: z.aboStatus || '', bis: z.aboBis || '', kuendigt: !!z.aboKuendigt, aktiv: abo, art: z.aboArt === 'paypal' ? 'paypal' : 'stripe', konto: z.aboArt === 'paypal' ? z.aboKonto || '' : '' } : null };
   }
   // ---------- Pro-Abo ueber Stripe (Wunsch 08.12.2026): Monat 5 EUR, Quartal 13,50 EUR, Jahr 50 EUR (+3 Freibriefe je Abo-Jahr) ----------
@@ -2465,12 +2520,15 @@ function erstelleKern(deps) {
     const l = [...new Set(codesLaunch().concat(tab.filter((x) => x.gruppe === 'launch').map((x) => x.code)))].filter((c) => !a.includes(c));
     const ent = await codesEntzogen();
     const z2 = (c) => { const z = zeile(c); return Object.assign(z, { inApp: neuSet.has(c), entzogen: ent.has(z.ps) }); };
-    return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
+    const kk = await chargeKarte(), aktionen = (await aktionCodesAlle()).map((c) => ({ code: c.code, name: c.name || '', briefe: c.briefe, proMonate: c.proMonate || 0, max: c.max || 0, einl: c.einl || 0, bis: c.bis || '', tabelle: !!c.tabelle }));
+    const chargen = Object.values(kk.chargen).map((ch) => Object.assign({}, ch, { codes: (kk.codesJe[ch.id] || []).map(z2) }));
+    return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, chargen, aktionen, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
   }
   const CODES_JE_TAG = 50;
   const codesHeute = (tab) => { const h = new Date(jetzt()).toISOString().slice(0, 10); return tab.filter((x) => x.zeit.slice(0, 10) === h).length; };
   async function betreiberCodesNeu(d, log) {
     const anzahl = Math.floor(Number(d.anzahl)), gruppe = d.gruppe === 'alpha' ? 'alpha' : 'launch';
+    const chargeId = 'c' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '').slice(0, 14) + crypto.randomBytes(2).toString('hex');
     if (!(anzahl >= 1 && anzahl <= CODES_JE_TAG)) return { ok: false, message: 'Bitte 1 bis ' + CODES_JE_TAG + ' Codes.' };
     freiCache.t = 0;
     const tab = await codesTabelle(), heute = codesHeute(tab);
@@ -2480,10 +2538,48 @@ function erstelleKern(deps) {
     const vor = (gruppe === 'alpha' ? 'a' : 'l') + new Date(jetzt()).toISOString().slice(2, 4);
     while (neu.length < anzahl) { const c = vor + '-' + teil() + '-' + teil(); if (!vorhanden.has(c)) { vorhanden.add(c); neu.push(c); } }
     const zeit = new Date(jetzt()).toISOString();
-    for (const c of neu) await speicher().anlegen({ partitionKey: 'freicode', rowKey: sha('code|' + c).slice(0, 8), art: 'freicode', betrag: 0, code: c, gruppe, zeit, seiten: 0, ref: '', status: 'ok', test: false });
+    await chargeSpeichern(chargeId, Object.assign({}, d.charge || {}, { gruppe, name: (d.charge && d.charge.name) || ((gruppe === 'alpha' ? 'Alpha ' : 'Launch ') + new Date(jetzt()).toLocaleDateString('de-DE')) }));
+    for (const c of neu) await speicher().anlegen({ partitionKey: 'freicode', rowKey: sha('code|' + c).slice(0, 8), art: 'freicode', betrag: 0, code: c, gruppe, charge: chargeId, zeit, seiten: 0, ref: '', status: 'ok', test: false });
+    chargeCache.t = 0;
     freiCache.t = 0;
     await betreiberMelden(anzahl + ' neue Freischaltcodes (' + (gruppe === 'alpha' ? 'Alpha' : 'Launch') + ') erzeugt', log);
-    return { ok: true, codes: neu, gruppe };
+    return { ok: true, codes: neu, gruppe, charge: chargeId };
+  }
+  async function chargeSpeichern(id, felder) {
+    const n = chargeNormal(id, felder);
+    await speicher().loeschen('charge', id);
+    await speicher().anlegen({ partitionKey: 'charge', rowKey: id, art: 'charge', betrag: 0, zeit: n.zeit || new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false,
+      inhalt: JSON.stringify({ name: n.name, gruppe: n.gruppe, freibriefe: n.freibriefe, bis: n.bis, proMonate: n.proMonate, app: n.app }) });
+    chargeCache.t = 0; return n;
+  }
+  async function betreiberChargeAendern(d, log) {
+    const id = String(d.id || ''), k = await chargeKarte();
+    if (!k.chargen[id]) return { ok: false, message: 'Unbekannte Charge.' };
+    const n = await chargeSpeichern(id, Object.assign({}, k.chargen[id], d.felder || {}, { gruppe: k.chargen[id].gruppe }));
+    await betreiberMelden('Charge „' + n.name + '“ geändert', log);
+    return { ok: true, charge: n };
+  }
+  async function betreiberAktionNeu(d, log) {
+    const zeichen = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let code = String(d.code || '').trim().toUpperCase();
+    if (!code) code = Array.from({ length: 8 }, () => zeichen[crypto.randomInt(zeichen.length)]).join('');
+    if (!/^[A-Z0-9-]{3,30}$/.test(code)) return { ok: false, message: 'Code: 3–30 Zeichen, nur Buchstaben, Ziffern und Bindestrich.' };
+    if ((await aktionCodesAlle()).some((c) => c.code === code)) return { ok: false, message: 'Diesen Aktionscode gibt es schon.' };
+    const briefe = Math.max(0, Math.min(50, ganz(d.briefe, 0))), proMonate = Math.max(0, Math.min(24, ganz(d.proMonate, 0)));
+    if (!briefe && !proMonate) return { ok: false, message: 'Bitte Freibriefe und/oder Pro-Monate angeben.' };
+    const bis = /^\d{4}-\d{2}-\d{2}$/.test(String(d.bis || '')) ? String(d.bis) : '';
+    await speicher().anlegen({ partitionKey: 'aktion', rowKey: code, art: 'aktion', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, einl: 0,
+      inhalt: JSON.stringify({ name: String(d.name || '').slice(0, 40), briefe, proMonate, max: Math.max(0, Math.min(100000, ganz(d.max, 0))), bis }) });
+    aktionCache.t = 0;
+    await betreiberMelden('Aktionscode ' + code + ' angelegt', log);
+    return { ok: true, code };
+  }
+  async function betreiberAktionLoeschen(d, log) {
+    const code = String(d.code || '').trim().toUpperCase();
+    if (!(await aktionCodesTabelle()).some((c) => c.code === code)) return { ok: false, message: 'Unbekannter Aktionscode (Codes aus den Azure-Einstellungen lassen sich hier nicht löschen).' };
+    await speicher().loeschen('aktion', code); aktionCache.t = 0;
+    await betreiberMelden('Aktionscode ' + code + ' gelöscht', log);
+    return { ok: true };
   }
   async function betreiberCodeEntziehen(d, log) {
     const ps = String(d.ps || ''), auf = !!d.aufheben;
@@ -2912,7 +3008,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '1fa0c6971877' };
+module.exports = { code: '6718f934fcb0' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
