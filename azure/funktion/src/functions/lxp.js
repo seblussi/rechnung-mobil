@@ -29,11 +29,12 @@ const kern = erstelleKern({
 
 app.http('lxp', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'v3/{*pfad}', handler: kern.lxp });
 app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'konto/{aktion}', handler: kern.konto });
+app.http('zurueck', { methods: ['GET'], authLevel: 'anonymous', route: 'zurueck', handler: kern.zurueckSeite });
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
 app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/webhook', handler: kern.paypalWebhook });
 
 // EBM-Werte (Orientierungswert, Wegepauschalen KVBW) -- ohne Zugangscode, keine personenbezogenen Daten
-const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean) });
+const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean).concat(['https://localhost', 'capacitor://localhost']) });
 app.http('ebm', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'ebm/werte', handler: ebm.handler });
 
 // taeglich 03:30 UTC: Zugriffsprotokoll aelter als 14 Tage loeschen, Einzeldaten inaktiver Pseudonyme (24 Monate) in Monatssummen, Sicherung der Buchungen

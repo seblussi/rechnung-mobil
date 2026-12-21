@@ -126,7 +126,18 @@ function erstelleKern(deps) {
   const speicher = () => (speicherObj = speicherObj || (typeof deps.speicher === 'function' ? deps.speicher() : deps.speicher));
 
   const speicherAn = () => !!(env.KONTO_SPEICHER || deps.speicher);
-  const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io');
+  // 21.12.2026: native App (Capacitor) -- feste Herkunft der eingebauten Seite auf Android bzw. iOS
+  const NATIV_HERKUNFT = ['https://localhost', 'capacitor://localhost'];
+  const herkunftListe = () => liste(env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').concat(NATIV_HERKUNFT);
+  // Ruecksprung nach der Zahlung: in die App-Adresse oder (native App) auf die eigene Seite /api/zurueck, die die App oeffnet
+  const rueckErlaubt = (z) => herkunftListe().some((h) => z === h || z.startsWith(h + '/')) || (!!env.WEBSITE_HOSTNAME && z === 'https://' + env.WEBSITE_HOSTNAME + '/api/zurueck');
+  async function zurueckSeite() {
+    const nonce = crypto.randomBytes(12).toString('base64');
+    return { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'none'; style-src 'nonce-" + nonce + "'; script-src 'nonce-" + nonce + "'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+      body: '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DienstDoc</title><style nonce="' + nonce + '">body{font:17px system-ui,sans-serif;margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#eef1f5;color:#1f2733;text-align:center;padding:24px;box-sizing:border-box}a{background:#4a5568;color:#fff;text-decoration:none;font-weight:700;padding:16px 28px;border-radius:30px}p{margin:0;max-width:22em}@media(prefers-color-scheme:dark){body{background:#14171c;color:#e8ebf0}}</style></head>' +
+        '<body><p id="t">Weiter in der App.</p><a id="z" href="de.dienstdoc.rechnung://zurueck">Zurück zu DienstDoc</a><script nonce="' + nonce + '">var s=/^[?][\\w%.&=+~-]*$/.test(location.search)?location.search:"",h=/^#konto-(abo|bezahlt|abgebrochen|auto)$/.test(location.hash)?location.hash:"",u="de.dienstdoc.rechnung://zurueck"+s+h;document.getElementById("z").href=u;if(h==="#konto-abgebrochen")document.getElementById("t").textContent="Die Zahlung wurde abgebrochen.";location.href=u;</script></body></html>' };
+  }
   // Wunsch 20.12.2026: Freischaltcodes in zwei Gruppen -- ZUGANGSCODES (Alpha, die ersten 50) und ZUGANGSCODES_LAUNCH (20 fuer die Launch)
   // 20.12.2026: in ZUGANGSCODES stehen vorne die 50 Alpha-Codes (a01-a50), dahinter die Aushang-Codes fuer die Launch
   const ALPHA_ANZAHL = Math.max(0, parseInt(env.ZUGANGSCODES_ALPHA_ANZAHL || '50', 10) || 0);
@@ -948,7 +959,7 @@ function erstelleKern(deps) {
         const takt = String(daten.takt || '');
         if (!ABO_TAKTE[takt]) return json(400, cors, { status: 400, message: 'Laufzeit nicht erlaubt.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
-        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        if (!rueckErlaubt(zurueck)) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const z = await proLesen(kid);
         if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
         const basis = zurueck.split('?')[0], t = ABO_TAKTE[takt];
@@ -1008,7 +1019,7 @@ function erstelleKern(deps) {
         const takt = String(daten.takt || '');
         if (!ABO_TAKTE[takt]) return json(400, cors, { status: 400, message: 'Laufzeit nicht erlaubt.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
-        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        if (!rueckErlaubt(zurueck)) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const z = await proLesen(kid);
         if (aboAktiv(z)) return json(409, cors, { status: 409, message: 'Für dieses Konto läuft schon ein Abo.', pro: await proStand(kid) });
         const t = ABO_TAKTE[takt], preis = aboPreise()[takt];
@@ -1037,7 +1048,7 @@ function erstelleKern(deps) {
         if (z.aboArt === 'paypal') return json(409, cors, { status: 409, message: 'Dein Abo läuft über PayPal – kündigen direkt in der App.' });
         if (!z.aboKunde) return json(409, cors, { status: 409, message: 'Für dieses Konto gibt es kein Abo.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
-        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        if (!rueckErlaubt(zurueck)) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const ps = await stripeAnfrage('/v1/billing_portal/sessions', 'POST', Object.assign({ customer: z.aboKunde, locale: 'de', return_url: zurueck + '#konto-abo' }, env.STRIPE_PORTAL_KONFIG ? { configuration: env.STRIPE_PORTAL_KONFIG } : {}));
         if (!ps.ok || !ps.j || !ps.j.url) { log('Stripe: Kundenportal nicht angelegt (' + ps.status + ')'); return json(502, cors, { status: 502, message: 'Abo-Verwaltung gerade nicht erreichbar.' }); }
         return json(200, cors, { url: ps.j.url });
@@ -1047,7 +1058,7 @@ function erstelleKern(deps) {
         const betrag = ganz(daten.betrag, 0);
         if (!betraege().includes(betrag)) return json(400, cors, { status: 400, message: 'Betrag nicht erlaubt.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
-        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        if (!rueckErlaubt(zurueck)) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const art = daten.zahlart === 'paypal' ? 'paypal' : 'stripe';
         if (!zahlarten().includes(art)) return json(400, cors, { status: 400, message: 'Diese Zahlart ist nicht eingerichtet.' });
         if (art === 'paypal' && betrag < paypalAb()) return json(400, cors, { status: 400, message: 'PayPal gibt es erst ab ' + (paypalAb() / 100).toFixed(2).replace('.', ',') + ' €.' });
@@ -1098,7 +1109,7 @@ function erstelleKern(deps) {
         const betrag = ganz(daten.betrag, 0);
         if (!betraege().includes(betrag) || betrag < autoMin()) return json(400, cors, { status: 400, message: 'Automatisch aufladen geht ab ' + (autoMin() / 100).toFixed(2).replace('.', ',') + ' €.' });
         const zurueck = String(daten.zurueck || '').split('#')[0];
-        if (!herkunftListe().some((h) => zurueck === h || zurueck.startsWith(h + '/'))) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
+        if (!rueckErlaubt(zurueck)) return json(400, cors, { status: 400, message: 'Rücksprungadresse nicht erlaubt.' });
         const alt = await autoLesen(kid);
         if (mitPaypal) {
           // PayPal-Tresor: Einverstaendnis einholen (Setup-Token), nach der Rueckkehr -> paypal-auto-abschluss
@@ -2783,7 +2794,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
