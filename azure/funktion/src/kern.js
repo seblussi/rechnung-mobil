@@ -430,6 +430,7 @@ function erstelleKern(deps) {
       ref: e.ref || '', status: e.status || 'ok', test: !!e.test
     }, e.art === 'sepa-vorgemerkt' ? { gesperrt: +e.gesperrt || 0, freiAb: e.freiAb, offen: !erledigt.has(e.rowKey) } : {},
       e.art === 'zahlung-erstattet' ? { gesperrt: +e.gesperrt || 0, grund: e.grund || '' } : {},
+      e.art === 'abo-erstattung' ? { gesperrt: +e.gesperrt || 0 } : {},
       e.art === 'sepa-unterwegs' ? { gesperrt: +e.gesperrt || 0 } : {},
       e.art === 'bonus' || e.art === 'bonus-nachberechnet' || e.art === 'abo-frei' || e.art === 'aktion-frei' ? { briefe: +e.briefe || 0 } : {},
       e.art === 'aktion-frei' || e.art === 'aktion-pro' ? Object.assign({ grund: e.grund || '' }, e.wartet ? { wartet: true } : {}, e.monate ? { monate: +e.monate } : {}) : {}, e.art === 'abo-frei' ? { bis: e.bis } : {}, e.art === 'brief' && e.frei ? { frei: true } : {}, e.art === 'aufladung' && e.auto ? { auto: true } : {}))
@@ -829,7 +830,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -846,6 +847,10 @@ function erstelleKern(deps) {
       if (aktion === 'code-entziehen') return json(200, cors, await betreiberCodeEntziehen(daten || {}, log));
       if (aktion === 'charge-aendern') return json(200, cors, await betreiberChargeAendern(daten || {}, log));
       if (aktion === 'aktion-neu') return json(200, cors, await betreiberAktionNeu(daten || {}, log));
+      if (aktion === 'einspielen') return json(200, cors, await betreiberEinspielen(daten || {}, log));
+      if (aktion === 'bibliothek') return json(200, cors, await betreiberBibliothek(daten || {}, log));
+      if (aktion === 'kontrolle') return json(200, cors, await betreiberKontrolle(daten || {}, log));
+      if (aktion === 'erstatten') return json(200, cors, await betreiberErstatten(daten || {}, log));
       if (aktion === 'aktion-loeschen') return json(200, cors, await betreiberAktionLoeschen(daten || {}, log));
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
       if (aktion === 'guthaben') return json(200, cors, await betreiberGuthaben(daten || {}));
@@ -1189,7 +1194,7 @@ function erstelleKern(deps) {
         const wert = erfasst ? erfasst.amount : pu.amount;
         const betrag = Math.round(parseFloat(wert && wert.value) * 100);
         if (!(betrag > 0) || (wert && wert.currency_code !== 'EUR')) return json(502, cors, { status: 502, message: 'PayPal-Antwort unvollständig.' });
-        if (await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: env.PAYPAL_MODUS !== 'live' })) {
+        if (await speicher().anlegen({ partitionKey: kid, rowKey: rk, art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: env.PAYPAL_MODUS !== 'live', pp: String((erfasst && erfasst.id) || '') })) {
           await verrechnen(kid, payer ? await zmMerken('paypal', payer, kid) : null, betrag, env.PAYPAL_MODUS !== 'live');
         }
         return json(200, cors, { ok: true, betrag });
@@ -1556,8 +1561,10 @@ function erstelleKern(deps) {
   // Ausgeloest, wenn das Guthaben fuer den naechsten Brief nicht reicht: Abbuchung ohne den Nutzer (off_session).
   // Verlangt die Bank eine Bestaetigung (3-D Secure) oder lehnt ab -> aus, mit Hinweis in der App.
   const autoMin = () => ganz(env.AUTO_AB_CENT, 2500);
-  async function stripeAnfrage(pfad, methode, inhalt) {
-    const r = await holeFetch()(STRIPE + pfad, { method: methode, headers: { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' }, body: methode === 'GET' ? undefined : formular(inhalt || {}) });
+  async function stripeAnfrage(pfad, methode, inhalt, anfrageId) {
+    const kopf = { 'Authorization': 'Bearer ' + env.STRIPE_GEHEIM, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' };
+    if (anfrageId) kopf['Idempotency-Key'] = anfrageId;   // Wiederholung -> keine doppelte Erstattung
+    const r = await holeFetch()(STRIPE + pfad, { method: methode, headers: kopf, body: methode === 'GET' ? undefined : formular(inhalt || {}) });
     const j = await r.json().catch(() => null);
     return { ok: r.ok, status: r.status, j };
   }
@@ -1602,7 +1609,7 @@ function erstelleKern(deps) {
       await autoSchreiben(kid, Object.assign({}, a, { an: false, laeuft: '', hinweis: 'gesperrt' }));
       return false;
     }
-    if (await speicher().anlegen({ partitionKey: kid, rowKey: 'p-' + zahlRef(fertig.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test, auto: true })) await verrechnen(kid, pr.z, betrag, test);
+    if (await speicher().anlegen({ partitionKey: kid, rowKey: 'p-' + zahlRef(fertig.id), art: 'aufladung', betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test, auto: true, pp: String(cap.id || '') })) await verrechnen(kid, pr.z, betrag, test);
     await autoSchreiben(kid, Object.assign({}, a, { laeuft: '', hinweis: '' }));
     return true;
   }
@@ -1927,7 +1934,7 @@ function erstelleKern(deps) {
       await proSchreiben(kid, { aboStatus: 'canceled', aboVault: '' });
       return false;
     }
-    await proSchreiben(kid, { aboStatus: 'active', aboBis: bis, aboFehl: 0 });
+    await proSchreiben(kid, { aboStatus: 'active', aboBis: bis, aboFehl: 0, aboVon: von, aboCent: preis, aboCap: String(cap.id || '') });
     await aboVerlauf(kid, 'bezahlt', { takt, bis, test });
     const n = aboPreise().freibriefeJahr;
     if (takt === 'jahr' && n > 0) await speicher().anlegen({ partitionKey: kid, rowKey: 'g-abo-' + zahlRef('pp|' + cap.id), art: 'abo-frei', betrag: 0, briefe: n, bis, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test });
@@ -2024,6 +2031,162 @@ function erstelleKern(deps) {
     const v = d.stufe === 'pro' || d.stufe === 'basis' ? d.stufe : '';
     await proSchreiben(t.kid, { vorgabe: v });
     return { ok: true, kennung: t.kid.slice(0, 12), pro: await proStand(t.kid) };
+  }
+
+  // ---------- Restguthaben und Abo-Rest erstatten (Wunsch 20.12.2026) ----------
+  // Der Betreiber loest aus; das Geld geht immer an das Zahlungsmittel zurueck, von dem es kam (neueste Zahlung zuerst).
+  // Freibriefe sind kein Geld und werden nicht ausgezahlt. SEPA-Zahlungen erst nach 8 Wochen: vorher koennte die Bank
+  // des Nutzers dieselbe Lastschrift noch zurueckholen (doppelte Auszahlung).
+  const SEPA_FRIST = 57 * 864e5;
+  const ERST_JE_TAG = () => ganz(env.ERSTATTUNG_JE_TAG, 25);
+  async function restPlan(kid) {
+    const guthaben = Math.max(0, saldo(await buchungen(kid))), zahlungen = [], hinweise = [];
+    if (guthaben > 0) {
+      const roh = await speicher().partition(kid);
+      if (stripeAn()) {
+        let seite = '';
+        for (let i = 0; i < 5; i++) {
+          const q = "metadata['konto']:'" + kid + "' AND status:'succeeded'";
+          const r = await stripeAnfrage('/v1/payment_intents/search?query=' + encodeURIComponent(q) + '&limit=100&expand[]=data.latest_charge' + (seite ? '&page=' + encodeURIComponent(seite) : ''), 'GET');
+          if (!r.ok || !r.j) { hinweise.push('Stripe-Zahlungen waren gerade nicht abrufbar (' + r.status + ').'); break; }
+          for (const pi of r.j.data || []) {
+            const c = pi.latest_charge;
+            if (!c || typeof c !== 'object' || !pi.metadata || pi.metadata.konto !== kid) continue;
+            const frei = ganz(c.amount, 0) - ganz(c.amount_refunded, 0), t = (+c.created || +pi.created || 0) * 1000;
+            if (frei <= 0) continue;
+            const sepa = !!(c.payment_method_details && c.payment_method_details.type === 'sepa_debit');
+            const z = { art: 'stripe', id: c.id, zeit: t, frei, schon: ganz(c.amount_refunded, 0), test: !c.livemode, weg: sepa ? 'SEPA-Lastschrift' : 'Karte' };
+            if (c.disputed) z.grund = 'Reklamation läuft';
+            else if (sepa && jetzt() - t < SEPA_FRIST) z.grund = 'SEPA erst ab ' + new Date(t + SEPA_FRIST).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) + ' (Rücklastschrift möglich)';
+            zahlungen.push(z);
+          }
+          if (!r.j.has_more || !r.j.next_page) break;
+          seite = r.j.next_page;
+        }
+      }
+      for (const e of roh.filter((x) => x.art === 'aufladung' && /^p-/.test(x.rowKey))) {
+        const z = { art: 'paypal', id: e.pp || '', zeit: Date.parse(e.zeit) || 0, frei: +e.betrag || 0, schon: 0, test: !!e.test, weg: 'PayPal' };
+        z.schon = roh.filter((x) => x.art === 'erstattung' && e.pp && x.pp === e.pp).reduce((n, x) => n - (+x.betrag || 0), 0);
+        z.frei -= z.schon;
+        if (z.frei <= 0) continue;
+        if (!e.pp) z.grund = 'ältere PayPal-Zahlung – bitte direkt bei PayPal erstatten';
+        else if (!paypalAn()) z.grund = 'PayPal ist nicht eingerichtet';
+        else {
+          const c = await paypalAnfrage('/v2/payments/captures/' + e.pp, 'GET');
+          if (c.ok && c.j && c.j.status === 'REFUNDED') continue;
+        }
+        zahlungen.push(z);
+      }
+    }
+    zahlungen.sort((a, b) => b.zeit - a.zeit);
+    let rest = guthaben;
+    for (const z of zahlungen) { z.betrag = z.grund ? 0 : Math.min(rest, z.frei); rest -= z.betrag; }
+    return { guthaben, zahlungen, rest, hinweise };
+  }
+  // unverbrauchter Teil des laufenden Abos, tagegenau nach dem zuletzt bezahlten Zeitraum
+  async function aboRest(kid) {
+    const z = await proLesen(kid);
+    if (!aboAktiv(z)) return null;
+    const anteil = (cent, von, bis) => (bis > von && jetzt() < bis ? Math.floor(cent * (bis - Math.max(jetzt(), von)) / (bis - von)) : 0);
+    const o = { takt: z.aboTakt || '', art: z.aboArt === 'paypal' ? 'paypal' : 'stripe', bis: z.aboBis || '', betrag: 0, id: '', schon: 0 };
+    if (o.art === 'paypal') {
+      if (z.aboCap && z.aboVon && z.aboCent) { o.id = z.aboCap; o.cent = +z.aboCent; o.betrag = anteil(+z.aboCent, Date.parse(z.aboVon), Date.parse(z.aboBis)); }
+      else if (z.aboStatus !== 'trialing') o.hinweis = 'Abo-Zahlung bitte direkt bei PayPal erstatten';
+      return o;
+    }
+    const r = await stripeAnfrage('/v1/invoices?subscription=' + encodeURIComponent(z.aboSub) + '&limit=10&expand[]=data.payment_intent.latest_charge', 'GET');
+    if (!r.ok || !r.j) { o.hinweis = 'Abo-Rechnung war gerade nicht abrufbar (' + r.status + ')'; return o; }
+    const inv = (r.j.data || []).find((x) => ganz(x.amount_paid, 0) > 0);
+    const c = inv && inv.payment_intent && inv.payment_intent.latest_charge;
+    if (!c || typeof c !== 'object') return o;   // Probezeit: nichts bezahlt
+    const per = (((inv.lines && inv.lines.data) || [])[0] || {}).period || {};
+    o.id = c.id; o.cent = ganz(c.amount, 0); o.schon = ganz(c.amount_refunded, 0);
+    o.betrag = Math.max(0, Math.min(o.cent - o.schon, anteil(o.cent, (per.start || 0) * 1000, (per.end || 0) * 1000)));
+    return o;
+  }
+  // Abo verlaengert sich nicht mehr (Sperre, Code entzogen/abgelaufen): bezahlte Zeit laeuft aus oder wird erstattet
+  async function aboStoppen(kid, log) {
+    const z = await proLesen(kid);
+    if (!aboAktiv(z) || z.aboKuendigt) return false;
+    if (z.aboArt !== 'paypal') {
+      const r = await stripeAnfrage('/v1/subscriptions/' + encodeURIComponent(z.aboSub), 'POST', { cancel_at_period_end: 'true' });
+      if (!r.ok) { (log || (() => {}))('Stripe: Abo ließ sich nicht kündigen (' + r.status + ')'); return false; }
+    }
+    await proSchreiben(kid, { aboKuendigt: true });
+    await aboVerlauf(kid, 'gekündigt (Sperre/Code)', { takt: z.aboTakt, bis: z.aboBis });
+    return true;
+  }
+  // taeglich: Konten, die gesperrt sind oder deren Code entzogen bzw. abgelaufen ist, duerfen nicht weiter zahlen
+  async function abosGesperrterStoppen(log) {
+    if (!speicherAn()) return 0;
+    const pro = (await speicher().partition('pro')).filter((z) => aboAktiv(z) && !z.aboKuendigt);
+    if (!pro.length) return 0;
+    const sperre = new Set((await speicher().partition('sperre')).map((x) => x.rowKey)), kc = {}, ent = await codesEntzogen();
+    (await speicher().partition('kontocode')).forEach((x) => { kc[x.rowKey] = x.ref; });
+    let n = 0;
+    for (const z of pro) {
+      const ps = kc[z.rowKey], ch = ps ? await chargeFuer(ps) : null;
+      if (sperre.has(z.rowKey) || (ps && ent.has(ps)) || (ch && ch.bis && heuteTag() > ch.bis)) { if (await aboStoppen(z.rowKey, log)) n++; }
+    }
+    return n;
+  }
+  const eur = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
+  async function betreiberErstatten(d, log) {
+    const t = await kontoZurKennung(d.kennung);
+    if (t.fehler) return { ok: false, message: t.fehler };
+    const kid = t.kid, los = d.los === true, mitAbo = d.abo === true;
+    const plan = await restPlan(kid), abo = await aboRest(kid);
+    const zeigen = (z) => ({ weg: z.weg, zeit: new Date(z.zeit).toISOString(), betrag: z.betrag, grund: z.grund || '', test: z.test });
+    if (!los) return { ok: true, vorschau: true, kennung: kid.slice(0, 12), guthaben: plan.guthaben, offen: plan.rest, zahlungen: plan.zahlungen.filter((z) => z.betrag || z.grund).map(zeigen), hinweise: plan.hinweise, abo: abo ? { takt: abo.takt, art: abo.art, bis: abo.bis, betrag: abo.betrag, hinweis: abo.hinweis || '' } : null };
+    const tag = heuteTag(), heute = (await speicher().partition('erstattlauf')).filter((e) => String(e.zeit).slice(0, 10) === tag).length;
+    if (heute >= ERST_JE_TAG()) return { ok: false, message: 'Höchstens ' + ERST_JE_TAG() + ' Erstattungen pro Tag (Schutz bei gestohlenem Schlüssel).' };
+    // Riegel gegen Doppelklick/zwei Geraete
+    const alt = (await speicher().partition('erstattriegel')).find((e) => e.rowKey === kid);
+    if (alt && jetzt() - Date.parse(alt.zeit) < 5 * 60000) return { ok: false, message: 'Für dieses Konto läuft gerade eine Erstattung. Bitte in ein paar Minuten erneut öffnen.' };
+    if (alt) await speicher().loeschen('erstattriegel', kid);
+    if (!await speicher().anlegen({ partitionKey: 'erstattriegel', rowKey: kid, art: 'riegel', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false })) return { ok: false, message: 'Für dieses Konto läuft gerade eine Erstattung.' };
+    let summe = 0, aboSumme = 0; const fehler = [];
+    try {
+      for (const z of plan.zahlungen) {
+        if (!(z.betrag > 0)) continue;
+        if (z.art === 'stripe') {
+          const r = await stripeAnfrage('/v1/refunds', 'POST', { charge: z.id, amount: z.betrag, metadata: { grund: 'restguthaben' } }, 'rest-' + z.id + '-' + z.schon + '-' + z.betrag);
+          if (!r.ok) { fehler.push(z.weg + ' ' + eur(z.betrag) + ': ' + ((r.j && r.j.error && r.j.error.message) || r.status)); continue; }
+          // gleiche Vorgangsnummer wie der Webhook (charge.refunded) -> wird nur einmal gebucht
+          await rueckbuchen(kid, 'e-' + zahlRef(z.id) + '-' + (z.schon + z.betrag), -z.betrag, z.test, 'erstattung');
+        } else {
+          const r = await paypalAnfrage('/v2/payments/captures/' + z.id + '/refund', 'POST', { amount: { value: (z.betrag / 100).toFixed(2), currency_code: 'EUR' }, note_to_payer: 'Erstattung Restguthaben' }, 'rest-' + z.id + '-' + z.schon + '-' + z.betrag);
+          if (!r.ok || !r.j || !r.j.id) { fehler.push('PayPal ' + eur(z.betrag) + ': ' + ((r.j && r.j.details && r.j.details[0] && r.j.details[0].issue) || (r.j && r.j.name) || r.status)); continue; }
+          const rk = 'e-' + zahlRef('pp|' + r.j.id);
+          await rueckbuchen(kid, rk, -z.betrag, z.test, 'erstattung');
+          await speicher().aendern({ partitionKey: kid, rowKey: rk, pp: z.id });
+        }
+        summe += z.betrag;
+      }
+      const a = await autoLesen(kid);
+      if (a && a.an) await autoSchreiben(kid, Object.assign({}, a, { an: false, hinweis: '' }));   // sonst wuerde gleich wieder aufgeladen
+      if (mitAbo && abo) {
+        const z = await proLesen(kid); let beendet = false;
+        if (abo.art === 'paypal') { if (z.aboVault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(z.aboVault), 'DELETE'); beendet = true; }
+        else { const r = await stripeAnfrage('/v1/subscriptions/' + encodeURIComponent(z.aboSub), 'DELETE', {}); beendet = r.ok || r.status === 404; if (!beendet) fehler.push('Abo ließ sich nicht beenden (' + r.status + ')'); }
+        if (beendet) {
+          await proSchreiben(kid, { aboStatus: 'canceled', aboVault: '', aboKuendigt: true, aboBis: new Date(jetzt()).toISOString() });
+          if (abo.betrag > 0 && abo.id) {
+            const r = abo.art === 'paypal'
+              ? await paypalAnfrage('/v2/payments/captures/' + abo.id + '/refund', 'POST', { amount: { value: (abo.betrag / 100).toFixed(2), currency_code: 'EUR' }, note_to_payer: 'Pro-Abo beendet, restliche Zeit' }, 'aborest-' + abo.id)
+              : await stripeAnfrage('/v1/refunds', 'POST', { charge: abo.id, amount: abo.betrag, metadata: { grund: 'abo-rest' } }, 'aborest-' + abo.id);
+            if (r.ok) {
+              aboSumme = abo.betrag;
+              await speicher().anlegen({ partitionKey: kid, rowKey: 'ea-' + zahlRef(abo.id), art: 'abo-erstattung', betrag: 0, gesperrt: abo.betrag, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: testmodus() });
+            } else fehler.push('Abo-Rest ' + eur(abo.betrag) + ': ' + r.status);
+          }
+          await aboVerlauf(kid, 'beendet' + (aboSumme ? ', ' + eur(aboSumme) + ' erstattet' : ''), { takt: abo.takt, bis: new Date(jetzt()).toISOString(), test: testmodus() });
+        }
+      }
+      if (summe || aboSumme) await speicher().anlegen({ partitionKey: 'erstattlauf', rowKey: jetzt() + '-' + crypto.randomBytes(3).toString('hex'), art: 'erstattlauf', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: kid.slice(0, 12), status: 'ok', test: testmodus() });
+    } finally { await speicher().loeschen('erstattriegel', kid); }
+    await betreiberMelden('Erstattung an Konto ' + kid.slice(0, 12) + ': ' + eur(summe) + ' Guthaben' + (aboSumme ? ' und ' + eur(aboSumme) + ' Abo' : '') + (fehler.length ? ' – mit Fehlern' : ''), log);
+    return { ok: true, kennung: kid.slice(0, 12), erstattet: summe, abo: aboSumme, offen: Math.max(0, plan.guthaben - summe), fehler };
   }
 
   // Betreiber sperrt ein Konto (Kennung = Anfang des Konto-Hashes aus der Statistik) und alle Zahlungsmittel, mit denen
@@ -2140,6 +2303,7 @@ function erstelleKern(deps) {
     await speicher().loeschen('codeentzug', ps);
     if (!auf) await speicher().anlegen({ partitionKey: 'codeentzug', rowKey: ps, art: 'codeentzug', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
     entzogenCache.t = 0;
+    if (!auf) try { await abosGesperrterStoppen(log); } catch (_) {}
     await betreiberMelden('Freischaltcode ' + ps + (auf ? ' wieder freigegeben' : ' entzogen'), log);
     return { ok: true, ps, entzogen: !auf };
   }
@@ -2148,6 +2312,124 @@ function erstelleKern(deps) {
     let e = null; try { e = (await speicher().partition('skriptlog')).find((x) => x.rowKey === 'letzter') || null; } catch (_) {}
     if (!e) return { ok: true, log: null };
     return { ok: true, log: { zeit: String(e.zeit || ''), rc: Number(e.rc) || 0, stand: String(e.stand || ''), text: String(e.text || '') } };
+  }
+  // ---------- Ablaeufe bei GitHub auf Knopfdruck (Wunsch 20.12.2026) ----------
+  // Die Weiterleitung kann sich nicht selbst aendern; sie startet nur den Ablauf bei GitHub. Dort wird geprueft und
+  // eingespielt, was bereits auf main liegt. Ein gestohlener Statistik-Schluessel kann also keinen fremden Code einspielen.
+  // GitHub-Token braucht dafuer zusaetzlich „Actions: Read and write“ (kein Recht auf Code oder Merge).
+  const REPO_ALPHA = 'seblussi/rechnung-mobil', REPO_LAUNCH = 'seblussi/rechnung-app', GH_JE_TAG = 12;
+  const BIB_KNOPF = { 'maplibre-gl': 'MapLibre GL JS', 'pdfjs-dist': 'pdf.js', 'pdf-lib': 'pdf-lib', jszip: 'JSZip', 'qrcode-generator': 'QR Code Generator', 'hash-wasm': 'hash-wasm (Argon2)' };
+  async function ghRuf(methode, pfad, inhalt) {
+    const st = new AbortController(), t = setTimeout(() => st.abort(), 12000);
+    try {
+      const r = await holeFetch()('https://api.github.com' + pfad, { method: methode, signal: st.signal, body: inhalt ? JSON.stringify(inhalt) : undefined,
+        headers: Object.assign({ Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'dienstdoc-weiterleitung', 'X-GitHub-Api-Version': '2022-11-28' }, inhalt ? { 'Content-Type': 'application/json' } : {}) });
+      let j = null; try { j = await r.json(); } catch (_) {}
+      return { ok: r.ok, status: r.status, j };
+    } catch (e) { return { ok: false, status: 0, j: null }; }
+    finally { clearTimeout(t); }
+  }
+  const ghFehler = (r, repo) => (r.status === 0 ? 'GitHub ist nicht erreichbar.' : r.status === 401 ? 'GitHub-Token ungültig oder abgelaufen.' :
+    r.status === 403 || r.status === 404 ? 'Dem GitHub-Token fehlt das Recht „Actions: Read and write“ für ' + repo.split('/')[1] + ' (GitHub › Settings › Developer settings › Fine-grained tokens › Token › Edit).' :
+      r.status === 422 ? 'GitHub nimmt den Start nicht an: ' + String((r.j && r.j.message) || '').slice(0, 160) : 'GitHub meldet Fehler ' + r.status + '.');
+  async function ghLaeufe(repo, ablauf, n) {
+    const r = await ghRuf('GET', '/repos/' + repo + '/actions/workflows/' + ablauf + '/runs?per_page=' + (n || 1) + '&event=workflow_dispatch');
+    if (!r.ok) return { fehler: ghFehler(r, repo), laeufe: [] };
+    return { laeufe: ((r.j && r.j.workflow_runs) || []).slice(0, n || 1).map((x) => ({ titel: String(x.display_title || '').slice(0, 120), status: String(x.status || ''), ergebnis: String(x.conclusion || ''), zeit: x.created_at || '', url: String(x.html_url || '').slice(0, 200) })) };
+  }
+  // hoechstens GH_JE_TAG Starts am Tag (alle Ablaeufe zusammen)
+  async function ghDarf() {
+    const tag = new Date(jetzt()).toISOString().slice(0, 10);
+    const heute = (await speicher().partition('ghlauf')).filter((e) => String(e.rowKey).startsWith(tag));
+    if (heute.length >= GH_JE_TAG) return false;
+    await speicher().anlegen({ partitionKey: 'ghlauf', rowKey: tag + '-' + crypto.randomBytes(6).toString('hex'), art: 'ghlauf', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
+    return true;
+  }
+  async function betreiberEinspielen(d, log) {
+    const w = { client: env.EINSPIELEN_CLIENT, tenant: env.EINSPIELEN_TENANT, abo: env.EINSPIELEN_ABO, gruppe: env.EINSPIELEN_GRUPPE, app: env.WEBSITE_SITE_NAME };
+    const fehlt = []; if (!env.GITHUB_TOKEN) fehlt.push('token'); if (!Object.values(w).every(Boolean)) fehlt.push('skript');
+    if (!d.los) {
+      const l = env.GITHUB_TOKEN ? await ghLaeufe(REPO_ALPHA, 'weiterleitung.yml', 1) : { laeufe: [] };
+      return { ok: true, code: CODE_STAND, fehlt, skriptStand: ganz(env.EINRICHTUNG_STAND, 0), lauf: l.laeufe[0] || null, fehler: l.fehler || '' };
+    }
+    if (fehlt.length) return { ok: false, message: fehlt.includes('token') ? 'Kein GitHub-Token hinterlegt.' : 'Einmal das Azure-Skript ausführen – es richtet den Zugang für das Einspielen ein.' };
+    const stand = String(d.stand || ''); if (!/^[0-9a-f]{12}$/.test(stand)) return { ok: false, message: 'Code-Stand fehlt.' };
+    if (stand === CODE_STAND) return { ok: false, message: 'Dieser Stand läuft schon.' };
+    if (!(await ghDarf())) return { ok: false, message: 'Heute wurden schon ' + GH_JE_TAG + ' Abläufe gestartet – morgen wieder.' };
+    const r = await ghRuf('POST', '/repos/' + REPO_ALPHA + '/actions/workflows/weiterleitung.yml/dispatches', { ref: 'main', inputs: Object.assign({ stand }, w) });
+    if (!r.ok) return { ok: false, message: ghFehler(r, REPO_ALPHA) };
+    await betreiberMelden('Einspielen des Server-Codes gestartet (Code-Stand ' + stand + ')', log);
+    return { ok: true, gestartet: true };
+  }
+  async function betreiberBibliothek(d, log) {
+    const repos = [['Launch', REPO_LAUNCH], ['Alpha', REPO_ALPHA]];
+    if (!env.GITHUB_TOKEN) return d.los ? { ok: false, message: 'Kein GitHub-Token hinterlegt.' } : { ok: true, bereit: false, laeufe: [], knopf: Object.keys(BIB_KNOPF) };
+    if (!d.los) {
+      const l = []; for (const [wo, repo] of repos) { const x = await ghLaeufe(repo, 'bibliothek.yml', 4); x.laeufe.forEach((y) => l.push(Object.assign({ wo, zweige: 'https://github.com/' + repo + '/branches/all?query=update' }, y))); if (x.fehler) l.push({ wo, fehler: x.fehler }); }
+      return { ok: true, bereit: true, knopf: Object.keys(BIB_KNOPF), laeufe: l };
+    }
+    const paket = String(d.paket || ''); if (!Object.prototype.hasOwnProperty.call(BIB_KNOPF, paket)) return { ok: false, message: 'Dieses Paket lässt sich nicht per Knopf aktualisieren.' };
+    if (!(await ghDarf())) return { ok: false, message: 'Heute wurden schon ' + GH_JE_TAG + ' Abläufe gestartet – morgen wieder.' };
+    const erg = [];
+    for (const [wo, repo] of repos) { const r = await ghRuf('POST', '/repos/' + repo + '/actions/workflows/bibliothek.yml/dispatches', { ref: 'main', inputs: { paket, version: 'auto' } }); erg.push({ wo, ok: r.ok, fehler: r.ok ? '' : ghFehler(r, repo) }); }
+    if (erg.some((x) => x.ok)) await betreiberMelden('Bibliotheks-Update vorbereitet: ' + BIB_KNOPF[paket], log);
+    return { ok: erg.some((x) => x.ok), ergebnis: erg, message: erg.filter((x) => !x.ok).map((x) => x.wo + ': ' + x.fehler).join(' ') };
+  }
+  // ---------- Monatliche Sicherheitskontrolle (Wunsch 20.12.2026) ----------
+  // Checkliste in der Konsole (Wartung): jeder Punkt einzeln mit Datum; erst wenn alle erledigt sind, beginnt der naechste
+  // Zeitraum. Abgeschlossene Runden bleiben als Nachweis gespeichert (organisatorische Massnahme, recht/TOM.md).
+  const KONTROLLE_TAGE = 30, KONTROLLE_ROT = 45;
+  const KONTROLLE = [
+    { id: 'github-sitzungen', titel: 'GitHub: Sitzungen', text: 'Unbekannte Geräte abmelden („Revoke“).', url: 'https://github.com/settings/sessions' },
+    { id: 'github-schluessel', titel: 'GitHub: Sicherheitsschlüssel', text: 'Alle drei Schlüssel eingetragen, kein fremder dabei. Vor dem Kauf der Schlüssel: Zwei-Faktor-App prüfen.', url: 'https://github.com/settings/security' },
+    { id: 'microsoft', titel: 'Microsoft/Azure: Anmeldungen', text: 'Letzte Anmeldungen ansehen, Unbekanntes melden, Geräte abmelden.', url: 'https://mysignins.microsoft.com' },
+    { id: 'cloudflare', titel: 'Cloudflare: Sitzungen', text: 'Mein Profil › Sitzungen: Unbekanntes beenden.', url: 'https://dash.cloudflare.com/profile' },
+    { id: 'google', titel: 'Google: Geräte', text: 'Geräte mit Kontozugriff prüfen, alte abmelden.', url: 'https://myaccount.google.com/device-activity' },
+    { id: 'zahlung', titel: 'Stripe und PayPal: Sitzungen', text: 'Bei Stripe unter Profil, bei PayPal unter Sicherheit angemeldete Geräte prüfen.', url: 'https://dashboard.stripe.com/settings/user' },
+    { id: 'ausgelagert', titel: 'Ausgelagerter Schlüssel', text: 'Seit der letzten Kontrolle ein neues Konto angelegt? Dann dort auch den ausgelagerten Schlüssel eintragen.', url: '' }
+  ];
+  async function kontrolleLesen() {
+    const e = (await speicher().partition('kontrolle')).find((x) => x.rowKey === 'aktuell') || null;
+    let punkte = {}; try { punkte = JSON.parse((e && e.inhalt) || '{}') || {}; } catch (_) {}
+    return { da: !!e, letzte: (e && e.letzte) || '', erinnert: (e && e.erinnert) || '', punkte };
+  }
+  async function kontrolleSchreiben(k) {
+    const f = { partitionKey: 'kontrolle', rowKey: 'aktuell', letzte: k.letzte || '', erinnert: k.erinnert || '', inhalt: JSON.stringify(k.punkte || {}) };
+    if (k.da) await speicher().aendern(f);
+    else await speicher().anlegen(Object.assign({ art: 'kontrolle', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false }, f));
+  }
+  function kontrolleStand(k) {
+    const tage = k.letzte ? Math.floor((jetzt() - Date.parse(k.letzte)) / 864e5) : null;
+    const offen = KONTROLLE.filter((p) => !k.punkte[p.id]).length;
+    return { letzte: k.letzte, tage, faellig: tage === null || tage >= KONTROLLE_TAGE, stufe: tage === null ? 'gelb' : tage >= KONTROLLE_ROT ? 'rot' : tage >= KONTROLLE_TAGE ? 'gelb' : 'ok',
+      naechste: k.letzte ? new Date(Date.parse(k.letzte) + KONTROLLE_TAGE * 864e5).toISOString() : '', offen, gesamt: KONTROLLE.length, begonnen: offen < KONTROLLE.length };
+  }
+  async function betreiberKontrolle(d, log) {
+    const k = await kontrolleLesen();
+    if (d.punkt !== undefined) {
+      const id = String(d.punkt || '');
+      if (!KONTROLLE.some((p) => p.id === id)) return { ok: false, message: 'Unbekannter Punkt.' };
+      if (d.an) k.punkte[id] = new Date(jetzt()).toISOString(); else delete k.punkte[id];
+      if (KONTROLLE.every((p) => k.punkte[p.id])) {
+        const zeit = new Date(jetzt()).toISOString();
+        await speicher().anlegen({ partitionKey: 'kontrolle', rowKey: 'v-' + zeit.replace(/[^0-9]/g, ''), art: 'kontrolle', betrag: 0, zeit, inhalt: JSON.stringify(k.punkte), seiten: 0, ref: '', status: 'ok', test: false });
+        k.letzte = zeit; k.punkte = {}; k.erinnert = '';
+        await kontrolleSchreiben(k);
+        await betreiberMelden('Monatliche Sicherheitskontrolle abgeschlossen', log);
+      } else await kontrolleSchreiben(k);
+    }
+    const verlauf = (await speicher().partition('kontrolle')).filter((e) => /^v-/.test(e.rowKey)).map((e) => e.zeit).sort().reverse().slice(0, 24);
+    return Object.assign({ ok: true, punkte: KONTROLLE.map((p) => Object.assign({}, p, { erledigt: k.punkte[p.id] || '' })), verlauf }, kontrolleStand(k));
+  }
+  // taeglich: am Tag der Faelligkeit einmal an die Betreiber-Geraete melden
+  async function kontrolleErinnern(log) {
+    if (!speicherAn()) return false;
+    const k = await kontrolleLesen(); if (!k.da || !k.letzte) return false;   // erst nach der ersten Runde
+    const st = kontrolleStand(k); if (!st.faellig) return false;
+    const stufe = st.stufe; if (k.erinnert === stufe) return false;   // je Stufe (30 und 45 Tage) einmal
+    k.erinnert = stufe; await kontrolleSchreiben(k);
+    await pushAnAlle('DienstDoc: Sicherheitskontrolle fällig', 'Die letzte ist ' + st.tage + ' Tage her. Checkliste: Statistik › Wartung.', log || (() => {}));
+    return true;
   }
   async function betreiberMelden(grund, log) {
     try {
@@ -2189,7 +2471,7 @@ function erstelleKern(deps) {
     if (t.fehler) return { ok: false, message: t.fehler };
     const kid = t.kid, aufheben = !!d.aufheben;
     if (!aufheben && betreiberKonto(kid)) return { ok: false, message: 'Das ist dein eigenes Konto (Betreiber) – es lässt sich nicht sperren.' };
-    if (aufheben) await speicher().loeschen('sperre', kid); else await kontoSperren(kid, 'Betreiber');
+    if (aufheben) await speicher().loeschen('sperre', kid); else { await kontoSperren(kid, 'Betreiber'); try { await aboStoppen(kid); } catch (_) {} }   // 21.12.2026: gesperrte Konten zahlen kein Abo weiter
     let n = 0;
     for (const z of await speicher().partition('zm')) {
       if (!zmKonten(z).includes(kid)) continue;
@@ -2293,7 +2575,7 @@ function erstelleKern(deps) {
       finanzen,
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
-      kontenDetail: liste_,
+      kontenDetail: liste_, kontrolle: kontrolleStand(await kontrolleLesen()),
       // Wunsch 08.12.2026: Abos (aktiv je Laufzeit, gekuendigt, beendet) und Verlauf der letzten Ereignisse
       abos: (()=>{ const o = { monat: 0, quartal: 0, jahr: 0, gekuendigt: 0, beendet: 0 };
         alle.filter((e) => e.partitionKey === 'pro' && e.aboSub).forEach((e) => { if (aboAktiv(e)) { o[e.aboTakt] = (o[e.aboTakt] || 0) + 1; if (e.aboKuendigt) o.gekuendigt++; } else o.beendet++; });
@@ -2501,7 +2783,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };

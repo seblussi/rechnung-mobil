@@ -66,6 +66,9 @@ pr('alle von der Seite geladenen Skripte und Stile stehen in der Dateiliste des 
   pr('Pflicht-Update: PFLICHT_AB gesetzt, nicht größer als die eigene Nummer, bei Pflicht mit Grund', Number.isInteger(ab) && ab <= nr && (ab === 0 || !!grund), { ab, nr, grund }); }
 pr('Service Worker duldet keine fehlenden Dateien und schaltet nicht ungefragt um', !/\.catch\(\(\) => null\)/.test(sw) && /if\(!self\.registration\.active\) await self\.skipWaiting\(\)/.test(sw));
 
+{ const app = (html.match(/const AZURE_SKRIPT_STAND = (\d+);/) || [])[1], sk = (lies('azure/einrichten-konto.sh').match(/EINRICHTUNG_STAND=(\d+)/) || [])[1], ks = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'azure', 'einrichten-konto.sh'))).digest('hex');
+  pr('Konto-Skript: Stand und Prüfsumme passen zur App', !!app && app === sk && html.includes("const EINR_KONTO_SHA256 = '" + ks + "';"), { app, sk }); }
+
 // Sicherheitsbericht Architektur 6: Patienten-/Nutzerdaten nie ungeschützt ins HTML. (1) Die Hilfsvorlage html`…`
 // maskiert selbst; (2) keine neue Stelle, die Name, Adresse, Geburtsdatum usw. ohne htmlEsc/html`…` in HTML einsetzt.
 {

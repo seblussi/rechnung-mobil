@@ -34,7 +34,7 @@ function server(){
   const s = await server(), basis = 'http://localhost:' + s.address().port + '/';   // "localhost" (nicht 127.0.0.1): nötig für Passkeys
   const browser = await chromium.launch();
   const teil = process.argv[2] || '';
-  const dateien = fs.readdirSync(__dirname).filter(n=> n.endsWith('.test.js') && n.includes(teil)).sort();
+  const dateien = fs.readdirSync(__dirname).filter(n=> n.endsWith('.test.js') && n.includes(teil) && n >= (process.env.AB || '')).sort();   // AB=58 setzt einen abgebrochenen Lauf fort
   let gesamt = 0, fehl = 0; const t0 = Date.now();
   for(const n of dateien){
     console.log('\n== ' + n);

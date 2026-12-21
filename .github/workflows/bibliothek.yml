@@ -1,0 +1,92 @@
+# Eingebaute Bibliothek aktualisieren (Wunsch 20.12.2026): Knopf „Update vorbereiten“ in der Konsole > Wartung startet
+# diesen Ablauf ueber die Weiterleitung. Ergebnis ist nur ein eigener Zweig update/<paket>-<version> – veroeffentlicht wird
+# erst, wenn der Betreiber ihn bei GitHub uebernimmt. Regeln der Pruefung: werkzeuge/bibliothek_update.js, recht/TOM.md.
+# Getrennte Auftraege: Der Teil, der fremden Code laedt und testet, hat nur Leserechte; der Teil mit Schreibrecht
+# fuehrt nichts aus, er uebernimmt nur die geprueften Dateien.
+name: Bibliothek aktualisieren
+run-name: "Bibliothek ${{ inputs.paket }} ${{ inputs.version }}"
+on:
+  workflow_dispatch:
+    inputs:
+      paket:
+        description: npm-Name aus lib/bibliotheken.json
+        required: true
+        type: choice
+        options: [maplibre-gl, pdfjs-dist, pdf-lib, jszip, qrcode-generator, hash-wasm]
+      version:
+        description: Version oder „auto“ (neueste, die mindestens 7 Tage alt ist)
+        required: true
+        default: auto
+permissions: {}
+concurrency:
+  group: bibliothek-${{ inputs.paket }}
+  cancel-in-progress: false
+jobs:
+  vorbereiten:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      zweig: ${{ steps.update.outputs.zweig }}
+      titel: ${{ steps.update.outputs.titel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Prüfen und einbauen
+        id: update
+        env:
+          PAKET: ${{ inputs.paket }}
+          VERSION: ${{ inputs.version }}
+        run: node werkzeuge/bibliothek_update.js "$PAKET" "$VERSION"
+      - name: Änderung festhalten
+        run: git diff --binary > "$RUNNER_TEMP/aenderung.patch" && test -s "$RUNNER_TEMP/aenderung.patch"
+      - name: Statische Prüfungen
+        run: node tests/statisch.js && node tests/weiterleitung_funktion.js && node tests/konto_kern.js
+      - name: Playwright in fester Version (außerhalb des Projektordners, nur für diesen Lauf)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund --ignore-scripts playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Alle Tests
+        run: node tests/lauf.js
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aenderung
+          path: ${{ runner.temp }}/aenderung.patch
+          retention-days: 7
+  zweig:
+    needs: vorbereiten
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aenderung
+          path: ${{ runner.temp }}
+      - name: Zweig zur Freigabe anlegen
+        env:
+          ZWEIG: ${{ needs.vorbereiten.outputs.zweig }}
+          TITEL: ${{ needs.vorbereiten.outputs.titel }}
+        run: |
+          case "$ZWEIG" in update/*) ;; *) echo "Unerwarteter Zweigname"; exit 1;; esac
+          git apply --index "$RUNNER_TEMP/aenderung.patch"
+          # nur diese Dateien duerfen sich aendern
+          if git diff --cached --name-only | grep -Ev '^(lib/|package\.json$|sw\.js$|Rechnungserfassung_Mobil\.html$)'; then echo "Unerwartete Datei geaendert"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$ZWEIG"
+          git commit -m "$TITEL (Update per Knopf, geprueft und getestet)"
+          git push --force origin "$ZWEIG"
+          echo "Zur Freigabe: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$ZWEIG?expand=1" >> "$GITHUB_STEP_SUMMARY"

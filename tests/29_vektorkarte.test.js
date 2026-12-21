@@ -25,7 +25,8 @@ module.exports = async ({ browser, basis, pr })=>{
     catch(e){ return { gl2, ok: false, fehler: String(e && e.message || e) }; }
   });
   if(!r1.gl2){ pr('WebGL2 im Testbrowser vorhanden (sonst Kartentest nicht möglich)', false, r1); await c.close(); return; }
-  pr('MapLibre 6.20.0 lädt als ES-Modul, steht als maplibregl bereit, CSS eingebunden', r1.ok && r1.version === '6.20.0' && r1.global && r1.protokoll === 'function' && r1.css, r1);
+  const VK_SOLL = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'lib', 'bibliotheken.json'), 'utf8')).liste.find((b)=> b.npm === 'maplibre-gl').version;   // 21.12.2026: Update per Knopf
+  pr('MapLibre ' + VK_SOLL + ' lädt als ES-Modul, steht als maplibregl bereit, CSS eingebunden', r1.ok && r1.version === VK_SOLL && r1.global && r1.protokoll === 'function' && r1.css, r1);
 
   // Karte mit Stil über vkofm:// und eigener GeoJSON-Ebene (Worker-Modul muss laufen)
   const r2 = await p.evaluate(()=> new Promise((ok)=>{

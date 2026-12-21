@@ -1,0 +1,105 @@
+# Server-Code (Azure-Weiterleitung) einspielen – Knopf „Neuen Code einspielen“ in der Konsole > Wartung (Wunsch 20.12.2026)
+# Startet ueber die Weiterleitung oder hier von Hand („Run workflow“). Eingespielt wird nur, was auf main liegt und den
+# erwarteten Code-Stand hat. Anmeldung bei Azure ohne gespeichertes Passwort: GitHub stellt je Lauf einen kurzlebigen
+# Ausweis aus (OIDC), Azure nimmt ihn nur von diesem Repo und nur vom Zweig main an. Die Rolle reicht nur fuer die eine
+# Funktions-App (kein Zugriff auf Key Vault, Speicher oder andere Dienste). Eingerichtet vom Azure-Skript.
+name: Weiterleitung einspielen
+run-name: "Weiterleitung ${{ inputs.stand }}"
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: erwarteter Code-Stand (12 Zeichen)
+        required: true
+      client:
+        description: Kennung der Azure-Anwendung „dienstdoc-einspielen“
+        required: true
+      tenant:
+        description: Azure-Verzeichnis (Tenant)
+        required: true
+      abo:
+        description: Azure-Abonnement
+        required: true
+      gruppe:
+        description: Ressourcengruppe
+        required: true
+        default: rechnung-weiterleitung
+      app:
+        description: Name der Funktions-App
+        required: true
+permissions: {}
+concurrency:
+  group: weiterleitung-einspielen
+  cancel-in-progress: false
+jobs:
+  pruefen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Code-Stand und Tests der Weiterleitung
+        env:
+          STAND: ${{ inputs.stand }}
+        run: |
+          IST="$(node werkzeuge/azure_paket.js)"
+          echo "Code-Stand auf main: $IST, erwartet: $STAND"
+          [ "$IST" = "$STAND" ] || { echo "Auf main liegt ein anderer Stand als die App erwartet."; exit 1; }
+          node tests/konto_kern.js
+  einspielen:
+    needs: pruefen
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Angaben prüfen (Kennungen im öffentlichen Protokoll ausblenden)
+        run: |
+          feld() { jq -r ".inputs.$1 // empty" "$GITHUB_EVENT_PATH"; }
+          for k in client tenant abo; do
+            v="$(feld "$k")"; echo "::add-mask::$v"
+            [[ "$v" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "Ungueltige Kennung: $k"; exit 1; }
+            echo "${k^^}=$v" >> "$GITHUB_ENV"
+          done
+          APP="$(feld app)"; GRUPPE="$(feld gruppe)"; STAND="$(feld stand)"
+          [[ "$APP" =~ ^[a-z0-9-]{3,60}$ && "$GRUPPE" =~ ^[A-Za-z0-9._-]{1,90}$ && "$STAND" =~ ^[0-9a-f]{12}$ ]] || { echo "Ungueltiger Name"; exit 1; }
+          { echo "APP=$APP"; echo "GRUPPE=$GRUPPE"; echo "STAND=$STAND"; } >> "$GITHUB_ENV"
+      - name: Bei Azure anmelden (ohne Passwort, OIDC)
+        run: |
+          AUSWEIS="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
+          echo "::add-mask::$AUSWEIS"
+          echo "Ausweis gilt fuer: $(printf '%s' "$AUSWEIS" | cut -d. -f2 | tr '_-' '/+' | awk '{while(length($0)%4)$0=$0"=";print}' | base64 -d | jq -r .sub)"
+          for i in 1 2 3; do   # frisch vergebene Rechte brauchen bei Azure manchmal ein paar Minuten
+            az login --service-principal -u "$CLIENT" -t "$TENANT" --federated-token "$AUSWEIS" -o none && break
+            [ "$i" = 3 ] && exit 1; sleep 20
+          done
+          az account set -s "$ABO"
+      - name: Code einspielen
+        run: |
+          TMP="$(mktemp -d)"; node werkzeuge/azure_paket.js "$TMP" >/dev/null
+          ( cd "$TMP" && zip -qr paket.zip package.json host.json src )
+          az functionapp deployment source config-zip -g "$GRUPPE" -n "$APP" --src "$TMP/paket.zip" --build-remote true -o none
+      - name: Läuft der neue Stand?
+        run: |
+          HOST="$(az functionapp show -g "$GRUPPE" -n "$APP" --query "properties.defaultHostName || defaultHostName" -o tsv 2>/dev/null || true)"
+          [ -n "$HOST" ] || HOST="$APP.azurewebsites.net"
+          for i in $(seq 1 18); do
+            IST="$(curl -s -m 20 -X POST -H 'Content-Type: application/json' -H 'Origin: https://seblussi.github.io' -d '{}' "https://$HOST/api/v3/_version" | jq -r '.code // empty' 2>/dev/null || true)"
+            [ "$IST" = "$STAND" ] && { echo "Code-Stand $IST laeuft." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+            sleep 10
+          done
+          echo "Eingespielt, aber die Weiterleitung meldet noch „${IST:-nichts}“ statt $STAND."; exit 1
+      - name: Abmelden
+        if: always()
+        run: az logout 2>/dev/null || true
