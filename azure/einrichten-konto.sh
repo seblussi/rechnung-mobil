@@ -3275,18 +3275,26 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     MAPS_RG="${RG}-karten"
     MAPS_NAME="$(az maps account list -g "$RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
     if [ -n "$MAPS_NAME" ]; then MAPS_RG="$RG"; else
-      az group create -n "$MAPS_RG" -l westeurope -o none
-      az policy assignment create -n nur-westeuropa --display-name "Nur Rechenzentrum Westeuropa (Azure Maps)" \
-        --policy e56962a6-4747-49cd-b67b-bf8b01975c4c --scope "$(az group show -n "$MAPS_RG" --query id -o tsv | tr -d '\r')" \
-        --params '{"listOfAllowedLocations":{"value":["westeurope"]}}' -o none 2>/dev/null || true
+      [ "$(az group exists -n "$MAPS_RG" | tr -d '\r')" = "true" ] || az group create -n "$MAPS_RG" -l northeurope -o none
+      # Fix 21.12.2026: Westeuropa nimmt laut Microsoft keine neuen Kunden mehr an (locationineligible) -> Nordeuropa
+      # (Irland, ebenfalls EU, gleiche geografische Zone Europa); erlaubt sind nur diese beiden EU-Regionen
+      MSCOPE="$(az group show -n "$MAPS_RG" --query id -o tsv | tr -d '\r')"
+      az policy assignment delete -n nur-westeuropa --scope "$MSCOPE" -o none 2>/dev/null || true
+      az policy assignment create -n nur-eu-karten --display-name "Nur EU-Rechenzentren (Azure Maps)" \
+        --policy e56962a6-4747-49cd-b67b-bf8b01975c4c --scope "$MSCOPE" \
+        --params '{"listOfAllowedLocations":{"value":["northeurope","westeurope"]}}' -o none 2>/dev/null || true
       MAPS_NAME="$(az maps account list -g "$MAPS_RG" --query '[0].name' -o tsv 2>/dev/null | tr -d '\r' || true)"
     fi
     if [ -z "$MAPS_NAME" ]; then
       MAPS_NAME="karten-$(openssl rand -hex 4)"
-      MAPSF="$(az maps account create -g "$MAPS_RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l westeurope --accept-tos -o none 2>&1)" || { MAPS_NAME=""; echo "   Grund (Azure Maps): $(printf '%s' "$MAPSF" | grep -iE 'error|code|message|disallow|polic|quota|not (allowed|available|supported)' | head -4)"; }
+      MAPSF=""; MAPS_OK=""
+      for MLOC in northeurope westeurope; do
+        if MAPSF="$(az maps account create -g "$MAPS_RG" -n "$MAPS_NAME" --kind Gen2 --sku G2 -l "$MLOC" --accept-tos -o none 2>&1)"; then MAPS_OK=1; echo "   Azure Maps angelegt ($MLOC)."; break; fi
+      done
+      [ -n "$MAPS_OK" ] || { MAPS_NAME=""; echo "   Grund (Azure Maps): $(printf '%s' "$MAPSF" | grep -iE 'error|message|disallow|polic|quota|not (allowed|available|supported)' | head -2)"; }
     fi
     MAPS_KEY=""; [ -n "$MAPS_NAME" ] && MAPS_KEY="$(az maps account keys list -g "$MAPS_RG" -n "$MAPS_NAME" --query primaryKey -o tsv 2>/dev/null | tr -d '\r' || true)"
-    if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (Westeuropa, Ressourcengruppe $MAPS_RG; Adresssuche und Routen ueber die Weiterleitung)."
+    if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (EU, Ressourcengruppe $MAPS_RG; Adresssuche und Routen ueber die Weiterleitung)."
     else echo "   Hinweis: Azure Maps konnte nicht angelegt werden – die Adresssuche laeuft weiter ueber OpenStreetMap."; fi
   fi
 else

@@ -25,10 +25,19 @@ module.exports = async ({ browser, basis, pr })=>{
   const k = await p.evaluate(()=>{ const nl = document.getElementById('bsNeuLaden'), vg = document.getElementById('bsVergessen');
     return { nlInLeiste: !!(nl && nl.closest('.bs-reiter-zeile') && !nl.closest('.bs-reiter')), vgSich: !!(vg && vg.closest('.bs-seite') && vg.closest('.bs-seite') === (document.querySelector('.bs-seite[data-k="sich"]') || vg.closest('.bs-seite'))), vgAnzahl: document.querySelectorAll('#bsVergessen').length, knr: !!document.querySelector('.bs-knr') }; });
   pr('Statistik: Neu-laden als eigener Knopf neben der Reiterleiste, „Schlüssel vergessen“ nur einmal in einem Reiter', k.nlInLeiste && k.vgSich && k.vgAnzahl === 1 && !k.knr, k);
+  // 21.12.2026: Basis auf diesem Gerät testen (Reiter Konten), ohne Server
+  await p.evaluate(()=> document.querySelector('.bs-reiter [data-r="konten"]').click()); await p.waitForTimeout(200);
+  const vorB = await p.evaluate(()=> proStufe());
+  await p.evaluate(()=> document.querySelector('[data-basistest="1"]').click()); await p.waitForTimeout(200);
+  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_konten_basis.png' });
+  const mitB = await p.evaluate(()=> ({ stufe: proStufe(), pro: istPro(), t: document.querySelector('.bs-dieses-geraet').textContent }));
+  await p.evaluate(()=> document.querySelector('[data-basistest=""]').click()); await p.waitForTimeout(100);
+  const nachB = await p.evaluate(()=> proStufe());
+  pr('Konten: „Basis testen“ schaltet dieses Gerät sofort auf Basis und wieder zurück', mitB.stufe === 'basis' && !mitB.pro && /Tarif hier: Basis/.test(mitB.t) && nachB === vorB, { vorB, mitB, nachB });
   // 20.12.2026: Reiter Codes mit Unterreitern Alpha | Launch | Aktionscodes, Chargen mit Einstellungen, Textfeld je Code
   await p.evaluate(()=>{ LS.set('bs_codes_reiter', 'launch'); document.querySelector('.bs-reiter [data-r="codes"]').click(); }); await p.waitForTimeout(600);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_codes.png' });
-  const cz = await p.evaluate(()=> ({ ur: [...document.querySelectorAll('.bs-unterreiter button')].map((b)=> b.textContent), zeilen: document.querySelectorAll('.bs-code-zeile').length, t: document.querySelector('.bs-seite[data-reiter="codes"]').textContent }));
+  const cz = await p.evaluate(()=> ({ ur: [...document.querySelectorAll('.bs-unterreiter [data-ur]')].map((b)=> b.textContent), zeilen: document.querySelectorAll('.bs-code-zeile').length, t: document.querySelector('.bs-seite[data-reiter="codes"]').textContent }));
   await p.evaluate(()=>{ const f = document.querySelector('[data-code-notiz="89abcdef"]'); f.value = 'Dr. B'; f.dispatchEvent(new Event('change')); }); await p.waitForTimeout(300);
   const gespeichert = await p.evaluate(()=> window._codeNotiz);
   pr('Codes: Unterreiter, Charge „Aushang“ mit Einstellungen, Notiz wird gespeichert', cz.ur.join('|') === 'Alpha|Launch|Aktionscodes' && cz.zeilen === 1 && /Aushang · 1 Code/.test(cz.t) && /Freibriefe: 3/.test(cz.t) && /gültig bis 31\.03\.2027/.test(cz.t) && /Pro 1 Mon\. gratis/.test(cz.t) && /nur Launch/.test(cz.t) && gespeichert && gespeichert.ps === '89abcdef' && gespeichert.text === 'Dr. B' && gespeichert.schluessel, { cz, gespeichert });
@@ -41,7 +50,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Aktionscodes: Liste mit Einlösungen und Formular zum Anlegen', await p.evaluate(()=> { const t = document.querySelector('.bs-seite[data-reiter="codes"]').textContent; return /WINTER26/.test(t) && /3 \/ 100 eingelöst/.test(t) && !!document.getElementById('bsAkLos'); }));
   await p.evaluate(()=> LS.set('bs_codes_reiter', 'launch'));
   await p.evaluate(()=> document.querySelector('.bs-reiter [data-r="wart"]').click()); await p.waitForTimeout(400);
-  await p.evaluate(()=>{ const d = document.querySelector('.bs-skriptlog details'); if(d) d.open = true; }); await p.waitForTimeout(200);
+  await p.evaluate(()=>{ const d = document.getElementById('bsSlZeigen'); if(d) d.click(); }); await p.waitForTimeout(200);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/statistik_skriptlog.png' });
   const fehlerSl = []; p.on('pageerror', (e)=> fehlerSl.push(e.message));
   const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }).catch(()=> null), p.evaluate(()=> document.getElementById('bsSlExport').click())]);

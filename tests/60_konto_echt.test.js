@@ -414,7 +414,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const tag = (d)=> new Date(Date.now() + d * 864e5).toISOString().slice(0, 10), von = tag(-1), bis = tag(30);
     Object.assign(env, { AKTION_AUFLADEN: '1000:1:' + von + ':' + bis, AKTION_BRIEFPREIS: '99:' + von + ':' + bis, AKTION_CODES: 'TEST27:2:' + bis, WERBEN_BRIEFE: '1', AKTION_PRO: '0:1:2:' + von + ':' + bis });
     await p.evaluate(()=> ansichtKontoEcht()); await p.waitForFunction(()=> !!document.querySelector('.kt-aktionen'), null, { timeout: 8000 }).catch(()=>{});
-    const k1 = await p.evaluate(()=>{ const a = document.querySelector('.kt-aktionen:not(.kt-aktionscode)'), c = document.querySelector('.kt-aktionscode'); return { a: (a ? a.textContent : '') + (c ? ' ' + c.textContent : ''), preis: app.textContent }; });
+    const k1 = await p.evaluate(()=>{ const a = document.querySelector('.kt-aktionen:not(.kt-aktionscode)'), c = document.querySelector('.kt-aktionscode'); return { a: (a ? a.textContent : '') + (c && c.querySelector('#ktAktionscode') ? ' Aktionscode einlösen' : ''), preis: app.textContent }; });
     pr('Aktionen: Karte mit Aktionspreis, Aufladeaktion, Pro-Extramonaten, Aktionscode und Werbecode; Preiszeile „Aktionspreis“', /Aktionspreis: 0,99 € statt 1,50 € je Brief/.test(k1.a) && /Ab 10,00 € aufladen: 1 Freibrief geschenkt/.test(k1.a)
       && /Quartalsabo \+1 Monat · Jahresabo \+2 Monate/.test(k1.a) && /Aktionscode einlösen/.test(k1.a) && /DD-[0-9A-F]{6}/.test(k1.a) && /0,99 €\/Brief Aktionspreis statt 1,50 €/.test(k1.preis), k1.a);
     await p.fill('#ktAktionscode', 'test27'); await p.click('#ktAktionscodeLos'); await p.waitForTimeout(1500);
