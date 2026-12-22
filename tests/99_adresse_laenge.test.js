@@ -34,19 +34,19 @@ module.exports = async ({ browser, basis, pr })=>{
     const docm = await (await fetch('./starter/Vorlage_Abrechnung_Leichenschau_Makros_v4.docm')).arrayBuffer();
     const excel = await excelVorlageZeilenLaden(token, 'ls');
     const fall = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); fall.art = 'ls';
-    const d = fallRechnungsdaten(fall, ladeEinstellungen()); d.bname = 'Bestattungshaus Mustermann-Müllerschön und Söhne GmbH & Co. KG';
+    const d = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d.bname = 'Bestattungshaus Mustermann-Müllerschön und Söhne GmbH & Co. KG';
     let sperre = null; try{ await rechnungDocxErzeugen(docm, excel.zeilen, d, 'blob'); }catch(e){ sperre = e.message; }
     // Praxis/MVZ ueber dem Namen: kurze Daten, Reihenfolge in der fertigen PDF
-    const d2 = fallRechnungsdaten(fall, ladeEinstellungen()); d2.arzt = Object.assign({}, d2.arzt, { praxis: 'MVZ Ortenau', titel: 'Dr. med.', name: 'Max Muster' });
+    const d2 = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d2.arzt = Object.assign({}, d2.arzt, { praxis: 'MVZ Ortenau', titel: 'Dr. med.', name: 'Max Muster' });
     const pdf2 = await pdfLokalErzeugen((await rechnungDocxErzeugen(docm, excel.zeilen, d2, 'blob')).inhalt);
     const lib = await pdfjsLaden(), dd = await lib.getDocument({ data: new Uint8Array(await pdf2.arrayBuffer()) }).promise, tc = await (await dd.getPage(1)).getTextContent();
     const rechts = tc.items.filter((i)=> i.str.trim() && i.transform[4] > 330).map((i)=> i.str.trim());
     const datumY = async (pdf)=>{ const d_ = await lib.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()) }).promise, t_ = await (await d_.getPage(1)).getTextContent(); const it = t_.items.find((i)=> /^Datum/.test(i.str.trim())); return it ? Math.round(it.transform[5] * 10) / 10 : null; };
-    const d4 = fallRechnungsdaten(fall, ladeEinstellungen()); d4.arzt = Object.assign({}, d2.arzt, { praxis: '', funktion: 'Facharzt für Allgemeinmedizin\nNotfallmedizin' });
+    const d4 = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d4.arzt = Object.assign({}, d2.arzt, { praxis: '', funktion: 'Facharzt für Allgemeinmedizin\nNotfallmedizin' });
     const yOhne = await datumY(await pdfLokalErzeugen((await rechnungDocxErzeugen(docm, excel.zeilen, d4, 'blob')).inhalt)), yMit = await datumY(pdf2);
-    const d5 = fallRechnungsdaten(fall, ladeEinstellungen()); d5.arzt = Object.assign({}, d2.arzt, { funktion: 'Facharzt für Allgemeinmedizin\nNotfallmedizin\nPalliativmedizin' });
+    const d5 = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d5.arzt = Object.assign({}, d2.arzt, { funktion: 'Facharzt für Allgemeinmedizin\nNotfallmedizin\nPalliativmedizin' });
     const yDrei = await datumY(await pdfLokalErzeugen((await rechnungDocxErzeugen(docm, excel.zeilen, d5, 'blob')).inhalt));
-    let sperreArzt = null; const d3 = fallRechnungsdaten(fall, ladeEinstellungen()); d3.arzt = Object.assign({}, d3.arzt, { name: 'Maximilian-Alexander Mustermann-Schoenberger von und zu Hohenstein' });
+    let sperreArzt = null; const d3 = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d3.arzt = Object.assign({}, d3.arzt, { name: 'Maximilian-Alexander Mustermann-Schoenberger von und zu Hohenstein' });
     try{ await rechnungDocxErzeugen(docm, excel.zeilen, d3, 'blob'); }catch(e){ sperreArzt = e.message; }
     const altPr = window.rechnungZeilenPruefen; window.rechnungZeilenPruefen = ()=>{};
     const erg = await rechnungDocxErzeugen(docm, excel.zeilen, d, 'blob');

@@ -36,7 +36,7 @@ module.exports = async ({ browser, basis, pr })=>{
     z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
     z.file('word/document.xml', doc);
     const vorlage = await z.generateAsync({ type: 'arraybuffer' });
-    const daten = { arzt: {}, vname: 'Dr. Max Muster', adr1: 'Hauptstr. 1', adr2: '79100 Freiburg', datum: '21.11.2026', renu: 'MM-001', quartalText: '4. Quartals 2026',
+    const daten = { arzt: { iban: 'DE89 3704 0044 0532 0130 00' }, vname: 'Dr. Max Muster', adr1: 'Hauptstr. 1', adr2: '79100 Freiburg', datum: '21.11.2026', renu: 'MM-001', quartalText: '4. Quartals 2026',
       dienste: [{ text: '02.10.2026, 18–23 Uhr', datum: '02.10.2026', zeit: '18–23 Uhr', art: 'Fahrdienst' }], summe: 100 };
     const lies = async (blob)=> (await JSZip.loadAsync(blob)).file('word/document.xml').async('string');
     const mit = await lies(await aerzteDocxErzeugen(vorlage, Object.assign({ firma: 'MVZ Ullingen' }, daten)));

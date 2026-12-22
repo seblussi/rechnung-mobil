@@ -12,7 +12,7 @@ module.exports = async ({ browser, basis, pr })=>{
       const docm = await (await fetch('./starter/' + (art === 'pt' ? 'Vorlage_Abrechnung_Privatpatienten_Makros_v4.docm' : 'Vorlage_Abrechnung_Leichenschau_Makros_v4.docm'))).arrayBuffer();
       const excel = await excelVorlageZeilenLaden(token, art);
       const f = JSON.parse(JSON.stringify(ladeFaelle(art)[0])); f.art = art;
-      const d = fallRechnungsdaten(f, ladeEinstellungen()); if(aendern) aendern(d);
+      const d = fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); if(aendern) aendern(d);
       const erg = await rechnungDocxErzeugen(docm, excel.zeilen, d, 'blob');
       return pdfLokalErzeugen(erg.inhalt);
     };
@@ -24,7 +24,7 @@ module.exports = async ({ browser, basis, pr })=>{
       const alt = await z.generateAsync({ type: 'arraybuffer' });
       const token = await msGraphTokenHolen(), excel = await excelVorlageZeilenLaden(token, 'pt');
       const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt';
-      const erg = await rechnungDocxErzeugen(alt, excel.zeilen, fallRechnungsdaten(f, ladeEinstellungen()), 'blob');
+      const erg = await rechnungDocxErzeugen(alt, excel.zeilen, fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob');
       out.alt = await briefFensterPruefen(await pdfLokalErzeugen(erg.inhalt)); }
     out.ls = await briefFensterPruefen(await pdfAus('ls'));
     out.schluessel = Object.keys(fallRechnungsdaten(Object.assign(JSON.parse(JSON.stringify(ladeFaelle('ls')[0])), { art: 'ls' }), ladeEinstellungen()));

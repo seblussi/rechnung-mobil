@@ -9,7 +9,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.pt);
     const excel = await excelVorlageZeilenLaden(token, 'pt');
     const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt';
-    const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, ladeEinstellungen()), 'blob');
+    const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob');
     await msGraphOrdnerSicherstellen(token, 'KVBW Onedrive/Beta-Test');
     const a = await docxHochladenMitPdf(token, 'KVBW Onedrive/Beta-Test', 'PdfTest', erg.inhalt, ()=>{});
     const msErst = msPdf;

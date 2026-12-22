@@ -17,7 +17,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
     const excel = await excelVorlageZeilenLaden(token, ART);
     const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
-    const daten = fallRechnungsdaten(f, ladeEinstellungen());
+    const daten = fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen()));
     window.rechnungZeilenPruefen = ()=>{};   // Breitensperre aus: hier geht es nur um Platzhalter-Text
     daten.vname = 'RENU DATE BETRAG ANAME'; daten.bname = 'Bestattungen VNAME GEDA'; daten.badresse1 = 'BAIBAN-Str. 1';
     const erg = await rechnungDocxErzeugen(docm, excel.zeilen, daten, 'blob');
@@ -44,7 +44,7 @@ module.exports = async ({ browser, basis, pr })=>{
     let reste = 0; for(const n of Object.keys(zn.files)) if(/^word\/(document|header\d+|footer\d+)\.xml$/.test(n)){ const x = await zn.file(n).async('string'); reste += (rdVorlageXmlAufFelder(x, Object.keys(VORLAGE_FELDER)).gefunden || []).length; }
     let sicherung = false; try{ sicherung = !!(await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART].replace(/[^/]+$/, '') + 'Sicherung/' + MSGRAPH_PFAD_WORDVORLAGE[ART].split('/').pop().replace(/(\.docm)$/i, '_vor_Feldern$1'))).byteLength; }catch(_){}
     const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
-    const daten = fallRechnungsdaten(f, ladeEinstellungen());
+    const daten = fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen()));
     const text = async (buf)=>{ const z = await JSZip.loadAsync(await (await rechnungDocxErzeugen(buf, excel.zeilen, daten, 'blob')).inhalt.arrayBuffer()); let t = ''; for(const n of Object.keys(z.files).sort()) if(/^word\/(document|footer\d+|header\d+)\.xml$/.test(n)) t += ((await z.file(n).async('string')).match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((y)=> y.replace(/<[^>]+>/g, '')).join(''); return t; };
     const tAlt = await text(alt), tNeu = await text(neu);
     const b64 = await zn.generateAsync({ type: 'base64' });
