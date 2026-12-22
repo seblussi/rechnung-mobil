@@ -3584,7 +3584,10 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     if [ -n "$KV" ] && ist_geheim "$1" && [ -n "$2" ]; then
       local n="${1//_/-}" id
       id="$(az keyvault secret set --vault-name "$KV" -n "$n" --value "$2" --query id -o tsv 2>/dev/null | tr -d '\r' || true)"
-      if [ -n "$id" ]; then az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=@Microsoft.KeyVault(SecretUri=${id%/*}/)" -o none; return; fi
+      if [ -n "$id" ]; then az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=@Microsoft.KeyVault(SecretUri=${id%/*}/)" -o none
+        # Azure merkt sich den alten Wert sonst bis zu 24 Stunden (der Verweis selbst aendert sich ja nicht)
+        az rest --method post --url "https://management.azure.com$(az functionapp show -g "$RG" -n "$APP" --query id -o tsv 2>/dev/null | tr -d '\r')/config/configreferences/appsettings/refresh?api-version=2022-03-01" -o none 2>/dev/null || true
+        return; fi
       echo "   Hinweis: $1 konnte nicht in den Key Vault – bleibt in den Einstellungen."
     fi
     az functionapp config appsettings set -g "$RG" -n "$APP" --settings "$1=$2" -o none
@@ -3738,7 +3741,11 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     if [ -n "$PPWID" ]; then setzen PAYPAL_WEBHOOK_ID "$PPWID"; setzen PAYPAL_WEBHOOK_FUER "$PPMODUS"; echo "   PayPal-Webhook angelegt (Rueckbuchungen und Erstattungen)."
     else echo "   PayPal-Webhook konnte nicht angelegt werden:"; echo "$PPWH" | head -c 300; echo; fi
   fi
-  if [ -z "$(einst STATISTIK_SCHLUESSEL)" ] || [ "$STAT_ERNEUERN" = "1" ]; then
+  # Fehler 23.12.2026: War der Key Vault nur kurz nicht lesbar, wurde still ein neuer Statistik-Schluessel erzeugt. Neu nur noch,
+  # wenn in den Einstellungen wirklich keiner steht (auch kein Verweis) oder auf ausdruecklichen Wunsch.
+  STAT_ROH="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null)" && STAT_DA=1 || STAT_DA=0
+  STAT_ROH="$(printf '%s' "$STAT_ROH" | tr -d '\r')"
+  if { [ "$STAT_DA" = "1" ] && [ -z "$STAT_ROH" ]; } || [ "$STAT_ERNEUERN" = "1" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
     [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der App neu eingeben (5x auf die App-Version tippen)."
   fi
