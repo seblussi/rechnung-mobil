@@ -472,6 +472,8 @@
     seite('<h1>' + APP_NAME + '</h1><p>Die App ist gesperrt.</p>' +
       (msVorher ? '<div class="ts-ms-vorher" id="tsMsVorher"><b>Microsoft-Anmeldung erneuern</b><span>Am besten jetzt zuerst bei Microsoft anmelden – dann musst du danach nur einmal entsperren.</span><button type="button" class="btn-sekundaer ts-voll" id="tsMsAn">Bei Microsoft anmelden</button></div>' : '') +
       (msFrisch ? '<div class="ts-ms-vorher ok" id="tsMsOk">✓ Bei Microsoft angemeldet – jetzt nur noch entsperren.</div>' : '') +
+      // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
+      (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : '') +
       (pk.length ? '<button type="button" class="btn-primaer ts-voll" id="tsPasskey">🔓 Mit Fingerabdruck / Face ID entsperren</button><div class="ts-oder">oder mit Passwort</div>' : '') +
       '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
       '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
@@ -483,8 +485,7 @@
       (proDemoZeigen() ? '<div class="ts-pro-demo" id="tsProDemo"><b><span class="ts-pro-marke">PRO</span>Alle Pro-Funktionen ausprobieren</b>' +
         '<span>Live-Dienst mit Uhr, Fahrtenbuch, Erinnerungen an offene Rechnungen und Quartalsstatistik – in der Demo mit Beispieldaten. Deine eigenen Daten bleiben dabei gesperrt.</span>' +
         '<button type="button" class="btn-sekundaer ts-voll" id="tsProDemoKn">Pro-Demo starten</button>' +
-        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : '') +
-      (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : ''));
+        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : ''));
     { const k = $('tsProDemoKn'); if(k) k.onclick = ()=> proDemoLos(); }
     { const k = $('tsProInfo'); if(k) k.onclick = ()=> proInfoSeite(fehler); }
     if($('tsMsAn')) $('tsMsAn').onclick = ()=>{ $('tsMsAn').disabled = true; msVorherAnmelden().finally(()=>{ const b = $('tsMsAn'); if(b) b.disabled = false; }); };

@@ -18,6 +18,9 @@ module.exports = async ({ browser, basis, pr })=>{
   if(B){ await p.waitForTimeout(800); await p.screenshot({ path: B + '/sperre_pro_info.png', fullPage: true }); }
   await p.click('#tsProTesten'); await p.waitForSelector('#tsPw', { timeout: 10000 });
   pr('Zurück auf der Sperrseite mit Hinweis „Nach dem Entsperren …“', await p.evaluate(()=> !!document.getElementById('tsProDanach')));
+  const lage = await p.evaluate(()=>{ const a = document.getElementById('tsProDanach').getBoundingClientRect(), b = document.querySelector('#tsForm').getBoundingClientRect(); return b.top - a.bottom; });
+  pr('Hinweis steht mit Abstand über dem Passwortfeld', lage >= 10 && lage < 60, lage);
+  if(process.env.ZIEL){ await p.evaluate(()=> document.documentElement.classList.add('dunkel')); await p.screenshot({ path: process.env.ZIEL + '/gb.png', fullPage: true }); }
   await p.fill('#tsPw', PASSWORT); await p.evaluate(()=> document.getElementById('tsAuf').click());
   await p.waitForFunction(()=> typeof Tresor !== 'undefined' && Tresor.offen() && typeof ansichtWiederherstellen === 'function', null, { timeout: 60000 }).catch(()=>{});
   await p.waitForTimeout(800);
