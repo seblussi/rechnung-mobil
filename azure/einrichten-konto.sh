@@ -190,7 +190,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
     echo "   GitHub > Settings > Developer settings > Fine-grained tokens > Generate new token,"
     echo "   Repositories: rechnung-app und rechnung-mobil,"
     echo "   Rechte: Dependabot alerts = Read-only, Pull requests = Read-only, Actions = Read and write"
-    echo "   (Actions: fuer die Knoepfe „Neuen Code einspielen“ und „Update vorbereiten“ in Statistik > Wartung;"
+    echo "   (Actions: fuer die Knoepfe „Code einspielen“ und „Update vorbereiten“ in Statistik > Wartung;"
     echo "   bei einem vorhandenen Token reicht dort „Edit“ - es bleibt dann dasselbe Token)."
     echo "   Token einfuegen (unsichtbar, Enter = bleibt):"
     eingabe_geheim GH_VORAB '^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$'; GH_GEFRAGT=1
@@ -3837,7 +3837,7 @@ fi
 # Beim Ausfuehren dieses Skripts kommen diese Mails auch -- das ist dann erwartet.
 # ---------------------------------------------------------------------
 # Stand dieses Skripts: hochzaehlen, wenn neuer Server-Code Einstellungen braucht, die nur das Skript anlegt. Die App
-# (AZURE_SKRIPT_STAND) sieht daran, ob der Knopf „Neuen Code einspielen“ reicht oder das Skript noch einmal laufen muss.
+# (AZURE_SKRIPT_STAND) sieht daran, ob der Knopf „Code einspielen“ reicht oder das Skript noch einmal laufen muss.
 az functionapp config appsettings set -g "$RG" -n "$APP" --settings "EINRICHTUNG_STAND=3" -o none 2>/dev/null || true
 MAIL="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ALARM_EMAIL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
 if [ -z "$MAIL" ]; then

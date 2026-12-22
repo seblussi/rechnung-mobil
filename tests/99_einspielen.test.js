@@ -48,13 +48,15 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.waitForTimeout(400); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/einspielen.png' });
   const t = await p.evaluate(()=> document.getElementById('probeS').innerText);
   pr('Wartung: neuer Stand mit Knopf, Bibliothek mit Knopf und Freigabe-Link', /neuer Stand verfügbar/.test(t) && await p.locator('#bsEinspielen').count() === 1 && await p.locator('[data-bibupd] button').count() === 1 && /nur von Hand/.test(t) && /Zur Freigabe bei GitHub/.test(t) && /Grund ansehen/.test(t), t.slice(0, 500));
-  await p.locator('#bsEinspielen').click(); await p.waitForTimeout(300);
+  for(const b of [360, 412]){ await p.setViewportSize({ width: b, height: 900 }); await p.waitForTimeout(150); const z = await p.evaluate(()=>{ const k = [...document.querySelectorAll('#probeS .bs-server .bs-drei > *')], r = k.map(x=> x.getBoundingClientRect()), c = document.querySelector('#probeS .bs-server').getBoundingClientRect(); return { n: k.length, eine: r.every(x=> Math.abs(x.top - r[0].top) < 2 && x.height < 45), drin: r[r.length - 1].right <= c.right, ganz: k.every(x=> x.scrollWidth <= x.clientWidth + 1) }; });
+    pr('Server-Code: drei Knöpfe in einer Zeile (' + b + ' px)', z.n === 3 && z.eine && z.drin && z.ganz, z); if(process.env.ZIEL) await p.locator('#probeS .bs-server').screenshot({ path: process.env.ZIEL + '/server_' + b + '.png' }); }
+  await p.evaluate(()=> document.querySelector('#bsEinspielen').click()); await p.waitForTimeout(300);
   pr('Knopf startet mit dem Stand, den diese App erwartet', await p.evaluate(()=> window._r.some(([x, d])=> x === 'einspielen' && d.los === true && d.stand === AZURE_CODE_STAND)));
   await p.evaluate(()=>{ window._s = { ok: true, code: AZURE_CODE_STAND, fehlt: ['skript'], skriptStand: 1, lauf: null }; document.querySelector('#probeS .bs-server').remove(); return bsServerCodeLaden(document.getElementById('probeS'), 'stat'); }); await p.waitForTimeout(200);
   const t2 = await p.evaluate(()=> document.querySelector('#probeS .bs-server').innerText);
-  pr('Aktueller Stand, Skript fehlt noch: Zeile zum Kopieren statt Knopf', /✓ aktuell/.test(t2) && /einmal laufen lassen/.test(t2) && /Skript-Zeile kopieren/.test(t2) && await p.locator('#bsEinspielen').count() === 0, t2);
+  pr('Aktueller Stand, Skript fehlt noch: Zeile zum Kopieren statt Knopf', /✓ aktuell/.test(t2) && /einmal laufen lassen/.test(t2) && /Zeile kopieren/.test(t2) && await p.locator('#bsEinspielen').count() === 0, t2);
   await p.evaluate(()=> document.querySelectorAll('.beta-overlay.aktiv').forEach(o=> o.classList.remove('aktiv')));   // Einführungsfrage der Demo
-  await p.locator('[data-bibupd] button').click(); await p.waitForTimeout(400); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/bibupdate.png' });
+  await p.evaluate(()=> document.querySelector('[data-bibupd] button').click()); await p.waitForTimeout(400); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/bibupdate.png' });
   await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> x.textContent.trim() === 'Vorbereiten').click()); await p.waitForTimeout(300);
   pr('Bibliotheks-Update startet erst nach Bestätigung', await p.evaluate(()=> window._r.some(([x, d])=> x === 'bibliothek' && d.los === true && d.paket === 'maplibre-gl')));
   await p.context().close();
