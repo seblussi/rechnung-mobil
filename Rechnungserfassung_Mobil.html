@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-uI5GwydXfWEYzDVvlNoehEav21iPKR7/PXs22YFnblQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-29A+J4Vnvx0Z/JRqpx0vluErQzNaBpR5cOuZ48jRHhk=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -26421,7 +26421,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v685';
+const APP_VERSION = 'v686';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28917,6 +28917,17 @@ function bsMeldungen(j){
   m.forEach((x)=>{ x.zeitText = x.zeit ? dz(x.zeit) : ''; });
   return m.sort((a, b)=> ({ rot: 0, gelb: 1, info: 2 }[a.stufe] - { rot: 0, gelb: 1, info: 2 }[b.stufe]) || String(b.zeit || '').localeCompare(String(a.zeit || '')));
 }
+// Wunsch 22.12.2026: gespeicherten Statistik-Schluessel fuer ein weiteres Geraet anzeigen -- nur nach Eingabe des App-Passworts
+async function bsSchluesselZeigen(){
+  const schl = String(LS.get('betreiber_statistik_schluessel', '') || ''); if(!schl) return;
+  if(!window.Tresor || !Tresor.offen()){ await betaOverlay.meldung('Anzeigen geht nur bei entsperrter App mit Passwort.', 'Statistik-Schlüssel'); return; }
+  const pw = await betaEingabe('Zum Anzeigen dein App-Passwort eingeben:', '', 'password'); if(pw == null) return;
+  if(!await Tresor.pruefePasswort(pw)){ await betaOverlay.meldung('Passwort falsch.', 'Statistik-Schlüssel'); return; }
+  const warte = betaOverlay.ergebnis('Statistik-Schlüssel', '<div id="bsSchlText" style="font-family:ui-monospace,monospace; font-size:16px; overflow-wrap:anywhere; user-select:all; padding:12px; border:1px solid var(--rand); border-radius:8px;">' + htmlEsc(schl) + '</div><p class="kt-h">Auf dem anderen Gerät 5× auf die App-Version tippen und eingeben. Nicht weitergeben: Wer ihn hat, sieht die Statistik und kann die Betreiber-Knöpfe benutzen.</p>', [{ label: 'Schließen', akt: 'nein' }, { label: 'Kopieren', akt: 'ja', primaer: true }]);
+  const akt = await warte; betaOverlay.schliessen();
+  if(akt !== 'ja') return;
+  try{ await navigator.clipboard.writeText(schl); appToastAnzeigen('Kopiert. Zwischenablage danach leeren.', 3000); }catch(_){ appToastAnzeigen('Kopieren nicht möglich.', 3000); }
+}
 // Anfragekoerper fuer die Betreiber-Funktionen (immer mit dem Statistik-Schluessel)
 // Wunsch 20.12.2026: Reiter „Codes“ -- Freischaltcodes je Gruppe (Alpha: die ersten 50, Launch: 20) mit Textfeld dahinter
 // (z. B. wem gegeben). Die Notiz liegt auf der Weiterleitung, lesbar nur mit dem Statistik-Schluessel.
@@ -29211,7 +29222,7 @@ function bsReiterEinrichten(j, schl){
   // Wunsch 19.12.2026: „Neu laden“ als Symbol rechts in der Reiterleiste, „Schlüssel vergessen“ nur im Reiter Sicherheit
   if(knr){ const nl = knr.querySelector('#bsNeuLaden'), vg = knr.querySelector('#bsVergessen');
     if(nl){ nl.className = 'bs-neu-laden'; nl.title = 'Neu laden'; nl.setAttribute('aria-label', 'Neu laden'); nl.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>'; if(!leiste.parentNode) app.prepend(leiste); const zeile = document.createElement('div'); zeile.className = 'bs-reiter-zeile'; leiste.parentNode.insertBefore(zeile, leiste); zeile.appendChild(leiste); zeile.appendChild(nl); }   // Wunsch 20.12.2026: eigener Knopf neben der Leiste
-    if(vg && seiten.sich){ const box = document.createElement('div'); box.className = 'kt-k'; box.innerHTML = '<div class="kt-t">Dieses Gerät</div><p class="kt-h" style="margin-top:0;">Der Statistik-Schlüssel liegt verschlüsselt auf diesem Gerät. Vergessen = Menüpunkt Statistik weg, zurück nur mit dem Schlüssel (5× auf die App-Version).</p>'; box.appendChild(vg); seiten.sich.appendChild(box); }
+    if(vg && seiten.sich){ const box = document.createElement('div'); box.className = 'kt-k'; box.innerHTML = '<div class="kt-t">Dieses Gerät</div><p class="kt-h" style="margin-top:0;">Der Statistik-Schlüssel liegt verschlüsselt auf diesem Gerät. Für ein weiteres Gerät: hier anzeigen und dort nach 5× Tippen auf die App-Version eingeben.</p><button type="button" class="btn-sekundaer" id="bsSchlZeigen">Statistik-Schlüssel anzeigen</button><p class="kt-h" style="margin:14px 0 8px;">Vergessen entfernt nur den Schlüssel und den Menüpunkt auf diesem Gerät. Die Statistik selbst bleibt erhalten.</p>'; box.appendChild(vg); box.querySelector('#bsSchlZeigen').onclick = bsSchluesselZeigen; seiten.sich.appendChild(box); }
     knr.remove(); }
   // Fehler bis 19.12.2026: die Karten lagen im Raster-Behaelter und blieben in jedem Reiter sichtbar
   if(raster && !raster.children.length) raster.remove();
@@ -29376,7 +29387,7 @@ async function ansichtBetreiberStatistik(opt){
       (z ? '<p class="kt-h" style="margin-top:0;">' + z.anfragen + ' Anfragen von ' + z.ipAdressen + ' IP-Adressen, davon ' + z.abgelehnt + ' abgelehnt. Protokoll wird nach 14 Tagen gelöscht.</p>' +
         (z.top.length ? tab(['IP-Adresse', 'Anfragen', 'Abgelehnt', 'Bereiche', 'Zuletzt'], z.top.map(a=> [a.ip, a.anfragen, a.abgelehnt, a.bereiche, dz(a.letzte)])) : '')
         : '<p class="kt-h">Kein Zugriffsprotokoll eingerichtet.</p>') + '</div>' + svZeile + '</div>' +
-    '<div class="bs-knr"><button type="button" class="btn-sekundaer" id="bsNeuLaden">Neu laden</button><button type="button" class="btn-sekundaer bs-gefahr" id="bsVergessen">Schlüssel vergessen</button></div>';
+    '<div class="bs-knr"><button type="button" class="btn-sekundaer" id="bsNeuLaden">Neu laden</button><button type="button" class="btn-sekundaer bs-gefahr" id="bsVergessen">Statistik-Schlüssel vergessen</button></div>';
   document.getElementById('bsNeuLaden').onclick = ()=> ansichtBetreiberStatistik();
   bsReiterEinrichten(j, schl);
   { const ks = app.querySelector('[data-reiter="konten"]'); if(ks){ ks.insertAdjacentHTML('afterbegin', bsDiesesGeraetHtml()); bsDiesesGeraetVerdrahten(ks); } }   // Wunsch 18.12.2026: Reiter + Uebersicht mit Sicherheitsmeldungen
@@ -29462,7 +29473,7 @@ async function ansichtBetreiberStatistik(opt){
   });
   document.getElementById('bsVergessen').onclick = async ()=>{
     // Wunsch 19.12.2026: mit Rueckfrage, Knopf rot
-    if(!await betaFrage('Statistik-Schlüssel auf diesem Gerät vergessen?\n\nDer Menüpunkt Statistik verschwindet. Zurück nur mit dem Schlüssel (5× auf die App-Version tippen).', 'Vergessen', 'Abbrechen')) return;
+    if(!await betaFrage('Statistik-Schlüssel auf diesem Gerät vergessen?\n\nDie Statistik selbst bleibt erhalten, nur der Menüpunkt verschwindet auf diesem Gerät. Zurück nur mit dem Schlüssel (5× auf die App-Version tippen).', 'Vergessen', 'Abbrechen')) return;
     LS.set('betreiber_statistik_schluessel', ''); LS.set('basis_test', false); appToastAnzeigen('Schlüssel auf diesem Gerät gelöscht.', 2000); ansichtStart(); };
   window.scrollTo(0, 0);
 }
