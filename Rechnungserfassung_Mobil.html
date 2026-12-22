@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-6hOOFLde9P0doH3xGnLDlrEYaZDKhzwbDhVUHUSmP7M=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-uI5GwydXfWEYzDVvlNoehEav21iPKR7/PXs22YFnblQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7654,6 +7654,28 @@ function titelEinpassen(){
   }catch(_){}
 }
 window.addEventListener('resize', ()=> requestAnimationFrame(titelEinpassen));
+// Wunsch 22.12.2026: „Zurück“ zeigt die vorige Seite an derselben Stelle. Gemerkt wird die Position je Seite beim Antippen
+// (Schluessel: Titel, im Assistenten samt Schritt), nur im Arbeitsspeicher. Vorwaerts beginnt jede Seite weiter oben.
+const SCROLL_MERK = new Map(); let scrollSeite = '', scrollZurueck = false, scrollLauf = 0;
+const scrollSchluessel = (t)=> t === 'Einrichtung' ? t + '/' + LS.get('einrichtung_schritt', '') : t;
+function scrollStandMerken(){ if(scrollSeite && !scrollZurueck) SCROLL_MERK.set(scrollSeite, Math.round(window.scrollY || 0)); }
+function scrollBeimWechsel(t){
+  scrollSeite = scrollSchluessel(t); const lauf = ++scrollLauf;
+  if(!scrollZurueck) return;
+  setTimeout(()=>{ if(lauf === scrollLauf) scrollZurueck = false; }, 400);   // manche Seiten setzen den Titel zweimal
+  const y = SCROLL_MERK.get(scrollSeite) || 0; if(!y) return;
+  // Inhalte kommen teils verzoegert: nachfuehren, bis die Stelle steht -- hoechstens 2 s, und nie gegen den Finger
+  const ende = Date.now() + 2000; let ruhig = 0;
+  const schritt = ()=>{ if(lauf !== scrollLauf) return;
+    if(Math.abs(window.scrollY - y) > 2){ window.scrollTo(0, y); ruhig = 0; } else ruhig++;
+    if(ruhig < 20 && Date.now() < ende) requestAnimationFrame(schritt); };
+  requestAnimationFrame(schritt);
+}
+document.addEventListener('click', (e)=>{
+  scrollStandMerken();
+  const z = e.target && e.target.closest && e.target.closest('.einr-knoepfe [data-einr].btn-sekundaer'); if(z) scrollZurueck = true;   // „Zurück“ im Assistenten
+}, true);
+['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach((a)=> window.addEventListener(a, ()=>{ scrollLauf++; scrollZurueck = false; }, { capture: true, passive: true }));
 function setzeTitel(t, zurueckZiel){
   titel.textContent = t; requestAnimationFrame(titelEinpassen);
   { const pp = document.getElementById('proPlakette'); if(pp) pp.remove(); }   // Plakette nur auf der Startseite
@@ -7672,6 +7694,7 @@ function setzeTitel(t, zurueckZiel){
   // der Maske angeklickt -> neue Ansicht erschien dadurch mitten/unten
   // statt von oben beginnend).
   window.scrollTo(0,0);
+  scrollBeimWechsel(t);
 }
 
 // Zahnrad-Symbol soll Einstellungen wie eine Klappe auf-/zuklappen: ein
@@ -9734,6 +9757,21 @@ function einrMeldung(el, text){
   if(!el) return; const gelb = !!text && !/^Wird /.test(text);
   el.textContent = text; el.className = gelb ? 'gkv-warn einr-warn' : 'einr-klein'; if(gelb){ el.setAttribute('role', 'alert'); el.scrollIntoView({ block: 'nearest' }); } else el.removeAttribute('role');
 }
+// Wunsch 22.12.2026: angefangene Eingaben im Assistenten bleiben, auch wenn man die App verlaesst, sie sich sperrt oder neu laedt.
+// Liegt im App-Speicher (Launch: verschluesselt). Wurden die Daten inzwischen anderswo geaendert, gilt der Entwurf nicht mehr.
+const EINR_ENTWURF = 'einr_entwurf';
+const einrBasis = (w)=> JSON.stringify(Object.keys(w || {}).filter((k)=> /^(ARZT|TITEL_|BRIEF_)/.test(k) && w[k] && w[k] !== '0').sort().map((k)=> [k, w[k]]));
+function einrEntwurf(teil, w){ const e = LS.get(EINR_ENTWURF, null); return e && e[teil] && e[teil].basis === einrBasis(w) ? e[teil].werte : null; }
+function einrEntwurfWeg(teil){ const e = LS.get(EINR_ENTWURF, null); if(!e) return; if(teil) delete e[teil]; LS.set(EINR_ENTWURF, teil && Object.keys(e).length ? e : null); }
+function einrEntwurfVerdrahten(teil, w, lesen){
+  const wurzel = app.querySelector('.einr'), basis = einrBasis(w); if(!wurzel) return; let timer = null;
+  const sichern = ()=>{ clearTimeout(timer); timer = null; if(!wurzel.isConnected || wurzel.dataset.fertig) return; const e = LS.get(EINR_ENTWURF, null) || {}; e[teil] = { basis, werte: lesen() }; LS.set(EINR_ENTWURF, e); };
+  const bald = ()=>{ clearTimeout(timer); timer = setTimeout(sichern, 250); };
+  wurzel.addEventListener('input', bald); wurzel.addEventListener('change', bald);
+  wurzel.addEventListener('click', (ev)=>{ if(ev.target.closest('[data-titel]')) bald(); else if(timer) sichern(); }, true);
+  const weg = ()=>{ if(!wurzel.isConnected){ document.removeEventListener('visibilitychange', weg); return; } if(document.visibilityState === 'hidden' && timer) sichern(); };
+  document.addEventListener('visibilitychange', weg);
+}
 function ansichtEinrichtung(schritt){
   einstellungenOffen = false;
   schritt = schritt || LS.get('einrichtung_schritt', 'start');
@@ -9755,7 +9793,7 @@ function ansichtEinrichtung(schritt){
       iniAenderungenSchreiben({ EINRICHTUNG_FERTIG: d }, w0).then(()=>{ try{ iniVonOneDriveLaden(); }catch(_){} }).catch(e=> console.warn('EINRICHTUNG_FERTIG nicht gespeichert', e));
     }
   }
-  const beenden = ()=>{ LS.set('einrichtung_schritt', null); LS.set('einr_ini_entschieden', false); LS.set('einr_daten_leer', false); LS.set('einr_aus_einst', false); ansichtStart(); };
+  const beenden = ()=>{ einrEntwurfWeg(); LS.set('einrichtung_schritt', null); LS.set('einr_ini_entschieden', false); LS.set('einr_daten_leer', false); LS.set('einr_aus_einst', false); ansichtStart(); };
   // Zurueck (Pfeil oben und Handy-Taste) geht nur einen Schritt zurueck; abbrechen laesst sich der Assistent
   // nur, wenn er aus den Einstellungen geoeffnet wurde. Nav-Leiste und Einstellungen sind solange ausgeblendet.
   const ausEinst = !!LS.get('einr_aus_einst', false);
@@ -9763,7 +9801,7 @@ function ansichtEinrichtung(schritt){
     const z = document.querySelector('#app .einr-knoepfe [data-einr].btn-sekundaer');
     if(z){ z.click(); return; }
     if(schritt === 'fertig'){ beenden(); return; }
-    if(ausEinst){ LS.set('einrichtung_schritt', null); LS.set('einr_aus_einst', false); ansichtEinstellungen(); return; }
+    if(ausEinst){ einrEntwurfWeg(); LS.set('einrichtung_schritt', null); LS.set('einr_aus_einst', false); ansichtEinstellungen(); return; }
     appToastAnzeigen('Bitte die Einrichtung zuerst abschließen.', 2500);
   };
   setzeTitel('Einrichtung', zurueckSchritt);
@@ -9799,9 +9837,10 @@ function ansichtEinrichtung(schritt){
     html = '<h2>Ordner und Vorlagen</h2><p>Prüfe, was in deinem OneDrive schon vorhanden ist …</p><div id="einrListe" class="einr-liste"></div><div id="einrDateiKnopf"></div>' + knoepfe('anmelden', 'daten', 'Weiter', true);
   } else if(schritt === 'daten'){
     const w = LS.get('einr_daten_leer', false) ? {} : Object.assign({}, (iniCacheLaden() || {}).werte || {});
+    const entw = einrEntwurf('daten', (iniCacheLaden() || {}).werte || {}); if(entw) Object.assign(w, entw);
     const feld = (k, label, ph)=> '<label class="einr-feld"><span>' + label + '</span><input type="text" data-ini="' + k + '" value="' + htmlEsc(w[k] || '') + '"' + (ph ? ' placeholder="' + htmlEsc(ph) + '"' : '') + '></label>';
     const feldMz = (k, label, ph)=> '<label class="einr-feld"><span>' + label + '</span><textarea rows="2" data-ini="' + k + '" data-mz="1"' + (ph ? ' placeholder="' + htmlEsc(ph) + '"' : '') + '>' + htmlEsc(String(w[k] || '').split('~NL~').join('\n')) + '</textarea></label>';
-    const inhaberGleich = !w.ARZTKONTOINHABER || w.ARZTKONTOINHABER === w.ARZTNAME;
+    const inhaberGleich = entw ? entw._gleich !== false : !w.ARZTKONTOINHABER || w.ARZTKONTOINHABER === w.ARZTNAME;
     html = '<h2>Deine Daten</h2><p>Erscheinen auf deinen Rechnungen. Alles lässt sich später unter Einstellungen ändern.</p>' +
       '<div class="fb-chips einr-titel">' + [['TITEL_DRMED', 'Dr. med.'], ['TITEL_DR', 'Dr.'], ['TITEL_PRIVDOZ', 'Priv.-Doz.'], ['TITEL_PROF', 'Prof.']].map(([k, t])=> '<button type="button" class="fb-chip' + (w[k] === '1' ? ' an' : '') + '" data-titel="' + k + '">' + t + '</button>').join('') + '</div>' +
       feld('ARZTPRAXIS', 'Praxis / MVZ (optional, steht über dem Namen)', 'z. B. MVZ Ortenau') + '<label class="einr-feld"><span>Name</span><span class="ini-name-reihe"><span class="ini-name-titel" id="einrNameTitel">' + htmlEsc(einstTitelText(w)) + '</span><input type="text" data-ini="ARZTNAME" value="' + htmlEsc(w.ARZTNAME || '') + '" placeholder="Vorname Nachname"></span></label>' + feldMz('ARZTFUNKTION', 'Funktion (unter dem Namen, mehrere Zeilen möglich)', 'z. B. Facharzt für Allgemeinmedizin\nNotfallmedizin') + feld('ARZTADRESSE1', 'Straße Hausnummer') + feld('ARZTADRESSE2', 'PLZ Ort') + feld('ARZTEMAIL', 'E-Mail') +
@@ -9894,6 +9933,7 @@ function ansichtEinrichtung(schritt){
         einrWacheUebernehmen(aend.GKV_STARTADRESSE, [aend.ARZTADRESSE1, aend.ARZTADRESSE2].filter(Boolean).join(', '));
       }catch(err){ b.disabled = false; einrMeldung(info, 'Nicht gespeichert: ' + (err.message || err)); return; }
     }
+    if(schritt === 'daten' && b.dataset.einr !== 'start' && b.classList.contains('btn-primaer')){ app.querySelectorAll('.einr').forEach((x)=>{ x.dataset.fertig = '1'; }); einrEntwurfWeg('daten'); }   // gespeichert
     ansichtEinrichtung(b.dataset.einr);
   });
   app.querySelectorAll('[data-titel]').forEach(t=> t.onclick = ()=>{ t.classList.toggle('an');   // Wunsch 22.12.2026: gewaehlter Titel steht sofort vor dem Namen
@@ -9907,6 +9947,10 @@ function ansichtEinrichtung(schritt){
     app.querySelectorAll(SEL_IBAN + ',' + SEL_BIC).forEach(el=>{ if(el.value) ktoPruefenEl(el); });
     bankFelderAlle(app);
   }
+  if(schritt === 'daten') einrEntwurfVerdrahten('daten', (iniCacheLaden() || {}).werte || {}, ()=>{
+    const o = {}; app.querySelectorAll('[data-ini]').forEach((i)=>{ o[i.dataset.ini] = i.dataset.mz ? i.value.replace(/\r/g, '').split('\n').join('~NL~') : i.value; });
+    app.querySelectorAll('[data-titel]').forEach((t)=>{ o[t.dataset.titel] = t.classList.contains('an') ? '1' : '0'; });
+    const g = document.getElementById('einrInhaberGleich'); o._gleich = !g || g.checked; return o; });
   // Automatisch gestartet, aber fuer dieses Konto gibt es schon Einstellungen -> nicht noetig
   if((schritt === 'anmelden' || schritt === 'dateien') && !LS.get('einr_aus_einst', false) && !window.DEMO_MODUS &&
      typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet' && !LS.get('einrichtung_auto', false)) einrSchonEingerichtetPruefen();
@@ -9993,6 +10037,9 @@ function einrBriefStarten(){
   const $ = (id)=> document.getElementById(id);
   const knopf = $('einrBriefSpeichern'), info = $('einrBriefInfo'), erg = $('einrLxpErgebnis');
   let geprueft = null;
+  const BF = ['einrLxpUrl', 'einrLxpNutzer', 'einrLxpKey'], wB = (iniCacheLaden() || {}).werte || {}, eB = einrEntwurf('brief', wB);   // angefangene Eingaben (22.12.2026)
+  if(eB) BF.forEach((id)=>{ if(eB[id] != null) $(id).value = eB[id]; });
+  einrEntwurfVerdrahten('brief', wB, ()=> Object.fromEntries(BF.map((id)=> [id, $(id).value])));
   const eingaben = ()=> ({ url: $('einrLxpUrl').value, nutzer: $('einrLxpNutzer').value.trim(), key: $('einrLxpKey').value.trim(), zugang: ($('einrLxpZugang') ? $('einrLxpZugang').value.trim() : '') });
   const zuruecksetzen = ()=>{ geprueft = null; knopf.disabled = true; };
   ['einrLxpUrl', 'einrLxpNutzer', 'einrLxpKey', 'einrLxpZugang'].forEach(id=>{ if($(id)) $(id).addEventListener('input', zuruecksetzen); });
@@ -10023,6 +10070,7 @@ function einrBriefStarten(){
       if(r && r.abgebrochen){ knopf.disabled = false; einrMeldung(info, ''); return; }
       try{ await iniVonOneDriveLaden(); }catch(_){}
     }catch(err){ knopf.disabled = false; einrMeldung(info, 'Nicht gespeichert: ' + (err.message || err)); return; }
+    app.querySelectorAll('.einr').forEach((x)=>{ x.dataset.fertig = '1'; }); einrEntwurfWeg('brief');
     ansichtEinrichtung('fertig');
   };
   // schon eingetragen -> gleich pruefen
@@ -26373,7 +26421,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v684';
+const APP_VERSION = 'v685';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -26921,6 +26969,8 @@ async function dwProfilDialog(p0){
   const p = neu ? dwNorm({ id: 'dw' + Date.now().toString(36), name: '', dienstart: 'Fahrdienst' }) : JSON.parse(JSON.stringify(p0));
   if(neu) p.name = '';
   let fehler = '';
+  // angefangenes Profil nach dem Verlassen der App weiter ausfuellen (22.12.2026)
+  { const e = LS.get('dp_entwurf', null); if(e && e.id === (neu ? '' : p.id)){ p.name = e.name || ''; p.dienstart = e.dienstart || p.dienstart; } }
   for(;;){
     const html = '<div class="fb-dialog">' + (fehler ? '<div class="fb-fehler">' + htmlEsc(fehler) + '</div>' : '') +
       '<label class="fb-lbl">Name<input type="text" id="dwPName" value="' + htmlEsc(p.name) + '" placeholder="z. B. Fahrdienst, Sitzdienst Lahr"></label>' +
@@ -26930,14 +26980,16 @@ async function dwProfilDialog(p0){
     if(!neu) kn.push({ label: 'Löschen', akt: 'weg' });
     kn.push({ label: 'Speichern', akt: 'ok', primaer: true });
     const warte = betaOverlay.ergebnis(neu ? 'Neues Profil' : 'Profil', html, kn);
-    document.querySelectorAll('.beta-overlay [data-dwart]').forEach(b=> b.onclick = ()=>{ p.dienstart = b.dataset.dwart; document.querySelectorAll('.beta-overlay [data-dwart]').forEach(x=> x.classList.toggle('an', x === b)); });
+    document.querySelectorAll('.beta-overlay [data-dwart]').forEach(b=> b.onclick = ()=>{ p.dienstart = b.dataset.dwart; document.querySelectorAll('.beta-overlay [data-dwart]').forEach(x=> x.classList.toggle('an', x === b)); merken(); });
+    const merken = ()=>{ const e = document.getElementById('dwPName'); if(e) LS.set('dp_entwurf', { id: neu ? '' : p.id, name: e.value, dienstart: p.dienstart }); };
+    document.getElementById('dwPName').addEventListener('input', merken);
     const akt = await warte;
     const n = document.getElementById('dwPName'); if(n) p.name = n.value.trim();
     betaOverlay.schliessen();
-    if(akt === 'weg'){ if(await betaFrage('Profil „' + p.name + '“ mit allen Diensten löschen?', 'Löschen', 'Abbrechen')){ dwProfilLoeschen(p.id); return true; } continue; }
-    if(akt !== 'ok') return false;
+    if(akt === 'weg'){ if(await betaFrage('Profil „' + p.name + '“ mit allen Diensten löschen?', 'Löschen', 'Abbrechen')){ LS.set('dp_entwurf', null); dwProfilLoeschen(p.id); return true; } continue; }
+    if(akt !== 'ok'){ LS.set('dp_entwurf', null); return false; }
     if(!p.name){ fehler = 'Bitte einen Namen eingeben.'; continue; }
-    dwProfilSpeichern(p);
+    LS.set('dp_entwurf', null); dwProfilSpeichern(p);
     return true;
   }
 }
@@ -33287,7 +33339,7 @@ function appToastAnzeigen(text, dauerMs){
 const NAV_STAPEL = []; let navZurueck = false;
 // Zurueck geht jetzt immer eine EBENE nach oben (wie der Pfeil oben links der
 // jeweiligen Ansicht), nicht mehr Schritt fuer Schritt durch den Verlauf.
-function navZurueckAusfuehren(f){ f(); }
+function navZurueckAusfuehren(f){ scrollStandMerken(); scrollZurueck = true; f(); }
 // Seite, auf der man gerade ist, zum Zurueckkehren (null auf der Startseite und in einer Fallmaske)
 function navAktuelleAnsicht(){
   const o = NAV_STAPEL[NAV_STAPEL.length - 1];
@@ -33345,6 +33397,7 @@ function ansichtMerken(x){ try{ sessionStorage.setItem(ANSICHT_SCHL, JSON.string
       if(x.typ === 'maske' && x.idx == null && typeof betaAktuellerEntwurf !== 'undefined' && betaAktuellerEntwurf) x.entwurf = betaAktuellerEntwurf.id;
       // GKV-Zwischenstand: nur der Hinweis, die Daten selbst liegen verschluesselt im App-Speicher (keine Patientendaten im sessionStorage)
       if(x.typ === 'gkv' && !x.id && typeof gkvEntwurf !== 'undefined' && gkvEntwurf){ try{ gkvEntwurfSichern(); }catch(_){} x.gkv = true; if(gkvEntwurf.eid) x.gkvEid = gkvEntwurf.eid; }
+      if(x.typ === 'einstellungen' && typeof einstSeite !== 'undefined') x.einst = einstSeite || null;
       x.y = Math.round(window.scrollY || 0); x.am = Date.now();
       sessionStorage.setItem(ANSICHT_SCHL, JSON.stringify(x));
     }catch(_){}
@@ -33358,7 +33411,7 @@ function ansichtWiederherstellen(){
   if(!x || !x.typ || x.typ === 'start' || Date.now() - (x.am || 0) > 12 * 3600000) return;
   if(x.y > 0) setTimeout(()=>{ try{ window.scrollTo(0, x.y); }catch(_){} }, 700);
   const ziel = { verwaltung: ()=> ansichtRechnungenGesamt(), gkvVerwaltung: ()=> ansichtGkvVerwaltung(), fahrtenbuch: ()=> ansichtFahrtenbuch(),
-    quartale: ()=> ansichtFahrdienstAuswertung(), luftlinie: ()=> ansichtLuftlinienTool(), einstellungen: ()=> ansichtEinstellungen() }[x.typ];
+    quartale: ()=> ansichtFahrdienstAuswertung(), luftlinie: ()=> ansichtLuftlinienTool(), einstellungen: ()=>{ ansichtEinstellungen(x.einst || undefined); } }[x.typ];
   if(ziel){ ziel(); return; }
   if(x.typ === 'maske'){
     if(x.idx != null){ if(ladeFaelle(x.art)[x.idx]) ansichtMaske(x.art, x.idx); return; }
