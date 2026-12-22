@@ -33,7 +33,21 @@ echo
 # Wunsch 20.12.2026: jeder Lauf wird mitgeschrieben und am Ende (auch bei Abbruch) bereinigt im Speicher der
 # Weiterleitung abgelegt -- in der App: Statistik > Wartung > „Letzter Skriptlauf“. Die Cloud Shell ist oft
 # fluechtig, deshalb nicht nur als Datei. Bereinigt: Kontrollzeilen „endet auf“ und alles, was nach Schluessel aussieht.
+# Wunsch 22.12.2026: Reisst die Verbindung zur Cloud Shell ab, laeuft das Skript auf dem Rechner weiter. Wird die Zeile danach
+# noch einmal eingefuegt, zeigt sie den laufenden Durchgang, statt einen zweiten zu starten.
+trap '' HUP
+LAUFDATEI="$HOME/.dienstdoc_lauf"
+if [ -s "$LAUFDATEI" ]; then
+  read -r ALT_PID ALT_LOG < "$LAUFDATEI" || true
+  if [ -n "${ALT_PID:-}" ] && [ "$ALT_PID" != "$$" ] && [ -f "${ALT_LOG:-/x}" ] && kill -0 "$ALT_PID" 2>/dev/null && tr '\0' ' ' < "/proc/$ALT_PID/cmdline" 2>/dev/null | grep -q bash; then
+    echo "Der vorige Durchgang laeuft noch - hier ist sein Fortschritt (nichts wird doppelt gestartet):"; echo
+    tail -n +1 --pid="$ALT_PID" -f "$ALT_LOG" || true
+    echo; echo "Dieser Durchgang ist beendet. Ergebnis auch in der App: Statistik > Wartung > Letzter Skriptlauf."
+    return 0
+  fi
+fi
 LOGDATEI="$(mktemp)"
+echo "$$ $LOGDATEI" > "$LAUFDATEI" 2>/dev/null || true
 skriptlog_ablegen() {
   local rc="$1" cs sa txt
   trap - EXIT
@@ -50,7 +64,7 @@ skriptlog_ablegen() {
 }
 trap 'skriptlog_ablegen $?' EXIT
 # 22.12.2026: das Mitschreiben ueberlebt ein geschlossenes Fenster (siehe FENSTER_EGAL)
-exec > >(trap '' HUP INT; exec tee "$LOGDATEI") 2>&1
+exec > >(trap '' HUP INT PIPE; exec tee "$LOGDATEI") 2>&1
 echo "Lauf vom $(date '+%d.%m.%Y %H:%M')"
 
 if ! az account show >/dev/null 2>&1; then
@@ -76,8 +90,9 @@ AENDERN=0; STAT_ERNEUERN=0
 # spaeten Fragen liegengebliebene Eingaben verwerfen
 tty_leeren() { local _m; while IFS= read -r -s -t 0.3 -n 4096 _m < /dev/tty 2>/dev/null; do :; done; return 0; }
 if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; then
-  read -r -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben)? [j/N]: " ein < /dev/tty || ein=""
-  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1;; *) echo "Gut - alles bleibt, wie es ist.";; esac
+  # ohne Antwort geht es nach 60 Sekunden mit "Nein" weiter (z. B. wenn die Verbindung schon weg ist)
+  read -r -t 60 -p "Willst du etwas aendern (LetterXpress-Zugang, Zahlarten, Preise, Firmenangaben)? [j/N, nach 60 Sekunden: N]: " ein < /dev/tty || ein=""
+  case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y) AENDERN=1; trap - HUP;; *) echo "Gut - alles bleibt, wie es ist.";; esac
 fi
 
 # Wunsch 03.12.2026: bei "j" alle Fragen gleich hier stellen -- danach laeuft das Skript ohne Rueckfrage durch
@@ -168,7 +183,7 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   MAIL_VORAB=""
   if ! printf '%s\n' "$NAMEN" | grep -qx ALARM_EMAIL; then read -r -p "E-Mail-Adresse fuer Sicherheitswarnungen [Enter = keine]: " MAIL_VORAB < /dev/tty || MAIL_VORAB=""; fi
   echo "Schluessel: GitHub-Token $(hat GITHUB_TOKEN), OneDrive-Konto $(hat ONEDRIVE_KONTEN), Statistik-Schluessel $(hat STATISTIK_SCHLUESSEL)."
-  read -r -p "Schluessel aendern (GitHub-Token, OneDrive-Kontoschluessel, neuer Statistik-Schluessel)? [j/N]: " ein < /dev/tty || ein=""
+  read -r -t 60 -p "Schluessel aendern (GitHub-Token, OneDrive-Kontoschluessel, neuer Statistik-Schluessel)? [j/N, nach 60 Sekunden: N]: " ein < /dev/tty || ein=""
   case "$(printf '%s' "$ein" | tr -d '\r[:space:]')" in j|J|ja|Ja|JA|y|Y)
     echo ""
     echo "1) GitHub-Token fuer die Dependabot-Warnungen in der Statistik"

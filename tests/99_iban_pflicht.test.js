@@ -8,7 +8,11 @@ module.exports = async ({ browser, basis, pr })=>{
   const gut = 'DE89 3704 0044 0532 0130 00';
   // Hinweis und Sperren
   const f = await (async ()=>{ const o = {}; for(const [n, i] of [['gut', gut], ['leer', ''], ['falsch', 'DE00 1234']]){ await setze(i); o[n] = await p.evaluate(()=>{ const x = [ibanFehlt(), ibanFehlt(true)]; ansichtMaske('pt'); x.push(!!document.querySelector('.iban-hinweis')); return x; }); } await setze('', gut); o.nurZweit = await p.evaluate(()=> [ibanFehlt(), ibanFehlt(true)]); await setze(gut, ''); o.zweitLeer = await p.evaluate(()=> ibanFehlt(true)); return o; })();
-  pr('IBAN gültig: kein Hinweis; leer oder falsch: Hinweis in der Maske', !f.gut[0] && !f.gut[2] && f.leer[0] && f.leer[2] && f.falsch[0] && f.falsch[2], f);
+  pr('Erfassung ohne Dauerhinweis, auch wenn die IBAN fehlt (Wunsch 22.12.2026)', !f.gut[0] && !f.gut[2] && f.leer[0] && !f.leer[2] && f.falsch[0] && !f.falsch[2], f);
+  const nd = await p.evaluate(()=>{ const alt = ibanFehlt; ibanFehlt = ()=> true; LS.set('nur_doku', false); const a = !!ibanHinweisHtml(); LS.set('nur_doku', true); const b = !!ibanHinweisHtml(); LS.set('nur_doku', false); ibanFehlt = alt; return [a, b]; });
+  pr('Liste: Hinweis nur, wenn nicht „nur dokumentieren“ gewählt ist', nd[0] && !nd[1], nd);
+  const or = await p.evaluate(()=>{ ansichtMaske('pt'); const i = document.getElementById('txtName'); i.classList.add('pflichtfeld-fehlt'); const w = document.createElement('div'); w.className = 'gkv-warn'; i.after(w); return [getComputedStyle(i).borderTopColor, getComputedStyle(w).borderTopColor]; });
+  pr('Fehlendes Pflichtfeld im selben Orange wie die Hinweisbox', or[0] === or[1], or);
   pr('Rechnung an Vertretungsärzte prüft deren Konto', f.nurZweit[0] && !f.nurZweit[1] && f.zweitLeer, f);
   await setze('');
   if(Z){ await p.evaluate(()=>{ ansichtMaske('pt'); window.scrollTo(0, 0); }); await p.waitForTimeout(400); await p.screenshot({ path: Z + '/maske.png' }); }
