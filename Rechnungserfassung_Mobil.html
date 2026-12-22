@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-5XW29s7XPLVFjp8dhVPpQa290Oc2tGtwpPG+O5qoiiQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-4/fV6nN4LMGt/6iTbR8XJKXYXGjrfnnIFggCI2tE0o4=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2917,6 +2917,11 @@ try{
   body.ds-leiste-global .app-toast{bottom:calc(var(--ds-leiste-h) + 14px);}
   body.nfp-offen #dsGlobalNav{display:none;}
   body.ds-leiste-global.design-einhand{--ds-leiste-h:calc(96px + env(safe-area-inset-bottom));}
+  /* 22.12.2026: unten nur noch gut 1 cm Luft ueber der Leiste (vorher 50-70 px); ohne Leiste (Assistent) nur der normale Rand */
+  body.ds-leiste-global.design-einhand{padding-bottom:0;} body.ds-leiste-global.design-einhand main{padding-bottom:max(16px, calc(var(--ds-leiste-h) - 2px));}
+  body.design-einhand main > :last-child:not(.gkv-summe-leiste), body.design-einhand main > :last-child > :last-child, body.design-einhand main > .ds-live > :last-child > :last-child, body.design-einhand main > :is(.kt-k, .fbx-karte, .ds-live, .kt-voll):has(~ [hidden]:last-child), body.design-einhand .e2-listen > :last-child, body.design-einhand .e2-seite > :last-child, body.design-einhand .bs-seite > .kt-k:last-child{margin-bottom:0;}
+  body.einr-pflicht.ds-leiste-global main, body.einr-pflicht.ds-leiste-global.design-einhand main{padding-bottom:calc(16px + env(safe-area-inset-bottom));} main > .einr{padding-bottom:0;}
+  #einrDatenInfo, #einrBriefInfo{scroll-margin-bottom:calc(var(--ds-leiste-h, 0px) + 16px);} .einr-knoepfe + #einrDatenInfo:not(:empty), .einr-knoepfe + #einrBriefInfo:not(:empty){margin-top:12px;} .iban-hinweis{margin:0 0 12px;} .iban-hinweis .einr-link{padding:0; font-weight:600;}
   /* Auswahl "Neuer Fall" */
   .ds-neu-wahl{display:flex; flex-direction:column; gap:8px; margin:4px 0 2px; text-align:left;}
   .ds-neu-knopf{display:flex; align-items:center; gap:12px; width:100%; margin:0; min-height:60px; padding:10px 14px; border:1px solid var(--rand); border-radius:14px; background:var(--karte); color:var(--text); font:inherit; cursor:pointer; box-sizing:border-box;}
@@ -9891,7 +9896,7 @@ function ansichtEinrichtung(schritt){
       feld('ARZTPRAXIS', 'Praxis / MVZ (optional, steht über dem Namen)', 'z. B. MVZ Ortenau') + '<label class="einr-feld"><span>Name</span><span class="ini-name-reihe"><span class="ini-name-titel" id="einrNameTitel">' + htmlEsc(einstTitelText(w)) + '</span><input type="text" data-ini="ARZTNAME" value="' + htmlEsc(w.ARZTNAME || '') + '" placeholder="Vorname Nachname"></span></label>' + feldMz('ARZTFUNKTION', 'Funktion (unter dem Namen, mehrere Zeilen möglich)', 'z. B. Facharzt für Allgemeinmedizin\nNotfallmedizin') + feld('ARZTADRESSE1', 'Straße Hausnummer') + feld('ARZTADRESSE2', 'PLZ Ort') + feld('ARZTEMAIL', 'E-Mail') +
       '<h3>Bankverbindung</h3>' + '<label class="ts-check einr-check"><input type="checkbox" id="einrInhaberGleich"' + (inhaberGleich ? ' checked' : '') + '> Kontoinhaber ist mein Name</label>' + feld('ARZTKONTOINHABER', 'Kontoinhaber') + feld('ARZTIBAN', 'IBAN') + feld('ARZTBANKNAME', 'Bank') + feld('ARZTBIC', 'BIC') +
       '<h3>Wegegeld</h3>' + feld('GKV_STARTADRESSE', 'Ausgangspunkt für die Luftlinie (Wache)', 'Straße Nr., PLZ Ort') +
-      '<div id="einrDatenInfo" class="einr-klein"></div>' + knoepfe('dateien', 'dienste', 'Speichern und weiter');
+      knoepfe('dateien', 'dienste', 'Speichern und weiter') + '<div id="einrDatenInfo" class="einr-klein"></div>';
   } else if(schritt === 'dienste'){
     const a = dwProfile(), zahl = a.reduce((s, p)=> s + DW_TAGE.reduce((t, [k])=> t + p.woche[k].length, 0), 0);
     html = '<h2>Deine Dienste</h2><p>Beim Dienststart wählst du deinen Dienst aus einer Liste. Diese Liste legst du hier einmal als <b>Musterwoche</b> an: je Profil (z. B. Fahrdienst, Sitzdienst, Telemedizin) die Dienste mit Name und Zeit für Mo–So und Feiertage.</p>' +
@@ -9920,8 +9925,8 @@ function ansichtEinrichtung(schritt){
         '<label class="einr-feld"><span>Freischaltcode</span><input type="text" id="einrLxpZugang" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. a07-xxxx-xxxx" value="' + htmlEsc(w.BRIEF_ZUGANGSCODE || '') + '"></label>') +
       '<input type="hidden" id="einrLxpUrl" value="' + htmlEsc(eigen) + '">' +
       '<button type="button" class="btn-sekundaer" id="einrLxpPruefen">Prüfen</button><div id="einrLxpErgebnis" class="einr-liste"></div>' +
-      '<div id="einrBriefInfo" class="einr-klein"></div>' +
       '<div class="einr-knoepfe"><button type="button" class="btn-sekundaer" data-einr="dienste">' + (nurErster ? 'Abbrechen' : 'Zurück') + '</button><button type="button" class="btn-primaer" id="einrBriefSpeichern" disabled>' + fertigText('Speichern und weiter') + '</button></div>' +
+      '<div id="einrBriefInfo" class="einr-klein"></div>' +
       '<p style="text-align:center; margin-top:10px;"><button type="button" class="einr-link" data-einr="fertig">Überspringen – später in den Einstellungen</button></p>';
   } else {
     html = '<h2>Fertig 🎉</h2><p>Die App ist eingerichtet. Ein paar Tipps:</p><ul class="einr-tipps">' +
@@ -9966,8 +9971,9 @@ function ansichtEinrichtung(schritt){
       if(!aend.ARZTKONTOINHABER) aend.ARZTKONTOINHABER = aend.ARZTNAME || '';
       const fehlt = [['ARZTNAME', 'Name'], ['ARZTFUNKTION', 'Funktion'], ['ARZTADRESSE1', 'Straße'], ['ARZTADRESSE2', 'PLZ Ort'], ['ARZTEMAIL', 'E-Mail'], ['ARZTIBAN', 'IBAN'], ['ARZTBANKNAME', 'Bank']].filter(([k])=> !aend[k]).map(([, l])=> l);
       if(fehlt.length){ einrMeldung(info, 'Bitte noch eintragen: ' + fehlt.join(', ') + (fehlt.length > 1 ? ' (stehen' : ' (steht') + ' auf jeder Rechnung).');
-        const f0 = { Name: 'ARZTNAME', Funktion: 'ARZTFUNKTION', Straße: 'ARZTADRESSE1', 'PLZ Ort': 'ARZTADRESSE2', 'E-Mail': 'ARZTEMAIL', IBAN: 'ARZTIBAN', Bank: 'ARZTBANKNAME' }[fehlt[0]];
-        const el0 = f0 && app.querySelector('[data-ini="' + f0 + '"]'); if(el0){ el0.classList.add('einr-markiert'); if(!el0.readOnly){ el0.focus(); } el0.scrollIntoView({ block: 'center' }); }
+        const FK = { Name: 'ARZTNAME', Funktion: 'ARZTFUNKTION', Straße: 'ARZTADRESSE1', 'PLZ Ort': 'ARZTADRESSE2', 'E-Mail': 'ARZTEMAIL', IBAN: 'ARZTIBAN', Bank: 'ARZTBANKNAME' };
+        fehlt.forEach((x)=>{ const el = app.querySelector('[data-ini="' + FK[x] + '"]'); if(!el) return; el.classList.add('einr-markiert');
+          el.addEventListener('input', ()=>{ if(!el.value.trim()) return; el.classList.remove('einr-markiert'); if(!app.querySelector('.einr-markiert')) einrMeldung(info, ''); }); });
         return; }
       b.disabled = true; einrMeldung(info, 'Wird in OneDrive gespeichert …');
       try{
@@ -11593,7 +11599,26 @@ function rdSichtfensterAbstand(doc){
     return p.replace(pp[0], '<w:pPr>' + inner + '</w:pPr>');
   });
 }
+// ---------- 22.12.2026: niemals eine Rechnung ohne gueltige IBAN ----------
+// Mehrere Stufen: Hinweis in der Maske und in „Rechnungen“, Sperre vor jedem Erstellen, und zuletzt bricht das Erzeugen der Datei selbst ab.
+const IBAN_FEHLT_TEXT = 'Diese Funktion ist erst verfügbar, wenn eine IBAN hinterlegt ist.';
+function ibanFehlt(aerzte){
+  const c = typeof iniCacheLaden === 'function' ? iniCacheLaden() : null;
+  if(!c || !c.werte) return !!(typeof dwLaunch === 'function' && dwLaunch());   // Alpha: Daten noch nicht geladen -> spaeter pruefen
+  const w = c.werte, eigen = aerzte && !aerzteKontoLeer(w);
+  return ibanPruefen(eigen ? w.AERZTE_IBAN : w.ARZTIBAN) !== '';
+}
+function ibanPflicht(arzt){ if(ibanPruefen(arzt && arzt.iban) !== '') throw new Error('Es ist keine gültige IBAN hinterlegt – ohne IBAN wird keine Rechnung erstellt (Einstellungen › Bank & Rechnungen).'); }
+function ibanEintragen(){ if(!einstellungenOffen) vorbereiteRuecksprung(); ansichtEinstellungen('bank'); setTimeout(()=>{ const i = document.getElementById('ini_ARZTIBAN'); if(i){ i.scrollIntoView({ block: 'center' }); if(!i.value.trim()) i.classList.add('pflichtfeld-fehlt'); i.addEventListener('input', ()=> i.classList.remove('pflichtfeld-fehlt'), { once: true }); try{ i.focus({ preventScroll: true }); }catch(_){} } }, 150); }
+async function ibanNoetig(aerzte){
+  if(!ibanFehlt(aerzte)) return true;
+  const akt = await betaOverlay.ergebnis('Erst IBAN hinterlegen', '<p style="margin:0 0 8px;">' + IBAN_FEHLT_TEXT + ' Sonst entstünde eine Rechnung ohne Bankverbindung.</p><p class="kt-h" style="margin:0;">Dokumentieren geht weiter, der Fall bleibt gespeichert. Sobald die IBAN eingetragen ist, kannst du die Rechnung daraus erstellen.</p>', [{ label: 'Später', akt: 'nein' }, { label: 'IBAN eintragen', akt: 'ja', primaer: true }]);
+  betaOverlay.schliessen(); if(akt === 'ja') ibanEintragen(); return false;
+}
+function ibanHinweisHtml(){ return ibanFehlt() ? '<div class="gkv-warn iban-hinweis"><b>Nur Dokumentation:</b> Rechnungen sind erst verfügbar, wenn eine IBAN hinterlegt ist. <button type="button" class="einr-link" data-iban-eintragen>IBAN eintragen</button></div>' : ''; }
+document.addEventListener('click', (ev)=>{ if(ev.target.closest && ev.target.closest('[data-iban-eintragen]')){ ev.preventDefault(); ibanEintragen(); } });
 async function rechnungDocxErzeugen(vorlageDocm, excelZeilen, daten, ausgabeTyp){
+  ibanPflicht(daten && daten.arzt);
   const ZipKlasse = (typeof JSZip !== 'undefined') ? JSZip : require('jszip');
   const zip = await ZipKlasse.loadAsync(vorlageDocm);
   rechnungZeilenPruefen(daten);   // Wunsch 18.12.2026: zu lange Zeilen -> keine PDF
@@ -13144,6 +13169,7 @@ async function betaBriefVersenden(e, frage){
 
 // ---------- Oberflaeche (in "Lokale Rechnungen") ----------
 async function betaRechnungenFuerAuswahl(faelleAusw, zeigeHinweis){
+  if(!await ibanNoetig()) return;
   const ziel = betaZiel();
   const ergebnisse = [];
   const protokoll = [];
@@ -13160,7 +13186,7 @@ async function betaRechnungenFuerAuswahl(faelleAusw, zeigeHinweis){
     const token = await msGraphTokenHolen();
     if(!token) throw new Error('Bitte zuerst bei Microsoft/OneDrive anmelden (Einstellungen).');
     if(typeof JSZip === 'undefined') throw new Error('Die Word-Bibliothek konnte nicht geladen werden (Internet?).');
-    const { arzt } = await schritt('Arztdaten (einstellungen.ini)', ()=> arztdatenLaden());
+    const { arzt } = await schritt('Arztdaten (einstellungen.ini)', async ()=>{ const x = await arztdatenLaden(); ibanPflicht(x.arzt); return x; });
     if(!ziel.echt) await schritt('Test-Übersicht anlegen', ()=> testUebersichtSicherstellen(token, false, t=> zeigen(t)));
     kontext = { token, arzt, ziel, vorlagen: {} };
   }catch(err){
@@ -14557,6 +14583,7 @@ function betaLokaleAufraeumen(){
 // ---------- Hochladen (ein oder mehrere Faelle) mit Ladeanimation ----------
 // faelle: [{...fall, art, idx}] -> Ergebnisliste
 async function betaFaelleHochladen(faelle, titel){
+  if(!await ibanNoetig()) return [];
   const ziel = betaZiel();
   const zk = betaZielKey(ziel);
   const ergebnisse = [];
@@ -14567,7 +14594,7 @@ async function betaFaelleHochladen(faelle, titel){
     const token = await msGraphTokenHolen();
     if(!token) throw new Error('Keine Microsoft-Anmeldung aktiv (Einstellungen > Microsoft/OneDrive).');
     if(typeof JSZip === 'undefined') throw new Error('Die Word-Bibliothek konnte nicht geladen werden (Internet?).');
-    const { arzt } = await schritt('Arztdaten (einstellungen.ini)', ()=> arztdatenLaden());
+    const { arzt } = await schritt('Arztdaten (einstellungen.ini)', async ()=>{ const x = await arztdatenLaden(); ibanPflicht(x.arzt); return x; });
     if(!ziel.echt) await schritt('Test-Übersicht anlegen', ()=> testUebersichtSicherstellen(token, false, t=> betaOverlay.schritt(t)));
     kontext = { token, arzt, ziel, vorlagen: {} };
   }catch(err){
@@ -14732,6 +14759,7 @@ function betaInlineHinweis(container, text){
 async function betaNachSpeichern(art, idx){
   const f = ladeFaelle(art)[idx];
   if(!f){ ansichtRechnungenGesamt(); return; }
+  if(ibanFehlt()){ appToastAnzeigen('Gespeichert (nur dokumentiert). Rechnungen sind erst verfügbar, wenn eine IBAN hinterlegt ist.', 5000); ansichtRechnungenGesamt('still'); return; }
   if(!navigator.onLine){
     appToastAnzeigen('Gespeichert – noch nicht hochgeladen (kein Internet). In „Rechnungen“ später „Hochladen“ klicken.', 4000);
     ansichtRechnungenGesamt(!betaGesamtCache || !!betaGesamtCache.fehler);
@@ -16401,6 +16429,7 @@ async function betaAktionLoeschen(eintraege, opt){
 // Verschickte Rechnungen und solche mit Mahnung/2. Adresse behalten ihre Nummer.
 function renuMitNummer(renu, n){ return String(renu).replace(/-(\d{3,5})$/, '-' + String(n).padStart(3, '0')); }
 async function betaAufruecken(ziel){
+  if(ibanFehlt()) return;   // die PDFs muessten neu erstellt werden
   const token = await msGraphTokenHolen();
   if(!token) return;
   betaOverlay.zeigen('Rechnungsnummern prüfen'); betaOverlay.fortschritt(null);
@@ -16584,7 +16613,7 @@ function betaGesamtZeichnen(suchtext, ziel){
   }
   const offenSichtbar = offen.filter(f=> passt((f.werte || {}).txtName, f.rechnungsnummer, wDatum(f.werte)));
   if(offenSichtbar.length){
-    html += '<div class="gesamt-abschnitt mit-knopf"><span>Noch nicht hochgeladen</span>' + (offen.length && ana ? '<button type="button" id="btnGesamtHochladen">⬆ Alle hochladen (' + offen.length + ')</button>' : '') + '</div>' + offenSichtbar.map(f=>`
+    html += '<div class="gesamt-abschnitt mit-knopf"><span>Noch nicht hochgeladen</span>' + (offen.length && ana ? '<button type="button" id="btnGesamtHochladen">⬆ Alle hochladen (' + offen.length + ')</button>' : '') + '</div>' + ibanHinweisHtml() + offenSichtbar.map(f=>`
       <div class="wisch-huelle" data-lokal="${f.art}:${htmlEsc(f.zeitstempel)}"><div class="wisch-hinter">&#128465; Löschen</div>
       <div class="fall-zeile ${f.art} offen">
         <div class="inhalt">
@@ -25541,6 +25570,7 @@ function aerzteTabelleXml(dienste, summe){
 const AERZTE_QR_GROSS_MAX = 7, AERZTE_QR_KLEIN_MAX = 16;   // bis 7 Dienste grosser QR-Code; 8-16 kleiner wie bei PT/LS (Seite 1); darueber passt es ohnehin nicht -> gross auf Seite 2
 const AERZTE_QR_PLATZ_DIENSTE = 6;   // bis zu so vielen Diensten passt der QR-Code mit groesserem Abstand noch auf Seite 1
 async function aerzteDocxErzeugen(vorlage, daten){
+  ibanPflicht(daten && daten.arzt);
   const zip = await JSZip.loadAsync(vorlage);
   await rdVorlageAufFelder(zip);   // alte Vorlage: Kuerzel -> Felder, bevor irgendein Wert eingesetzt wird (Wunsch 11.12.2026)
   const a = daten.arzt || {};
@@ -25702,6 +25732,7 @@ function aerzteKontoAnwenden(arzt, ini){
 }
 
 async function aerzteRechnungErstellen(arzt, quartalKey, bloecke){
+  if(!await ibanNoetig(true)) return;
   const st = await aerzteRechnungDialog(arzt, quartalKey, bloecke);
   if(!st) return;
   betaOverlay.zeigen('Rechnung an ' + arzt); betaOverlay.fortschritt(null);
@@ -26488,7 +26519,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v689';
+const APP_VERSION = 'v690';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -31718,7 +31749,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     </div>`;
   }
 
-  let html = `<div class="maske ${art}">`;
+  let html = `<div class="maske ${art}">` + ibanHinweisHtml();
   // Jeder Abschnitt wird in eine eigene "Karte" (.abschnitt) gepackt, damit
   // die Bereiche der Maske optisch klar voneinander getrennt sind, statt
   // nur durch eine kleine Textzeile.
