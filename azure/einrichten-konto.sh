@@ -249,7 +249,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="f1cc534bf916"
+CODE_STAND="886a002de78e"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -514,6 +514,9 @@ function gleich(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+// Direkt nach einem Neustart steht statt des Geheimnisses manchmal noch der Verweis auf den Key Vault in der Einstellung. Der gilt nie als
+// Schluessel (sonst 403 „falsch“ statt 503, und der Verweis selbst waere ein gueltiger Schluessel) -- 22.12.2026
+function geheimListe(s) { return /@Microsoft\.KeyVault\(/i.test(String(s || '')) ? [] : liste(s); }
 function liste(s) { return String(s || '').split(',').map((x) => x.trim()).filter(Boolean); }
 function ganz(s, std) { const n = parseInt(s, 10); return Number.isFinite(n) && n >= 0 ? n : std; }
 function sha(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
@@ -813,7 +816,7 @@ function erstelleKern(deps) {
     let daten = null;
     try { daten = JSON.parse(text); } catch (e) { daten = null; }
     const gueltig = geheimListe;
-    if (!gueltig.length) return { antwort: json(503, cors, { status: 503, message: 'Die Weiterleitung hat keinen Zugangscode – bitte das Einrichtungsskript erneut ausführen.' }) };
+    if (!gueltig.length) return { antwort: json(503, cors, { status: 503, message: geheimFeld === 'schluessel' && env.STATISTIK_SCHLUESSEL ? 'Der Server startet gerade neu. Bitte in ein paar Minuten noch einmal versuchen.' : 'Die Weiterleitung hat keinen Zugangscode – bitte das Einrichtungsskript erneut ausführen.' }) };
     const t = jetzt(), id = absender(request);
     aufraeumen(t);
     const min = gesperrt(id, t);
@@ -1320,7 +1323,7 @@ function erstelleKern(deps) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
     const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' });
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
@@ -3482,7 +3485,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'f1cc534bf916' };
+module.exports = { code: '886a002de78e' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
