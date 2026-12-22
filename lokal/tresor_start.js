@@ -192,24 +192,29 @@
     if(navigator.onLine === false){ const f = $('tsFehler'); if(f) f.textContent = 'Dafür ist eine Internetverbindung nötig.'; return; }
     const verifier = b64url(crypto.getRandomValues(new Uint8Array(48))), state = b64url(crypto.getRandomValues(new Uint8Array(18)));
     const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
-    try{ sessionStorage.setItem(PKCE_KEY, JSON.stringify({ verifier, state, t: Date.now() })); }catch(_){}
+    // auch im localStorage: kehrt die Anmeldung in einem anderen Fenster zurueck (installierte App <-> Browser), fehlte sonst
+    // der Merker und es erschien kommentarlos wieder die Startseite (22.12.2026). Einmal verwendbar, 15 Minuten gueltig.
+    const merker = JSON.stringify({ verifier, state, t: Date.now() });
+    try{ sessionStorage.setItem(PKCE_KEY, merker); }catch(_){} try{ localStorage.setItem(PKCE_KEY, merker); }catch(_){}
     location.assign(MS.auth + '/authorize?' + new URLSearchParams({ client_id: MS.client, response_type: 'code', redirect_uri: MS.zurueck, response_mode: 'query',
       scope: MS.scope, state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' }).toString());
   }
   // Hat Microsoft das noetige Dateirecht erteilt? (Antwortfeld "scope"; fehlt es, nicht pruefbar)
   const rechtDa = (tok, recht)=> typeof tok.scope !== 'string' || tok.scope.split(/\s+/).some((x)=> x.replace(/^.*\//, '').toLowerCase() === recht.toLowerCase());
   function weiteresGeraetRueckkehrDa(){
-    try{ const q = new URLSearchParams(location.search); return (q.has('code') || q.has('error')) && !!sessionStorage.getItem(PKCE_KEY); }catch(_){ return false; }
+    try{ const q = new URLSearchParams(location.search); return q.has('code') || q.has('error'); }catch(_){ return false; }
   }
   async function weiteresGeraetRueckkehr(){
     const q = new URLSearchParams(location.search);
-    let p = null; try{ p = JSON.parse(sessionStorage.getItem(PKCE_KEY) || 'null'); sessionStorage.removeItem(PKCE_KEY); }catch(_){}
+    let p = null;
+    for(const wo of ['sessionStorage', 'localStorage']){ try{ const m = JSON.parse(global[wo].getItem(PKCE_KEY) || 'null'); if(m && (!p || m.state === q.get('state'))) p = m; }catch(_){} }
+    try{ sessionStorage.removeItem(PKCE_KEY); }catch(_){} try{ localStorage.removeItem(PKCE_KEY); }catch(_){}
     history.replaceState(null, '', location.pathname);   // Code sofort aus der Adresszeile
     const fehler = (t)=>{ seite('<h1>Anmeldung</h1><div class="ts-fehler">' + esc(t) + '</div><button type="button" class="btn-primaer ts-voll" id="tsOk">Zurück</button>'); $('tsOk').onclick = ()=> neuEinrichten(); };
     if(q.has('error')) return fehler(q.get('error_description') || q.get('error'));
     if(!p || p.state !== q.get('state') || Date.now() - p.t > 15 * 60000) return fehler('Anmeldung abgelaufen. Bitte noch einmal versuchen.');
     seite('<h1>Einen Moment …</h1><p>Deine Daten im OneDrive werden gesucht.</p>');
-    let tok, fern = null;
+    let tok, fern = null, datenDa = false;
     try{
       const r = await fetch(MS.auth + '/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ client_id: MS.client, scope: MS.scope, grant_type: 'authorization_code', code: q.get('code'), redirect_uri: MS.zurueck, code_verifier: p.verifier }) });
@@ -217,16 +222,49 @@
       if(!r.ok || !tok.access_token) throw new Error(tok.error_description || ('Anmeldung fehlgeschlagen (HTTP ' + r.status + ')'));
       if(!rechtDa(tok, 'Files.ReadWrite')) throw new Error('Microsoft hat den Zugriff auf dein OneDrive nicht erteilt. Bitte noch einmal versuchen und bei Microsoft zustimmen.');
       const x = await fetch('https://graph.microsoft.com/v1.0/me/drive/root:/KVBW%20Onedrive/tresor_schluessel.json:/content', { headers: { Authorization: 'Bearer ' + tok.access_token }, cache: 'no-store' });
-      if(x.ok){ const j = await x.json().catch(()=> null); if(j && j.pruef && j.pw) fern = j; }
+      if(x.ok){ const j = await x.json().catch(()=> null); if(!(j && j.pruef && j.pw)) throw new Error('Die Schlüsseldatei in deinem OneDrive ist nicht lesbar. Öffne die App auf deinem anderen Gerät, lass sie einmal abgleichen und versuche es dann noch einmal.'); fern = j; }
       else if(x.status === 401 || x.status === 403) throw new Error('OneDrive lehnt den Zugriff ab (HTTP ' + x.status + '). Bitte noch einmal versuchen.');
+      else if(x.status !== 404) throw new Error('OneDrive antwortet gerade nicht richtig (HTTP ' + x.status + '). Bitte in einer Minute noch einmal versuchen.');
+      if(!fern){
+        const da = async (pfad)=>{ const o = await fetch('https://graph.microsoft.com/v1.0/me/drive/root:/KVBW%20Onedrive' + pfad + '?$select=id', { headers: { Authorization: 'Bearer ' + tok.access_token }, cache: 'no-store' });
+          if(!o.ok && o.status !== 404) throw new Error('OneDrive antwortet gerade nicht richtig (HTTP ' + o.status + '). Bitte in einer Minute noch einmal versuchen.'); return o.ok; };
+        datenDa = await da('');
+        // verschluesselte Faelle ohne Schluesseldatei: kein neues Passwort anlegen, sonst waeren sie hier nicht lesbar
+        if(datenDa && await da('/rechnungserfassung_abgleich.rsync')) throw new Error('Deine Fälle liegen verschlüsselt im OneDrive, aber die Schlüsseldatei fehlt. Öffne die App auf deinem anderen Gerät, lass sie einmal abgleichen und versuche es dann noch einmal.');
+      }
     }catch(e){ return fehler(e.message || String(e)); }
-    if(!fern){
-      seite('<h1>Kein Passwortschutz gefunden</h1><p>In diesem OneDrive gibt es noch keine verschlüsselten Daten der App. Stelle zuerst dein bisheriges Gerät um (Einstellungen › App-Sperre › „Jetzt umstellen“) und lass es einmal abgleichen – oder beginne hier neu.</p>' +
-        '<button type="button" class="btn-primaer ts-voll" id="tsOk">Zurück</button>');
-      $('tsOk').onclick = ()=> neuEinrichten(); return;
-    }
     let konto = null; try{ const t = JSON.parse(decodeURIComponent(escape(atob(String(tok.id_token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); konto = { name: t.name || '', username: t.preferred_username || t.email || '' }; }catch(_){}
-    seite('<h1>Mit deinen Geräten verbinden</h1>' + (konto && konto.username ? '<p class="ts-klein">Angemeldet als ' + esc(konto.username) + '</p>' : '') +
+    const angemeldetAls = konto && konto.username ? '<p class="ts-klein">Angemeldet als ' + esc(konto.username) + '</p>' : '';
+    // Anmeldung (nur verschluesselt im Tresor) fuer die App hinterlegen
+    const anmeldungMerken = async (zeit, text)=>{
+      Tresor.kvSetzenText('ms_angemeldet_bleiben', 'true');
+      if(tok.refresh_token) Tresor.kvSetzenText('ms_eigen_rt', JSON.stringify(tok.refresh_token));
+      if(konto) Tresor.kvSetzenText('ms_eigen_konto', JSON.stringify(konto));
+      if(zeit) Tresor.kvSetzenText('sync_schluessel_zeit', JSON.stringify(zeit));
+      Tresor.kvSetzenText('geraet_dazu', 'true');   // Assistent: Daten kommen aus dem OneDrive, nichts neu einrichten
+      Tresor.protokoll('eingerichtet', text);
+      for(let i = 0; i < 20; i++){ await Tresor.kvWarten(); if(!Tresor.schreibtNoch()) break; }
+      tok = null;
+    };
+    if(!fern && !datenDa){
+      seite('<h1>Keine Daten gefunden</h1>' + angemeldetAls + '<p>In diesem OneDrive gibt es keinen Ordner der App („KVBW Onedrive“). Vielleicht nutzt du auf deinem anderen Gerät ein anderes Microsoft-Konto?</p>' +
+        '<button type="button" class="btn-primaer ts-voll" id="tsNochmal">Mit anderem Konto anmelden</button><button type="button" class="ts-link" id="tsZurueck">Zurück</button><div class="ts-fehler" id="tsFehler"></div>');
+      $('tsNochmal').onclick = ()=> weiteresGeraetAnmelden(); $('tsZurueck').onclick = ()=> neuEinrichten(); return;
+    }
+    if(!fern){   // Daten da, aber noch kein Geraet mit Passwort: hier eines festlegen (vorher Sackgasse)
+      seite('<h1>Deine Daten sind da</h1>' + angemeldetAls + '<p>Dein anderes Gerät nutzt noch kein App-Passwort. Lege hier eines fest, dann geht es mit deinen Daten aus dem OneDrive weiter.</p>' +
+        '<p class="ts-klein"><b>Wichtig:</b> Danach gleicht dein anderes Gerät erst wieder ab, wenn du es auch umstellst (dort Einstellungen › App-Sperre › „Jetzt umstellen“, mit demselben Passwort).</p>' +
+        passwortFelder() + '<div class="ts-fehler" id="tsFehler"></div><button type="button" class="btn-primaer ts-voll" id="tsWeiter">Weiter</button><button type="button" class="ts-link" id="tsZurueck">Zurück</button>');
+      const lesen = passwortFelderVerdrahten(); $('tsZurueck').onclick = ()=> neuEinrichten();
+      $('tsWeiter').onclick = async ()=>{
+        const r = lesen(); if(r.fehler){ $('tsFehler').textContent = r.fehler; return; }
+        const b = $('tsWeiter'); b.disabled = true; b.textContent = 'Wird eingerichtet …';
+        try{ const { code } = await Tresor.einrichten(r.pw); await anmeldungMerken('', 'Weiteres Gerät: neues Passwort, Daten aus dem OneDrive'); codeZeigen(code, ()=> passkeyAnbieten(r.pw)); }
+        catch(e){ $('tsFehler').textContent = 'Einrichten fehlgeschlagen: ' + (e.message || e); b.disabled = false; b.textContent = 'Weiter'; }
+      };
+      return;
+    }
+    seite('<h1>Mit deinen Geräten verbinden</h1>' + angemeldetAls +
       '<p>Gib das Passwort ein, das du auf deinem anderen Gerät verwendest. Es gilt dann auch hier, ebenso dein Wiederherstellungsschlüssel.</p>' +
       '<label class="ts-feld"><span id="tsPwTitel">Passwort deines anderen Geräts</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
       '<div class="ts-fehler" id="tsFehler"></div><button type="button" class="btn-primaer ts-voll" id="tsWeiter">Verbinden</button>' +
@@ -240,14 +278,7 @@
       const b = $('tsWeiter'); b.disabled = true; b.textContent = 'Prüfe …';
       let ok = false; try{ ok = await Tresor.einrichtenMitInfo(fern, pw, mitCode); }catch(e){ console.warn(e); }
       if(!ok){ b.disabled = false; b.textContent = 'Verbinden'; $('tsFehler').textContent = mitCode ? 'Der Schlüssel passt nicht.' : 'Das Passwort passt nicht zu deinem anderen Gerät.'; return; }
-      // Anmeldung (nur verschluesselt im Tresor) und Ordnerort fuer die App hinterlegen
-      Tresor.kvSetzenText('ms_angemeldet_bleiben', 'true');
-      if(tok.refresh_token) Tresor.kvSetzenText('ms_eigen_rt', JSON.stringify(tok.refresh_token));
-      if(konto) Tresor.kvSetzenText('ms_eigen_konto', JSON.stringify(konto));
-      Tresor.kvSetzenText('sync_schluessel_zeit', JSON.stringify(fern.geaendert || new Date().toISOString()));
-      Tresor.protokoll('eingerichtet', 'Weiteres Gerät: mit dem Schlüssel aus dem OneDrive verbunden');
-      for(let i = 0; i < 20; i++){ await Tresor.kvWarten(); if(!Tresor.schreibtNoch()) break; }
-      tok = null;
+      await anmeldungMerken(fern.geaendert || new Date().toISOString(), 'Weiteres Gerät: mit dem Schlüssel aus dem OneDrive verbunden');
       passkeyAnbieten(mitCode ? null : pw);
     };
   }
