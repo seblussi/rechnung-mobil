@@ -42,7 +42,8 @@ if(process.argv.includes('--pruefen')){
 if(neu !== alt) fs.writeFileSync(SKRIPT, neu);
 // erwarteten Code-Stand in die App eintragen
 const HTML = path.join(W, 'Rechnungserfassung_Mobil.html'), stand = codeStand();
-const hAlt = fs.readFileSync(HTML, 'utf8'), hNeu = hAlt.replace(/const AZURE_CODE_STAND = '[0-9a-f]*';/, "const AZURE_CODE_STAND = '" + stand + "';");
+const hAlt = fs.readFileSync(HTML, 'utf8'), hNeu = hAlt.replace(/const AZURE_CODE_STAND = '[0-9a-f]*';/, "const AZURE_CODE_STAND = '" + stand + "';")
+  .replace(/const AZURE_STAENDE = \{ (.*?) \};/, (g, l)=> l.includes("'" + stand + "'") ? g : 'const AZURE_STAENDE = { ' + l.split(', ').slice(-14).concat("'" + stand + "': '" + new Date().toISOString().slice(0, 19) + "Z'").join(', ') + ' };');   // 22.12.2026: neuer Stand mit Uhrzeit
 if(!/const AZURE_CODE_STAND = '/.test(hAlt)){ console.error('AZURE_CODE_STAND fehlt in der App'); process.exit(1); }
 if(hNeu !== hAlt) fs.writeFileSync(HTML, hNeu);
 console.log('Azure-Skript: Funktionscode ' + (neu !== alt ? 'eingetragen' : 'unveraendert') + ', Code-Stand ' + stand);

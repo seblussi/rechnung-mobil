@@ -474,11 +474,11 @@
       (msFrisch ? '<div class="ts-ms-vorher ok" id="tsMsOk">✓ Bei Microsoft angemeldet – jetzt nur noch entsperren.</div>' : '') +
       // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
       (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : '') +
+      '<div class="ts-fehler" id="tsFehler" role="alert">' + esc(fehler || '') + '</div>' +
       (pk.length ? '<button type="button" class="btn-primaer ts-voll" id="tsPasskey">🔓 Mit Fingerabdruck / Face ID entsperren</button><div class="ts-oder">oder mit Passwort</div>' : '') +
       '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
       '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
       (pkAngebot ? '<label class="ts-check"><input type="checkbox" id="tsPkWunsch"> Danach Fingerabdruck / Face ID einrichten</label>' : '') +
-      '<div class="ts-fehler" id="tsFehler">' + esc(fehler || '') + '</div>' +
       '<button type="submit" class="btn-primaer ts-voll" id="tsAuf">Entsperren</button></form>' +
       '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>' +
       // Wunsch 11.12.2026: Blickfang -- Pro in der Demo ausprobieren (Alpha: nur bei testweise auf Basis gestelltem Konto)

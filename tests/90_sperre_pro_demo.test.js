@@ -20,6 +20,9 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Zurück auf der Sperrseite mit Hinweis „Nach dem Entsperren …“', await p.evaluate(()=> !!document.getElementById('tsProDanach')));
   const lage = await p.evaluate(()=>{ const a = document.getElementById('tsProDanach').getBoundingClientRect(), b = document.querySelector('#tsForm').getBoundingClientRect(); return b.top - a.bottom; });
   pr('Hinweis steht mit Abstand über dem Passwortfeld', lage >= 10 && lage < 60, lage);
+  await p.fill('#tsPw', 'voellig falsch 123'); await p.evaluate(()=> document.getElementById('tsAuf').click()); await p.waitForFunction(()=> /falsch/.test(document.getElementById('tsFehler').textContent), null, { timeout: 30000 });
+  const rot = await p.evaluate(()=>{ const f = document.getElementById('tsFehler'), a = f.getBoundingClientRect(), b = document.getElementById('tsForm').getBoundingClientRect(), c = getComputedStyle(f); return { drueber: b.top - a.bottom, rand: c.borderTopColor, bg: c.backgroundColor }; });
+  pr('Falsches Passwort: rote Box über dem Passwortfeld', rot.drueber >= 10 && /198, 40, 40/.test(rot.rand) && /198, 40, 40/.test(rot.bg), rot);
   if(process.env.ZIEL){ await p.evaluate(()=> document.documentElement.classList.add('dunkel')); await p.screenshot({ path: process.env.ZIEL + '/gb.png', fullPage: true }); }
   await p.fill('#tsPw', PASSWORT); await p.evaluate(()=> document.getElementById('tsAuf').click());
   await p.waitForFunction(()=> typeof Tresor !== 'undefined' && Tresor.offen() && typeof ansichtWiederherstellen === 'function', null, { timeout: 60000 }).catch(()=>{});

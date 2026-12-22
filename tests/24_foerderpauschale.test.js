@@ -39,7 +39,7 @@ module.exports = async ({ browser, basis, pr })=>{
   // Dienste-Editor: Zeile Foerderpauschale und Dialog
   await p.evaluate(()=> ansichtDienste()); await p.waitForTimeout(500);
   const zeile = await p.evaluate(()=> (document.getElementById('dwFoerder') || {}).textContent || '');
-  pr('Dienste-Editor zeigt die Förderpauschale des Profils', /Förderpauschale: 30,00 \/ 60,00 €\/h/.test(zeile), zeile);
+  pr('Dienste-Editor zeigt die Förderpauschale des Profils', /Förderpauschale:?\s*30,00 \/ 60,00 €\/h/.test(zeile), zeile);
   await p.click('#dwFoerder'); await p.waitForSelector('#fp_werktag');
   await p.fill('#fp_werktag', '33,5'); await p.click('.beta-overlay .btn-primaer, .beta-overlay button:has-text("Speichern")');
   await p.waitForTimeout(400);

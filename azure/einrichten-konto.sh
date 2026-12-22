@@ -49,7 +49,8 @@ skriptlog_ablegen() {
     && echo "(Log dieses Laufs liegt in der App unter Statistik > Wartung.)" >/dev/tty || true
 }
 trap 'skriptlog_ablegen $?' EXIT
-exec > >(tee "$LOGDATEI") 2>&1
+# 22.12.2026: das Mitschreiben ueberlebt ein geschlossenes Fenster (siehe FENSTER_EGAL)
+exec > >(trap '' HUP INT; exec tee "$LOGDATEI") 2>&1
 echo "Lauf vom $(date '+%d.%m.%Y %H:%M')"
 
 if ! az account show >/dev/null 2>&1; then
@@ -190,6 +191,14 @@ if [ "${2:-}" = "konto" ] || [ "${1:-}" = "konto" ] || [ "${KONTO:-}" = "1" ]; t
   esac
 fi
 
+# 22.12.2026 (FENSTER_EGAL): ab hier laeuft das Skript auch weiter, wenn das Cloud-Shell-Fenster zugeht oder das Handy die
+# App wechselt (die Shell schickt dann HUP). Die Cloud Shell bleibt danach noch rund 20 Minuten bestehen, das reicht.
+trap '' HUP
+echo
+echo "Ab hier kannst du das Fenster wechseln oder schliessen - das Skript laeuft weiter."
+echo "Ergebnis danach in der App: Statistik > Wartung > Letzter Skriptlauf."
+[ "$STAT_ERNEUERN" = "1" ] && echo "AUSNAHME: Der neue Statistik-Schluessel steht nur hier am Ende - dieses Fenster bitte offen lassen."
+echo
 echo "1/6 Dienste im Abonnement freischalten (beim ersten Mal 1-2 Minuten) ..."
 for ns in Microsoft.Web Microsoft.Storage Microsoft.Insights Microsoft.KeyVault; do
   [ "$(az provider show -n "$ns" --query registrationState -o tsv 2>/dev/null | tr -d '\r')" = "Registered" ] || az provider register --namespace "$ns" --wait >/dev/null
@@ -225,7 +234,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="0b30a9389610"
+CODE_STAND="7eb771fb4a30"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1402,7 +1411,7 @@ function erstelleKern(deps) {
         const z = await proLesen(kid);
         if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.' });
         if (z.testStart) return json(409, cors, Object.assign({ status: 409, message: 'Der kostenlose Test wurde für dieses Konto schon genutzt.' }, { pro: await proStand(kid) }));
-        await proSchreiben(kid, { testStart: new Date(jetzt()).toISOString() });
+        await proSchreiben(kid, Object.assign({ testStart: new Date(jetzt()).toISOString() }, basisAuf(z)));
         return json(200, cors, { ok: true, pro: await proStand(kid) });
       }
       if (aktion === 'abo-start' && daten.zahlart === 'paypal') {
@@ -1449,7 +1458,7 @@ function erstelleKern(deps) {
         const pa = await proAktionFuer(kid, takt);
         const testBis = pa ? plusMonate(Math.max(z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0, jetzt()), pa.monate) : (z.testStart ? Date.parse(z.testStart) + PRO_TEST_TAGE() * 864e5 : 0);
         if (pa) await proAktionMerken(kid, pa, takt);
-        await proSchreiben(kid, { aboSub: 'pp-' + tk.j.id, aboArt: 'paypal', aboVault: tk.j.id, aboPayer: payer, aboKonto: mail ? mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '',
+        await proSchreiben(kid, { ...basisAuf(z), aboSub: 'pp-' + tk.j.id, aboArt: 'paypal', aboVault: tk.j.id, aboPayer: payer, aboKonto: mail ? mail.replace(/^(.).*?(@.*)$/, '$1…$2') : '',
           aboTakt: takt, aboKuendigt: false, aboFehl: 0, ppAboSetup: '', aboStatus: testBis > jetzt() ? 'trialing' : 'neu', aboBis: testBis > jetzt() ? new Date(testBis).toISOString() : new Date(jetzt()).toISOString() });
         await aboVerlauf(kid, 'abgeschlossen', { takt, test: env.PAYPAL_MODUS !== 'live' });
         if (!(testBis > jetzt())) {
@@ -2369,6 +2378,8 @@ function erstelleKern(deps) {
     if (alt.rowKey) await speicher().aendern(Object.assign({ partitionKey: 'pro', rowKey: kid }, felder));
     else await speicher().anlegen(Object.assign({ partitionKey: 'pro', rowKey: kid, art: 'pro', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, vorgabe: '', testStart: '' }, felder));
   }
+  // 22.12.2026: startet der Nutzer Pro-Test oder Abo, gilt die Betreiber-Vorgabe „Basis“ nicht mehr (sonst bliebe er trotz Test bzw. Zahlung auf Basis)
+  const basisAuf = (z) => (z && z.vorgabe === 'basis' ? { vorgabe: '' } : {});
   async function proGratisGeben(kid, monate) {
     const z = await proLesen(kid), ab = Math.max(jetzt(), Date.parse(z.gratisBis || '') || 0);
     await proSchreiben(kid, { gratisBis: new Date(plusMonate(ab, monate)).toISOString() });
@@ -2479,7 +2490,7 @@ function erstelleKern(deps) {
         const takt = ABO_TAKTE[s.metadata && s.metadata.takt] ? s.metadata.takt : 'monat';
         const alt = await proLesen(kid);
         if (s.metadata && s.metadata.aktion && ganz(s.metadata.aktionMonate, 0) > 0) await proAktionMerken(kid, { id: String(s.metadata.aktion).slice(0, 40), monate: ganz(s.metadata.aktionMonate, 0) }, takt);
-        await proSchreiben(kid, { aboSub: String(s.subscription), aboKunde: String(s.customer || alt.aboKunde || ''), aboTakt: takt, aboStatus: alt.aboSub === String(s.subscription) && alt.aboStatus ? alt.aboStatus : 'active' });
+        await proSchreiben(kid, { ...(alt.aboSub !== String(s.subscription) ? basisAuf(alt) : {}), aboSub: String(s.subscription), aboKunde: String(s.customer || alt.aboKunde || ''), aboTakt: takt, aboStatus: alt.aboSub === String(s.subscription) && alt.aboStatus ? alt.aboStatus : 'active' });
         await aboVerlauf(kid, 'abgeschlossen', { takt, test: !s.livemode });
         return { status: 200, body: 'ok' };
       }
@@ -2490,7 +2501,8 @@ function erstelleKern(deps) {
         const ende = s.current_period_end || (s.items && s.items.data && s.items.data[0] && s.items.data[0].current_period_end) || 0;
         const status = ev.type === 'customer.subscription.deleted' ? 'canceled' : String(s.status || '');
         const bis = ende ? new Date(ende * 1000).toISOString() : '';
-        await proSchreiben(kid, { aboSub: String(s.id), aboKunde: String(s.customer || ''), aboTakt: takt, aboStatus: status, aboBis: bis, aboKuendigt: !!s.cancel_at_period_end });
+        const vor = await proLesen(kid), neuesAbo = vor.aboSub !== String(s.id) && (status === 'active' || status === 'trialing');
+        await proSchreiben(kid, { ...(neuesAbo ? basisAuf(vor) : {}), aboSub: String(s.id), aboKunde: String(s.customer || ''), aboTakt: takt, aboStatus: status, aboBis: bis, aboKuendigt: !!s.cancel_at_period_end });
         await aboVerlauf(kid, ev.type === 'customer.subscription.deleted' ? 'beendet' : s.cancel_at_period_end ? 'gekündigt' : status, { takt, bis, test: !s.livemode });
         return { status: 200, body: 'ok' };
       }
@@ -3349,7 +3361,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '0b30a9389610' };
+module.exports = { code: '7eb771fb4a30' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
