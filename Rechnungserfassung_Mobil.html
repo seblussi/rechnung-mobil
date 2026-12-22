@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-kx1iAAubfynldJrG7uuf6EvvErCXK/mLODEfpL3QQ3o=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-rLjgIUrxFcPt75B0MlQav30lsD7H/g05zjkSvXo0qkQ=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -636,6 +636,36 @@ try{
   .ts-logo{font-size:40px; text-align:center; margin-bottom:6px;}
   .ts-karte h1{font-size:23px; text-align:center; margin:0 0 12px;}
   .ts-karte p{font-size:15px; line-height:1.5; margin:0 0 14px;}
+  /* Wunsch 22.12.2026: Anmeldeseite wie in der Launch */
+  .ts-unsichtbar{position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+  .ts-karte.ts-mit-hero{margin-top:3vh;}
+  .ts-hero{position:relative; overflow:hidden; text-align:center; color:#fff; background:#1f4e79; border-radius:24px; padding:30px 22px 26px; margin:0 0 20px;
+    box-shadow:0 14px 34px rgba(31,78,121,.28);}
+  .ts-hero::before, .ts-hero::after{content:''; position:absolute; border-radius:50%; pointer-events:none; z-index:0;}
+  .ts-hero > *{position:relative; z-index:1;}
+  .ts-hero::before{width:260px; height:260px; right:-90px; top:-120px; background:rgba(255,255,255,.07);}
+  .ts-hero::after{width:180px; height:180px; left:-70px; bottom:-90px; background:rgba(46,160,90,.18);}
+  .ts-hero-symbol{position:relative; width:96px; height:96px; margin:0 auto 14px; border-radius:24px; overflow:hidden;
+    box-shadow:0 10px 26px rgba(0,0,0,.30), 0 0 0 3px rgba(255,255,255,.14); animation:tsSymbolRein .7s cubic-bezier(.2,.9,.3,1.2) both;}
+  .ts-hero-symbol img{display:block; width:100%; height:100%;}
+  .ts-glanz{position:absolute; inset:0; background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+    transform:translateX(130%); animation:tsGlanz .8s ease-out .7s both;}
+  .ts-marke{position:relative; font-size:min(30px, 7.2vw); font-weight:800; letter-spacing:-.01em; line-height:1.1; animation:tsHoch .6s ease-out .15s both;}
+  .ts-karte .ts-claim{position:relative; margin:8px auto 0; max-width:300px; font-size:17px; line-height:1.35; font-weight:600; color:#dbe7f3; animation:tsHoch .6s ease-out .3s both;}
+  .ts-hero-klein{padding:22px 18px 18px;} .ts-hero-klein .ts-hero-symbol{width:72px; height:72px; border-radius:18px; margin-bottom:10px;}
+  .ts-hero-klein .ts-marke{font-size:24px;} .ts-karte .ts-hero-klein .ts-claim{font-size:14.5px;}
+  .ts-gesperrt-text{text-align:center; opacity:.8;}
+  html.frueh-dunkel .ts-hero{background:#173c5e; box-shadow:none;}
+  @keyframes tsSymbolRein{from{transform:scale(.6) rotate(-8deg); opacity:0;} to{transform:none; opacity:1;}}
+  /* 22.12.2026: der gruene Haken wird wie ein Stempel aufs Blatt gedrueckt */
+  .ts-hero-symbol svg.ts-blatt{display:block; width:100%; height:100%;} .ts-blatt .ts-bl, .ts-blatt .ts-st{transform-box:fill-box; transform-origin:center;}
+  .ts-blatt .ts-st{animation:tsStempel .62s cubic-bezier(.5,0,.8,.4) .55s both;} .ts-blatt .ts-bl{animation:tsBlatt .4s ease-out .92s both;}
+  @keyframes tsStempel{0%{opacity:0; transform:scale(2.7) rotate(-22deg);} 25%{opacity:1;} 62%{transform:scale(.9) rotate(4deg);} 78%{transform:scale(1.07);} 100%{opacity:1; transform:none;}}
+  @keyframes tsBlatt{0%{transform:none;} 35%{transform:translateY(3px) scale(.975);} 100%{transform:none;}}
+  @keyframes tsGlanz{from{transform:translateX(-130%);} to{transform:translateX(130%);}}
+  @keyframes tsHoch{from{transform:translateY(10px); opacity:0;} to{transform:none; opacity:1;}}
+  @media (prefers-reduced-motion: reduce){ .ts-hero-symbol, .ts-marke, .ts-karte .ts-claim, .ts-glanz, .ts-blatt .ts-st, .ts-blatt .ts-bl{animation:none;} }
+  .ts-logo-klein{display:block; width:52px; height:52px; margin:0 auto; border-radius:13px; overflow:hidden; box-shadow:0 4px 14px rgba(31,78,121,.25);} .ts-logo-klein svg{display:block; width:100%; height:100%;} .ts-logo-klein .ts-st, .ts-logo-klein .ts-bl{animation:none !important;}
   /* Konto (Wunsch 27.11.2026) */
   body.design-einhand .ds-nav.mit-konto, body.design-klinik .ds-nav.mit-konto{grid-template-columns:repeat(6, minmax(0, 1fr));}
   body.design-einhand .ds-nav.mit-konto.mit-stat, body.design-klinik .ds-nav.mit-konto.mit-stat{grid-template-columns:repeat(7, minmax(0, 1fr));}
@@ -26692,7 +26722,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v695';
+const APP_VERSION = 'v696';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -33922,7 +33952,7 @@ try{
   try{ if(LS.get('einr_aus_einst', false)){ LS.set('einrichtung_schritt', null); LS.set('einr_aus_einst', false); } }catch(_){}   // 19.12.2026: freiwillig geoeffneter Assistent startet nicht von selbst wieder
   const einrOffen = !window.DEMO_MODUS && (ersterStart || !!LS.get('einrichtung_schritt', null) || (!LS.get('einrichtung_fertig', false) && !einrSchonEingerichtet()));
   if(!einrOffen) setTimeout(()=>{ try{ if(aktuelleAnsichtIstHauptbildschirm) ansichtWiederherstellen(); }catch(_){} }, 0);
-  if(einrOffen) setTimeout(()=>{ if(aktuelleAnsichtIstHauptbildschirm) ansichtEinrichtung(); }, 300);
+  if(einrOffen) setTimeout(()=>{ if(aktuelleAnsichtIstHauptbildschirm && (LS.get('einrichtung_schritt', null) || !LS.get('einrichtung_fertig', false))) ansichtEinrichtung(); }, 300);   // inzwischen fertig (Geraet verbunden): nicht noch einmal oeffnen
   // schon (teilweise) eingerichtet: einmal pruefen, ob noch etwas fehlt (Dateien, Briefversand/Azure ...)
   else if(einrSchonEingerichtet() && !LS.get('einr_vollst_gefragt', false)) setTimeout(async ()=>{
     try{

@@ -32,7 +32,19 @@
     el.hidden = false; return el;
   }
   function weg(){ const el = document.getElementById('tresorSeite'); if(el) el.remove(); }
-  function seite(html){ const el = huelle(); el.innerHTML = '<div class="ts-karte"><div class="ts-logo">🔒</div>' + html + '</div>'; el.scrollTop = 0; return el; }
+  // Wunsch 22.12.2026: Anmeldeseite wie in der Launch (Kopf mit Logo, Stempel-Animation und Titelsatz); der Name bleibt, damit
+  // man beide Apps auf demselben Handy auseinanderhaelt
+  const CLAIM = 'Die Rechnung ist fertig, bevor der Dienst endet.';
+  // App-Symbol als Zeichnung, damit der Haken als Stempel aufs Blatt kommen kann (Wunsch 22.12.2026)
+  const SVG_BLATT = '<svg class="ts-blatt" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#1f4e79"/><g class="ts-bl"><rect x="50" y="32" width="100" height="132" rx="15" fill="#fff"/>' +
+    '<path d="M70 56h60M70 74h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M68.500 92h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M94 109a13 13 0 1 0 0 18M70 115h17M70 121.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/></g>' +
+    '<g class="ts-st"><circle cx="128" cy="132" r="28" fill="#1f8a4c"/><path d="M114 133l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+  function kopf(art){
+    if(!art) return '<div class="ts-logo"><span class="ts-logo-klein">' + SVG_BLATT + '</span></div>';
+    return '<div class="ts-hero' + (art === 'sperre' ? ' ts-hero-klein' : '') + '"><div class="ts-hero-symbol">' + SVG_BLATT + '<i class="ts-glanz" aria-hidden="true"></i></div>' +
+      '<div class="ts-marke">' + APP_NAME + '</div><p class="ts-claim">' + CLAIM + '</p></div>';
+  }
+  function seite(html, art){ const el = huelle(); el.innerHTML = '<div class="ts-karte' + (art ? ' ts-mit-hero' : '') + '">' + kopf(art) + html + '</div>'; el.scrollTop = 0; return el; }
   const $ = (id)=> document.getElementById(id);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
   function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(_){} }
@@ -161,13 +173,13 @@
 
   // ---------- Neues Geraet ----------
   function neuEinrichten(){
-    seite('<h1>' + APP_NAME + '</h1>' +
+    seite('<h1 class="ts-unsichtbar">' + APP_NAME + '</h1>' +
       '<p>Alle Daten liegen verschlüsselt auf diesem Gerät. Lege ein Passwort fest – <b>ohne Passwort oder Wiederherstellungsschlüssel kommt niemand an die Daten.</b> Danach kannst du das Entsperren mit Fingerabdruck / Face ID einrichten.</p>' +
       passwortFelder() + '<div class="ts-fehler" id="tsFehler"></div>' +
       '<button type="button" class="btn-primaer ts-voll" id="tsWeiter">Weiter</button>' +
       '<div class="ts-oder">oder</div>' +
       '<button type="button" class="btn-sekundaer ts-voll" id="tsAnderesGeraet">Ich nutze die App schon auf einem anderen Gerät</button>' +
-      '<button type="button" class="ts-link" id="tsDemo">Erst ausprobieren: Demo mit Beispieldaten</button>');
+      '<button type="button" class="ts-link" id="tsDemo">Erst ausprobieren: Demo mit Beispieldaten</button>', 'gross');
     const lesen = passwortFelderVerdrahten();
     $('tsAnderesGeraet').onclick = ()=> weiteresGeraetAnmelden();
     $('tsDemo').onclick = ()=>{ try{ sessionStorage.setItem('demo_modus', '1'); sessionStorage.setItem('demo_frei', '1'); }catch(_){} location.reload(); };
@@ -417,11 +429,24 @@
   function wartezeitText(ms){ const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' min' : s + ' s'; }
   // Fingerabdruck / Face ID beim Anzeigen der Sperrseite gleich selbst starten (Wunsch 21.11.2026): einmal je Sperre;
   // nach Abbruch oder Fehler nicht erneut (sonst Schleife), dann bleibt der Knopf. Erst wenn die Seite sichtbar ist und den Fokus hat.
+  // Wunsch 22.12.2026: erst die Logo-Animation (Stempel) zu Ende laufen lassen, dann erst den Fingerabdruck abfragen -- dessen
+  // Fenster dunkelt die Seite ab. Hoechstens 2 Sekunden; ohne Animation (reduzierte Bewegung) sofort.
+  function animationFertig(){
+    const h = document.querySelector('#tresorSeite .ts-hero'); if(!h || !h.getAnimations) return Promise.resolve();
+    const l = h.getAnimations({ subtree: true }).filter((a)=> a.playState !== 'finished').map((a)=> a.finished.catch(()=>{}));
+    if(!l.length) return Promise.resolve();
+    return Promise.race([Promise.all(l).then(()=> new Promise((ok)=> setTimeout(ok, 120))), new Promise((ok)=> setTimeout(ok, 2000))]);
+  }
   let pkAutoAus = false;
   function pkAutoStarten(kn, los){
     if(pkAutoAus || !kn) return;
     pkAutoAus = true;
-    const versuch = ()=>{ if(!kn.isConnected || kn.disabled) return; los(true); };
+    const versuch = async ()=>{
+      await animationFertig();
+      const p = document.getElementById('tsPw');   // wer inzwischen schon das Passwort tippt, wird nicht unterbrochen
+      if(!kn.isConnected || kn.disabled || (p && p.value)) return;
+      los(true);
+    };
     const bereit = ()=> document.visibilityState === 'visible' && document.hasFocus();
     if(bereit()) return setTimeout(versuch, 250);
     let fertig = false;
@@ -500,7 +525,7 @@
     msStillGescheitertJetzt();
     const msVorher = msAnmeldungVorherNoetig();
     let msFrisch = false; try{ msFrisch = new URLSearchParams(location.search).has('code') && !!JSON.parse(sessionStorage.getItem('ms_eigen_pkce') || 'null'); }catch(_){}
-    seite('<h1>' + APP_NAME + '</h1><p>Die App ist gesperrt.</p>' +
+    seite('<h1 class="ts-unsichtbar">' + APP_NAME + '</h1><p class="ts-gesperrt-text">Die App ist gesperrt.</p>' +
       (msVorher ? '<div class="ts-ms-vorher" id="tsMsVorher"><b>Microsoft-Anmeldung erneuern</b><span>Am besten jetzt zuerst bei Microsoft anmelden – dann musst du danach nur einmal entsperren.</span><button type="button" class="btn-sekundaer ts-voll" id="tsMsAn">Bei Microsoft anmelden</button></div>' : '') +
       (msFrisch ? '<div class="ts-ms-vorher ok" id="tsMsOk">✓ Bei Microsoft angemeldet – jetzt nur noch entsperren.</div>' : '') +
       // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
@@ -516,7 +541,7 @@
       (proDemoZeigen() ? '<div class="ts-pro-demo" id="tsProDemo"><b><span class="ts-pro-marke">PRO</span>Alle Pro-Funktionen ausprobieren</b>' +
         '<span>Live-Dienst mit Uhr, Fahrtenbuch, Erinnerungen an offene Rechnungen und Quartalsstatistik – in der Demo mit Beispieldaten. Deine eigenen Daten bleiben dabei gesperrt.</span>' +
         '<button type="button" class="btn-sekundaer ts-voll" id="tsProDemoKn">Pro-Demo starten</button>' +
-        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : ''));
+        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : ''), 'sperre');
     { const k = $('tsProDemoKn'); if(k) k.onclick = ()=> proDemoLos(); }
     { const k = $('tsProInfo'); if(k) k.onclick = ()=> proInfoSeite(fehler); }
     if($('tsMsAn')) $('tsMsAn').onclick = ()=>{ $('tsMsAn').disabled = true; msVorherAnmelden().finally(()=>{ const b = $('tsMsAn'); if(b) b.disabled = false; }); };

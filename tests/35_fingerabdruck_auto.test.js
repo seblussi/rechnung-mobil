@@ -3,7 +3,7 @@
 const { geraet, tresorEinrichten, entsperren, PASSWORT, SEITE } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { echt: true, passkey: true });
-  await p.addInitScript(()=>{ window.__pkAufrufe = 0; const c = navigator.credentials, g = c.get.bind(c); c.get = (o)=>{ if(o && o.publicKey) window.__pkAufrufe++; return g(o); }; });
+  await p.addInitScript(()=>{ window.__pkAufrufe = 0; const c = navigator.credentials, g = c.get.bind(c); c.get = (o)=>{ if(o && o.publicKey){ window.__pkAufrufe++; const h = document.querySelector('#tresorSeite .ts-hero'); window.__anim = h ? h.getAnimations({ subtree: true }).filter((a)=> a.playState !== 'finished').length : -1; window.__zeit = h ? Math.max(0, ...h.getAnimations({ subtree: true }).map((a)=> a.currentTime || 0)) : 0; } return g(o); }; });
   const laeuft = ()=> p.waitForFunction(()=> typeof Tresor !== 'undefined' && Tresor.offen() && typeof ansichtStart === 'function' && !document.getElementById('tsPw'), null, { timeout: 60000 });
   await p.goto(basis + SEITE); await tresorEinrichten(p); await laeuft();
   const ein = await p.evaluate(async (pw)=>{ const r = await Tresor.passkeyEinrichten(pw, 'Test'); return { r, n: (await Tresor.passkeys()).length }; }, PASSWORT);
@@ -13,6 +13,11 @@ module.exports = async ({ browser, basis, pr })=>{
   let ok = await laeuft().then(()=> true, ()=> false);
   pr('Neu laden: Fingerabdruck startet von selbst, App entsperrt ohne Klick', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
 
+  // Wunsch 22.12.2026: erst die Logo-Animation zu Ende, dann das Fenster für den Fingerabdruck
+  const an = await p.evaluate(()=> ({ offen: window.__anim, ms: Math.round(window.__zeit) }));
+  pr('Fingerabdruck-Abfrage erst nach dem Ende der Logo-Animation', an.offen === 0 && an.ms >= 1000, an);
+  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload(); ok = await laeuft().then(()=> true, ()=> false); pr('ohne Animationen (reduzierte Bewegung): startet ebenfalls', ok);
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
   // Wunsch 06.12.2026: Rückkehr von Stripe -- der Browser meldet keinen Fokus und schickt kein focus-Ereignis
   await p.evaluate(()=>{ sessionStorage.setItem('__ohneFokus', '1'); });
   await p.addInitScript(()=>{ if(sessionStorage.getItem('__ohneFokus') !== '1') return; document.hasFocus = ()=> false; });
