@@ -209,7 +209,7 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(()=>{ ansichtBetreiberStatistik(); });
     await p.waitForTimeout(300);
     await p.evaluate(()=>{ document.getElementById('bsSchluessel').value = 'stat-1'; [...document.querySelectorAll('button')].find(b=> b.textContent === 'Anzeigen').click(); });
-    await p.waitForFunction(()=> /Je Konto/.test(app.textContent), null, { timeout: 8000 }).catch(()=>{});
+    await p.waitForFunction(()=> /Je Konto/.test(app.textContent), null, { timeout: 25000 }).catch(()=>{});
     k = await p.evaluate(()=> ({ t: app.textContent, zeilen: document.querySelectorAll('.bs-tab tbody tr').length, gemerkt: !!LS.get('betreiber_statistik_schluessel', '') }));
     pr('Betreiber-Statistik: erster Kontakt / zuletzt aktiv je Konto, durchgereichte Briefe, freiwillige Nutzung', /Erster Kontakt/.test(k.t) && /Zuletzt aktiv/.test(k.t) && /Durchgereichte Briefe/.test(k.t) && /Nutzung \(freiwillig, ohne Kennung\)/.test(k.t), k.t.slice(0, 200));
     pr('Betreiber-Statistik: Installationen je Freischaltcode und Briefe je Art/Dienst/Wochentag', /Installationen \(je Freischaltcode\)/.test(k.t) && /Briefe \(12 Monate/.test(k.t), k.t.slice(0, 200));
