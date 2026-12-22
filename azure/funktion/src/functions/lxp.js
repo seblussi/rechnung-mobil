@@ -46,6 +46,7 @@ app.timer('sicherung', {
     try { await kern.zugriffeAufraeumen(); } catch (e) { context.log('Zugriffe: Aufraeumen fehlgeschlagen'); }
     try { await kern.statistikAufraeumen((t) => context.log(t)); } catch (e) { context.log('Statistik: Aufraeumen fehlgeschlagen'); }
     try { await kern.abosGesperrterStoppen((t) => context.log(t)); } catch (e) { context.log('Abo: Stoppen gesperrter Konten fehlgeschlagen'); }
+    try { await kern.sperrfristErinnern((t) => context.log(t)); } catch (e) { context.log('Sperrfrist: Erinnerung fehlgeschlagen'); }
     try { await kern.kontrolleErinnern((t) => context.log(t)); } catch (e) { context.log('Sicherheitskontrolle: Erinnerung fehlgeschlagen'); }
     try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {

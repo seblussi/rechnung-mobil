@@ -917,7 +917,7 @@ function erstelleKern(deps) {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
           preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
-          gesperrt: await kontoGesperrt(kid), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
+          gesperrt: await kontoGesperrt(kid), erstattungAb: sperreFrist(await sperreZeile(kid)), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), aboFrei: (() => { const q = freibriefKontingente(b).k.filter((x) => x.art === 'abo-frei' && jetzt() < x.bis && x.rest > 0); return q.length ? { rest: q.reduce((n, x) => n + x.rest, 0), bis: new Date(q[0].bis).toISOString() } : null; })(), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: proJetzt, aktionen: await aktionenFuerApp(kid, b, produkt),
@@ -1361,6 +1361,22 @@ function erstelleKern(deps) {
     return { rowKey: rk, typ, konten: k, sperre: z.sperre || '' };
   }
   async function zmSperren(rk, art) { await speicher().aendern({ partitionKey: 'zm', rowKey: rk, sperre: art }); }
+  // 22.12.2026 (AGB § C Abs. 3): Sperre nicht innerhalb von 14 Tagen aufgehoben -> Restguthaben und Abo-Rest zurueckzahlen.
+  // Bis dahin ist Zeit, den Fall zu klaeren. Ausgezahlt wird mit einem Tipp in der Konsole, nie von allein.
+  const SPERRE_FRIST_TAGE = 14;
+  const sperreFrist = (e) => (e && Date.parse(e.zeit) ? new Date(Date.parse(e.zeit) + SPERRE_FRIST_TAGE * 864e5).toISOString() : '');
+  async function sperreZeile(kid) { return (await speicher().partition('sperre')).find((e) => e.rowKey === kid) || null; }
+  async function sperrfristErinnern(log) {
+    if (!speicherAn()) return 0; let n = 0;
+    for (const e of await speicher().partition('sperre')) {
+      const ab = sperreFrist(e); if (!ab || e.erinnert || new Date(jetzt()).toISOString() < ab) continue;
+      const guthaben = Math.max(0, saldo(await buchungen(e.rowKey))); let abo = null; try { abo = await aboRest(e.rowKey); } catch (_) {}
+      await speicher().aendern({ partitionKey: 'sperre', rowKey: e.rowKey, erinnert: heute() });
+      if (!guthaben && !(abo && abo.betrag > 0)) continue;
+      n++; await pushAnAlle('DienstDoc: Frist nach Sperre abgelaufen', 'Konto ' + e.rowKey.slice(0, 12) + ' ist seit ' + SPERRE_FRIST_TAGE + ' Tagen gesperrt. Bitte ' + (guthaben ? eur(guthaben) + ' Guthaben' : '') + (guthaben && abo && abo.betrag > 0 ? ' und ' : '') + (abo && abo.betrag > 0 ? eur(abo.betrag) + ' Abo-Rest' : '') + ' erstatten oder entsperren.', log || (() => {}));
+    }
+    return n;
+  }
   async function kontoGesperrt(kid) { return (await speicher().partition('sperre')).some((e) => e.rowKey === kid); }
   // Wunsch 19.12.2026: das eigene Konto des Betreibers (im Skript als OneDrive-Konto eingetragen) wird nie gesperrt --
   // weder automatisch (Alarm, Seitenzahl, Zahlungsmittel) noch von Hand; Alarme werden trotzdem gemeldet.
@@ -2201,7 +2217,9 @@ function erstelleKern(deps) {
     const kid = t.kid, los = d.los === true, mitAbo = d.abo === true;
     const plan = await restPlan(kid), abo = await aboRest(kid);
     const zeigen = (z) => ({ weg: z.weg, zeit: new Date(z.zeit).toISOString(), betrag: z.betrag, grund: z.grund || '', test: z.test });
-    if (!los) return { ok: true, vorschau: true, kennung: kid.slice(0, 12), guthaben: plan.guthaben, offen: plan.rest, zahlungen: plan.zahlungen.filter((z) => z.betrag || z.grund).map(zeigen), hinweise: plan.hinweise, abo: abo ? { takt: abo.takt, art: abo.art, bis: abo.bis, betrag: abo.betrag, hinweis: abo.hinweis || '' } : null };
+    const frist = sperreFrist(await sperreZeile(kid)), fristLaeuft = !!frist && new Date(jetzt()).toISOString() < frist;
+    if (los && fristLaeuft && d.vorzeitig !== true) return { ok: false, message: 'Die Klärungsfrist läuft noch bis ' + frist.slice(0, 10).split('-').reverse().join('.') + '.' };
+    if (!los) return { ok: true, vorschau: true, fristBis: frist, fristLaeuft, kennung: kid.slice(0, 12), guthaben: plan.guthaben, offen: plan.rest, zahlungen: plan.zahlungen.filter((z) => z.betrag || z.grund).map(zeigen), hinweise: plan.hinweise, abo: abo ? { takt: abo.takt, art: abo.art, bis: abo.bis, betrag: abo.betrag, hinweis: abo.hinweis || '' } : null };
     const tag = heuteTag(), heute = (await speicher().partition('erstattlauf')).filter((e) => String(e.zeit).slice(0, 10) === tag).length;
     if (heute >= ERST_JE_TAG()) return { ok: false, message: 'Höchstens ' + ERST_JE_TAG() + ' Erstattungen pro Tag (Schutz bei gestohlenem Schlüssel).' };
     // Riegel gegen Doppelklick/zwei Geraete
@@ -2675,7 +2693,7 @@ function erstelleKern(deps) {
       else if (e.art === 'rueckbuchung-aufgehoben') { m.zurueckgebucht = (m.zurueckgebucht || 0) - b; k.zurueckgebucht = (k.zurueckgebucht || 0) - b; }
       else if (e.art === 'erstattung') { m.erstattet = (m.erstattet || 0) - b; k.erstattet = (k.erstattet || 0) - b; }
     }
-    for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) konten[e.rowKey].gesperrt = true;
+    for (const e of alle) if (e.partitionKey === 'sperre' && konten[e.rowKey]) { konten[e.rowKey].gesperrt = true; konten[e.rowKey].erstattungAb = sperreFrist(e); }
     // Wunsch 07.12.2026: Pro-Stand je Konto (Vorgabe des Betreibers, Test)
     for (const e of alle) if (e.partitionKey === 'pro' && konten[e.rowKey]) {
       const k = konten[e.rowKey], bis = e.testStart ? Date.parse(e.testStart) + PRO_TEST_TAGE() * 864e5 : 0;
@@ -2926,7 +2944,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, sperrfristErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
