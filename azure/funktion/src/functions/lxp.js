@@ -29,6 +29,7 @@ const kern = erstelleKern({
 
 app.http('lxp', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'v3/{*pfad}', handler: kern.lxp });
 app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'konto/{aktion}', handler: kern.konto });
+app.http('umfrage', { methods: ['POST'], authLevel: 'anonymous', route: 'umfrage', handler: kern.umfrage });   // Google Apps Script der Umfrage, eigener Schluessel
 app.http('zurueck', { methods: ['GET'], authLevel: 'anonymous', route: 'zurueck', handler: kern.zurueckSeite });
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
 app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/webhook', handler: kern.paypalWebhook });

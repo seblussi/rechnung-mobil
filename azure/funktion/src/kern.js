@@ -841,8 +841,8 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen';
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
@@ -852,6 +852,9 @@ function erstelleKern(deps) {
       // wer den Statistik-Schluessel stiehlt, faellt sofort auf (dann Schluessel per Skript erneuern)
       if (aktion === 'sperren') { const r = await betreiberSperren(daten || {}); if (r.ok) await betreiberMelden('Konto ' + (r.kennung || '') + (daten && daten.aufheben ? ' entsperrt' : ' gesperrt'), log); return json(200, cors, r); }
       if (aktion === 'notiz') return json(200, cors, await betreiberNotiz(daten || {}));
+      if (aktion === 'umfrage') return json(200, cors, await betreiberUmfrage());
+      if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
+      if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
       if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
@@ -888,6 +891,11 @@ function erstelleKern(deps) {
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
         return json(200, cors, { ok: true });
+      }
+      if (aktion === 'tester') {   // Wunsch 22.12.2026: Name, E-Mail und genauere Nutzungsdaten -- nur mit ausdruecklicher Einwilligung
+        const t = (daten && daten.tester) || {};
+        if (t.an && (await codesEntzogen()).has(e.codePseudonym)) return json(403, cors, { status: 403, message: CODE_ENTZOGEN_TEXT, entzogen: true });
+        return json(200, cors, await testerMerken(e.codePseudonym, t, kontoId(daten && daten.token), log));
       }
       const kid = kontoId(daten && daten.token);
       if (!kid) return json(400, cors, { status: 400, message: 'Kontoschlüssel ungültig.' });
@@ -2278,15 +2286,89 @@ function erstelleKern(deps) {
     log('Globale Schalter geaendert'); await betreiberMelden('Globale Schalter geändert', log);
     return { ok: true, schalter: neu };
   }
+  // ---------- Betatester mit Einwilligung (Wunsch 22.12.2026) ----------
+  // Je Freischaltcode eine Zeile: Name, E-Mail, zuletzt gemeldete Nutzungszahlen. Nie Patientendaten. Widerruf loescht die Zeile.
+  const TESTER_OHNE_KONTAKT_TAGE = 180;
+  const einzeilig = (x, max) => String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+  function testerDaten(d) {
+    d = d && typeof d === 'object' ? d : {};
+    const zahl = (x) => { const n = Math.floor(+x); return Number.isFinite(n) && n > 0 ? Math.min(n, 1000000) : 0; }, wort = (x) => (/^[A-Za-zÄÖÜäöüß0-9 .-]{1,30}$/.test(String(x || '')) ? String(x) : '');
+    const bereiche = {}; Object.entries(d.bereiche && typeof d.bereiche === 'object' ? d.bereiche : {}).slice(0, 20).forEach(([k, v]) => { if (/^[A-Za-zÄÖÜäöüß -]{2,30}$/.test(k) && zahl(v)) bereiche[k] = zahl(v); });
+    return { app: d.app === 'alpha' ? 'alpha' : 'launch', version: /^v\d{1,5}$/.test(String(d.version || '')) ? d.version : '', geraet: NUTZUNG_GERAETE.includes(d.geraet) ? d.geraet : 'andere', nativ: !!d.nativ,
+      design: wort(d.design), start: wort(d.start), dunkel: !!d.dunkel, ls: zahl(d.ls), pt: zahl(d.pt), gkv: zahl(d.gkv), briefe: zahl(d.briefe), dienste: zahl(d.dienste), fehler: zahl(d.fehler), bereiche };
+  }
+  async function testerMerken(ps, t, kid, log) {
+    if (!/^[0-9a-f]{8}$/.test(String(ps || ''))) return { ok: false, message: 'Freischaltcode fehlt.' };
+    if (!t.an) { await speicher().loeschen('tester', ps); await speicher().loeschen('testerweg', ps); return { ok: true, an: false }; }
+    const weg = (await speicher().partition('testerweg')).some((x) => x.rowKey === ps);
+    if (weg && !t.neu) return { ok: true, an: false, beendet: true };   // vom Betreiber geloescht: erst nach neuer Einwilligung wieder
+    const name = einzeilig(t.name, 80), mail = einzeilig(t.mail, 120);
+    if (name.length < 2 || !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(mail)) return { ok: false, message: 'Name oder E-Mail fehlt.' };
+    if (weg) await speicher().loeschen('testerweg', ps);
+    const alt = (await speicher().partition('tester')).find((x) => x.rowKey === ps);
+    let am = heute(); if (alt && !t.neu) { try { am = JSON.parse(alt.inhalt).am || am; } catch (_) {} }
+    await speicher().ersetzen({ partitionKey: 'tester', rowKey: ps, art: 'tester', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false,
+      inhalt: JSON.stringify({ name, mail, am, fassung: einzeilig(t.fassung, 30), konto: kid ? kid.slice(0, 12) : '', daten: testerDaten(t.daten) }) });
+    if (!alt) try { await pushAnAlle('DienstDoc: neuer Tester', name + ' macht mit.', log); } catch (_) {}
+    return { ok: true, an: true };
+  }
+  function testerListe(zeilen) {
+    return zeilen.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { ps: e.rowKey, zuletzt: e.zeit, name: x.name || '', mail: x.mail || '', am: x.am || '', fassung: x.fassung || '', konto: x.konto || '', daten: x.daten || {} }; })
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+  async function betreiberTesterLoeschen(d) {
+    const ps = String(d.ps || ''); if (!/^[0-9a-f]{8}$/.test(ps)) return { ok: false, message: 'Unbekannter Code.' };
+    await speicher().loeschen('tester', ps);
+    await speicher().ersetzen({ partitionKey: 'testerweg', rowKey: ps, art: 'testerweg', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
+    return { ok: true, ps };
+  }
+
+  // ---------- Umfrage aus dem Google-Sheet (Wunsch 22.12.2026) ----------
+  // Das Apps Script der Umfrage schickt nach jeder Stimme die ganze Tabelle; der eigene Umfrage-Schluessel kann nur das.
+  const UMFRAGE_MAX = 300;
+  async function umfrageKonf() { return (await speicher().partition('umfragekonf')).find((x) => x.rowKey === 'schluessel') || null; }
+  async function umfrage(request, context) {
+    const log = logVon(context), id = absender(request), t = jetzt(), min = gesperrt(id, t);
+    if (min) return json(429, {}, { ok: false, message: 'Zu viele Fehlversuche.' });
+    if (!speicherAn()) return json(503, {}, { ok: false, message: 'Speicher fehlt.' });
+    const text = await request.text(); if (text.length > 400000) return json(413, {}, { ok: false, message: 'Zu groß.' });
+    let d = null; try { d = JSON.parse(text); } catch (_) {}
+    const k = await umfrageKonf(), s = String((d && d.schluessel) || '');
+    if (!k || !s || !gleich(sha('umfrage|' + s), String(k.text || ''))) { await fehlversuch(id, t, log); return json(403, {}, { ok: false, message: 'Umfrage-Schlüssel falsch.' }); }
+    const kopf = (Array.isArray(d.kopf) ? d.kopf : []).slice(0, 15).map((x) => einzeilig(x, 60));
+    if (kopf.length < 2 || !Array.isArray(d.zeilen)) return json(400, {}, { ok: false, message: 'Tabelle fehlt.' });
+    const soll = new Map();
+    d.zeilen.slice(-UMFRAGE_MAX).forEach((z, i) => { if (!Array.isArray(z)) return; const w = kopf.map((_, j) => einzeilig(z[j], 1000)); if (w.slice(1).some(Boolean)) soll.set(sha(w.join('|')).slice(0, 24), { w, i }); });
+    const ist = await speicher().partition('umfrage'), da = new Set(ist.map((x) => x.rowKey)), neu = [];
+    for (const [rk, x] of soll) if (!da.has(rk)) { await speicher().anlegen({ partitionKey: 'umfrage', rowKey: rk, art: 'umfrage', betrag: 0, zeit: heute(), seiten: x.i, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(x.w) }); neu.push(x.w); }
+    for (const x of ist) if (!soll.has(x.rowKey)) await speicher().loeschen('umfrage', x.rowKey);
+    await speicher().aendern({ partitionKey: 'umfragekonf', rowKey: 'schluessel', kopf: JSON.stringify(kopf), stand: heute() });
+    if (neu.length && k.stand) { const n = kopf.indexOf('Name'), wer = n >= 0 ? neu.map((w) => w[n]).filter(Boolean).join(', ').slice(0, 80) : '';
+      try { await pushAnAlle('DienstDoc-Umfrage', (neu.length === 1 ? 'Neue Stimme' : neu.length + ' neue Stimmen') + (wer ? ' von ' + wer : '') + ' (insgesamt ' + soll.size + ').', log); } catch (_) {} }
+    return json(200, {}, { ok: true, stimmen: soll.size, neu: neu.length });
+  }
+  async function betreiberUmfrage() {
+    const k = await umfrageKonf(); let kopf = []; try { kopf = JSON.parse((k && k.kopf) || '[]'); } catch (_) {}
+    const zeilen = (await speicher().partition('umfrage')).map((x) => { let w = []; try { w = JSON.parse(x.inhalt || '[]'); } catch (_) {} return w; }).sort((a, b) => String(b[0]).localeCompare(String(a[0])));
+    return { ok: true, eingerichtet: !!k, stand: (k && k.stand) || '', kopf, zeilen };
+  }
+  async function betreiberUmfrageSchluessel(log) {
+    const s = crypto.randomBytes(24).toString('base64url'), alt = await umfrageKonf();
+    await speicher().ersetzen({ partitionKey: 'umfragekonf', rowKey: 'schluessel', art: 'umfragekonf', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, text: sha('umfrage|' + s), kopf: (alt && alt.kopf) || '', stand: (alt && alt.stand) || '' });
+    await betreiberMelden('Umfrage-Schlüssel ' + (alt ? 'erneuert' : 'angelegt'), log);
+    return { ok: true, umfrageSchluessel: s };
+  }
+
   // Wunsch 20.12.2026: Reiter „Codes“ in der Statistik -- alle Freischaltcodes je Gruppe, ob benutzt (Installation je
   // Code-Pseudonym), ob einem Konto zugeordnet, und eine Notiz des Betreibers (z. B. wem gegeben). Nur mit Statistik-Schluessel.
   async function betreiberCodes() {
-    const inst = {}, ck = {}, nz = {};
+    const inst = {}, ck = {}, nz = {}, tz = {};
+    try { testerListe(await speicher().partition('tester')).forEach((x) => { tz[x.ps] = { name: x.name, mail: x.mail }; }); } catch (_) {}
     try { (await speicher().partition('installation')).forEach((x) => { let i = {}; try { i = JSON.parse(x.inhalt || '{}') || {}; } catch (_) {} inst[x.rowKey] = Object.assign({ tage: +x.betrag || 0 }, i); }); } catch (_) {}
     try { (await speicher().partition('codekonto')).forEach((x) => { ck[x.rowKey] = true; }); } catch (_) {}
     try { (await speicher().partition('codenotiz')).forEach((x) => { nz[x.rowKey] = String(x.text || ''); }); } catch (_) {}
     const zeile = (c) => { const ps = sha('code|' + c).slice(0, 8), i = inst[ps] || null;
-      return { code: c, ps, notiz: nz[ps] || '', erst: i ? String(i.erst || '') : '', zuletzt: i ? String(i.zuletzt || '') : '', tage: i ? i.tage : 0, app: i ? String(i.app || '') : '', version: i ? String(i.version || '') : '', konto: !!ck[ps] }; };
+      return { code: c, ps, tester: tz[ps] || null, notiz: nz[ps] || '', erst: i ? String(i.erst || '') : '', zuletzt: i ? String(i.zuletzt || '') : '', tage: i ? i.tage : 0, app: i ? String(i.app || '') : '', version: i ? String(i.version || '') : '', konto: !!ck[ps] }; };
     const tab = await codesTabelle(), neuSet = new Set(tab.map((x) => x.code));
     const a = [...new Set(codesAlpha().concat(tab.filter((x) => x.gruppe === 'alpha').map((x) => x.code)))];
     const l = [...new Set(codesLaunch().concat(tab.filter((x) => x.gruppe === 'launch').map((x) => x.code)))].filter((c) => !a.includes(c));
@@ -2359,6 +2441,7 @@ function erstelleKern(deps) {
     await speicher().loeschen('codeentzug', ps);
     if (!auf) await speicher().anlegen({ partitionKey: 'codeentzug', rowKey: ps, art: 'codeentzug', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false });
     entzogenCache.t = 0;
+    if (!auf) await speicher().loeschen('tester', ps);   // Ende der Teilnahme: Zuordnung zum Namen loeschen
     if (!auf) try { await abosGesperrterStoppen(log); } catch (_) {}
     await betreiberMelden('Freischaltcode ' + ps + (auf ? ' wieder freigegeben' : ' entzogen'), log);
     return { ok: true, ps, entzogen: !auf };
@@ -2649,6 +2732,7 @@ function erstelleKern(deps) {
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
         .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
+      tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')),
       // Wunsch 09.12.2026: anonyme Monatssummen aus geloeschten Einzeldaten (inaktiv seit 24 Monaten)
       archiv: alle.filter((e) => e.partitionKey === 'summe').map(({ partitionKey, etag, timestamp, art, betrag, seiten, ref, status, test, ...x }) => x).sort((a, b) => String(b.rowKey).localeCompare(String(a.rowKey))),
       zugriffe: await zugriffeAuswerten(log)
@@ -2796,6 +2880,8 @@ function erstelleKern(deps) {
     for (const e of alle) if (e.partitionKey === 'aboverlauf' && inaktiv.has(String(e.konto || ''))) {
       await summeDazu('abo-' + String(e.zeit).slice(0, 7), { [String(e.was || 'ereignis').replace(/[^a-zäöü]/gi, '')]: 1 }); await weg(e);
     }
+    // Tester (Name, E-Mail): 6 Monate ohne Kontakt -> weg
+    { const g = new Date(jetzt() - TESTER_OHNE_KONTAKT_TAGE * 864e5).toISOString(); for (const e of alle) if (e.partitionKey === 'tester' && String(e.zeit) < g) await weg(e); }
     // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
     const ps = {};
     for (const e of alle) if (e.partitionKey === 'briefstat') { const p = String(e.rowKey).split('-')[3] || '?'; const x = ps[p] = ps[p] || { zuletzt: '', zeilen: [] }; x.zeilen.push(e); if (String(e.rowKey).slice(0, 10) > x.zuletzt) x.zuletzt = String(e.rowKey).slice(0, 10); }
@@ -2840,7 +2926,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
