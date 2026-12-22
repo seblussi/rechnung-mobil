@@ -30,6 +30,8 @@ module.exports = async ({ browser, basis, pr })=>{
     return p.evaluate(()=> !!document.querySelector('.beta-overlay.aktiv #testerMail')); };
   const klick = (t)=> p.evaluate(async (t)=>{ [...document.querySelectorAll('.beta-overlay.aktiv .beta-overlay-knoepfe button')].find(b=> b.textContent === t).click(); await new Promise(r=> setTimeout(r, 300)); return { zu: !document.querySelector('.beta-overlay.aktiv #testerMail'), t: testerStand() }; }, t);
   pr('Noch keine Antwort: Frage kommt', await frage({ tester: null, gefragt: null })); await bild('frage');
+  const g = await p.evaluate(()=>{ const k = (t)=> [...document.querySelectorAll('.beta-overlay.aktiv .beta-overlay-knoepfe button')].find(b=> b.textContent === t), a = k('Nicht mehr fragen'), b = k('Heute nicht'); a.scrollIntoView({ block: 'end' }); const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(); return { h: ra.height, hb: rb.height, unter: ra.top >= rb.bottom, fs: parseFloat(getComputedStyle(a).fontSize), bg: getComputedStyle(a).backgroundColor }; }); await bild('frage_unten');
+  pr('„Nicht mehr fragen“: klein und unauffällig unter den Knöpfen, aber antippbar', g.unter && g.h >= 28 && g.h < g.hb && g.fs < 14 && /, 0\)$/.test(g.bg), g);
   await p.evaluate(()=>{ document.getElementById('testerMail').value = ''; }); let f = await klick('Ja, ich helfe mit'); pr('Ja ohne E-Mail: Frage bleibt offen', !f.zu);
   f = await klick('Heute nicht'); pr('„Heute nicht“: kein Betatester, nur für heute erledigt', f.zu && f.t.an === false && !f.t.nie, f);
   pr('Am selben Tag keine zweite Frage', !(await frage({})));
