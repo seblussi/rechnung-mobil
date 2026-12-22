@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-n9qJoPCQyzXvaafqirrhG9Mb3AxvdfqriTpqy8cjy4Q=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-kx1iAAubfynldJrG7uuf6EvvErCXK/mLODEfpL3QQ3o=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -627,7 +627,11 @@ try{
   html{color-scheme:light dark;}
   /* Datentresor: Sperrseite, Passwort, Wiederherstellungsschluessel */
   #tresorSeite{position:fixed; inset:0; z-index:20000; background:var(--bg, #f4f6f9); color:var(--text, #1d2433); overflow:auto; display:flex; align-items:flex-start; justify-content:center; padding:max(24px, env(safe-area-inset-top)) 16px 32px; box-sizing:border-box;}
-  html.frueh-dunkel #tresorSeite{background:#0f131a; color:#e8ebf0;}
+  /* Sperrseite im Dunkelmodus: body.dunkel gibt es hier noch nicht -- ohne eigene Farbwerte galten die hellen
+     (Fehler 22.12.2026: „Passwort falsch“ stand schwarz auf dunkel) */
+  html.frueh-dunkel #tresorSeite{--bg:#0f131a; --karte:#1b2230; --text:#e8ebf0; --text-schwach:#9aa4ad; --rand:#334; --warnung-bg:#3a2c10; --warnung-rand:#c78a2e; --warnung-text:#f0c98a; --fehler:#ff6b60; --grau-feld:#2a3138; background:#0f131a; color:#e8ebf0;}
+  html.frueh-dunkel .ts-fehler, body.dunkel .ts-fehler{background:rgba(255,107,96,.16) !important; border-color:#ff6b60 !important; color:#ffd9d5 !important; font-weight:600;}
+  #tresorSeite input::selection{background:#2f6fb0; color:#fff;}
   .ts-karte{width:100%; max-width:420px; margin-top:6vh;}
   .ts-logo{font-size:40px; text-align:center; margin-bottom:6px;}
   .ts-karte h1{font-size:23px; text-align:center; margin:0 0 12px;}
@@ -799,7 +803,7 @@ try{
   .ts-check input{width:20px; height:20px;}
   /* 22.12.2026: Fehler in roter Box (auf der Sperrseite ueber dem Passwortfeld, wie die gruenen Hinweise) */
   .ts-fehler{margin:0 0 14px; padding:12px; border:1px solid rgba(198,40,40,.5); border-radius:12px; background:rgba(198,40,40,.1); color:var(--text); font-size:14px; text-align:left;} .ts-fehler:empty{display:none;}
-  .ts-link{display:block; margin:14px auto 0; background:none; border:0; color:#2f6fd6; font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; width:auto;}
+  .ts-link{display:block; margin:14px auto 0; background:none; border:0; color:#245fbf; font:inherit; font-size:14px; text-decoration:underline; cursor:pointer; width:auto;} html.frueh-dunkel .ts-link, body.dunkel .ts-link{color:#8ab8f5;}
   .ts-oder{text-align:center; font-size:13px; color:#888; margin:12px 0 4px;}
   .ts-code{font:700 21px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing:1px; text-align:center; padding:16px 10px; border:2px dashed #2f6fd6; border-radius:12px; margin:8px 0 12px; user-select:all; word-break:break-all;}
   .ts-reihe{display:flex; gap:8px;} .ts-reihe button{flex:1; margin:0;}
@@ -26688,7 +26692,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v694';
+const APP_VERSION = 'v695';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
