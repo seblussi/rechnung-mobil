@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-fq/6DaKiKUO1LP9nx2RFtZ3rNqmwc4nybtuYsxcANgU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-1R3ykXOdu8FFtdtodxglZpXNR3/kGvBqt2hge7h/GJA=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7185,6 +7185,14 @@ async function globSchalterHolen(sofort){
 }
 function geoAzureAn(){ try{ return kontoFest() || globWert('geoAzure', (ladeEinstellungen() || {}).geoAzure); }catch(_){ return false; } }
 // Wunsch 19.12.2026: Azure-Maps-Verbrauch je App-Funktion zaehlen -- die Einstiegsstellen setzen den Zweck
+// Wunsch 22.12.2026: Nachweis fuer „Alles prüfen“ -- das eigene Protokoll des Browsers, welche Server seit dem Start
+// angesprochen wurden (nur Servernamen, nur im Arbeitsspeicher). Unabhaengig vom Schalter und von unserem Code.
+const NETZ_HOSTS = new Map();
+function netzMerken(liste){ for(const e of liste){ try{ const u = new URL(e.name); if(/^https?:$/.test(u.protocol)) NETZ_HOSTS.set(u.hostname, (NETZ_HOSTS.get(u.hostname) || 0) + 1); }catch(_){} } }
+try{ new PerformanceObserver((l)=> netzMerken(l.getEntries())).observe({ type: 'resource', buffered: true }); }catch(_){ try{ netzMerken(performance.getEntriesByType('resource')); }catch(__){} }
+const GEO_DIREKT = ['nominatim.openstreetmap.org', 'router.project-osrm.org', 'routing.openstreetmap.de'];
+// Sperrt die Sicherheitsrichtlinie der App (CSP) den direkten Weg? Dann kann der Browser diese Dienste gar nicht ansprechen.
+function geoDirektGesperrt(){ const m = document.querySelector('meta[http-equiv="Content-Security-Policy"]'), c = /connect-src ([^;]*)/.exec((m && m.content) || ''); return !!c && !GEO_DIREKT.some((h)=> c[1].includes(h)) && !/(^| )(\*|https:)( |$)/.test(c[1]); }
 let GEO_ZWECK = '';
 function geoZweck(z){ GEO_ZWECK = z; }
 async function geoFetch(url, opt){
@@ -9922,11 +9930,11 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = '8389d1f00c9a';
-const AZURE_SKRIPT_STAND = 2;   // 21.12.2026: muss zu EINRICHTUNG_STAND in azure/einrichten.sh passen (tests/statisch.js prüft das); steigt nur, wenn neuer Server-Code Einstellungen braucht, die das Skript anlegt
+const AZURE_CODE_STAND = '0b30a9389610';
+const AZURE_SKRIPT_STAND = 3;   // 21.12.2026: muss zu EINRICHTUNG_STAND in azure/einrichten.sh passen (tests/statisch.js prüft das); steigt nur, wenn neuer Server-Code Einstellungen braucht, die das Skript anlegt
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
-const EINR_KONTO_SHA256 = '516a72c9eef15c55d4e5c2085f39444f391bd3ddb11862800d51bb2c25678bf0';
+const EINR_KONTO_SHA256 = 'e9ebd5bc955435a36a74aae8dc15ee7a82b7b78a89b54919155d4bd9729df4b8';
 const EINR_KONTO_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten-konto.sh -o einrichten.sh && echo "' + EINR_KONTO_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh ' + location.origin + ' konto';   // Statistik > Wartung
 async function einrFetchZeit(url, opt, ms){
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -13525,12 +13533,15 @@ async function verbindungenPruefen(ausgabe, opts){
     }catch(e){ eb.zeilen.push({ text: e.message || String(e), ok: e && e.nichtVerfuegbar ? null : false }); }
   }
 
-  // 4b. Karten über Azure Maps (Wunsch 18.12.2026): Ortssuche und Route über die Weiterleitung testen
+  // 4b. Karten und Routen (Wunsch 18.12.2026; 22.12.2026: echter Nachweis statt nur Schalterstand)
   if(url && online){
-    const km = neu('Karten (Azure Maps)');
-    zeigen('Azure Maps wird geprüft');
-    km.zeilen.push({ text: 'In dieser App: ' + (typeof geoAzureAn === 'function' && geoAzureAn() ? 'eingeschaltet – Adresssuche und Routen laufen über Azure Maps.' : 'aus – Adresssuche und Routen laufen über OpenStreetMap (Einstellungen › Karten).'), ok: null });
-    const geo = async (u)=>{ const r = await holen(url + '/konto/geo', lxpMitZugang({ url: u, zweck: 'pruefen' }, w), 30000); return { r, j: await r.json().catch(()=> null) }; };
+    const km = neu('Karten und Routen (Azure Maps)'), an = geoAzureAn();
+    zeigen('Karten und Routen werden geprüft');
+    if(!an) km.zeilen.push({ text: 'In dieser App ausgeschaltet: Adresssuche und Routen laufen direkt über OpenStreetMap (Statistik › Schalter).', ok: null });
+    const ROUTE = 'https://router.project-osrm.org/route/v1/driving/7.9407,48.4723;7.8421,47.9990?overview=false';
+    const geo = async (u)=>{ const r = await holen(url + '/konto/geo', lxpMitZugang({ url: u, zweck: 'pruefen', beleg: true }, w), 30000), j = await r.json().catch(()=> null);
+      return { r, j: j && j.beleg ? j.antwort : j, beleg: j && j.beleg, ipTage: j && j.ipTage }; };
+    let ipTage = 0;
     try{
       const { r, j } = await geo('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent('Hauptstraße 1, 77652 Offenburg'));
       if(r.status === 503) km.zeilen.push({ text: 'An der Weiterleitung ist kein Azure-Maps-Schlüssel eingerichtet – Einrichtungsskript ausführen.', ok: false });
@@ -13539,13 +13550,35 @@ async function verbindungenPruefen(ausgabe, opts){
       else {
         const t = Array.isArray(j) && j[0];
         km.zeilen.push(t ? { text: 'Ortssuche: Testadresse gefunden (' + (+t.lat).toFixed(3) + ', ' + (+t.lon).toFixed(3) + ').', ok: true } : { text: 'Ortssuche: keine Treffer für die Testadresse.', ok: false });
-        if(t){
-          const ro = await geo('https://router.project-osrm.org/route/v1/driving/7.9407,48.4723;7.8421,47.9990?overview=false');
-          const rt = ro.r.ok && ro.j && ro.j.routes && ro.j.routes[0];
-          km.zeilen.push(rt ? { text: 'Route: Offenburg → Freiburg ' + Math.round(rt.distance / 1000) + ' km.', ok: true } : { text: 'Route über Azure Maps: HTTP ' + ro.r.status + '.', ok: false });
-        }
+        const ro = await geo(ROUTE), rt = ro.r.ok && ro.j && ro.j.routes && ro.j.routes[0], b = ro.beleg; ipTage = ro.ipTage || 0;
+        km.zeilen.push(rt ? { text: 'Route: Offenburg → Freiburg ' + Math.round(rt.distance / 1000) + ' km' + (b ? ', berechnet von Microsoft (' + b.host + (b.region ? ', Region ' + b.region : '') + (b.nummer ? ', Vorgang ' + String(b.nummer).slice(0, 13) : '') + ')' : '') + '.', ok: true } : { text: 'Route über Azure Maps: HTTP ' + ro.r.status + '.', ok: false });
       }
     }catch(e){ km.zeilen.push({ text: 'Azure Maps nicht erreichbar: ' + (e.message || e), ok: false }); }
+    // Dieselbe Strecke noch einmal auf genau dem Weg, den Rechnung und Fahrtenbuch nehmen
+    try{ geoZweck('pruefen'); const r = await zeit(30000, geoFetch(ROUTE)), j = await r.json().catch(()=> null), rt = r.ok && j && j.routes && j.routes[0]; if(!rt) km.zeilen.push({ text: 'Km-Berechnung der App: keine Antwort (HTTP ' + r.status + ').', ok: false }); }
+    catch(e){ km.zeilen.push({ text: 'Km-Berechnung der App: ' + (e.message || e), ok: false }); }
+    finally{ geoZweck(''); }
+    await new Promise((ok)=> setTimeout(ok, 300));   // Browser-Protokoll nachkommen lassen
+    const eigen = (()=>{ try{ return new URL(url).hostname; }catch(_){ return ''; } })(), direkt = GEO_DIREKT.filter((h)=> NETZ_HOSTS.has(h));
+    const kontakt = Array.from(NETZ_HOSTS.keys()).filter((h)=> h !== location.hostname).map((h)=> h === eigen ? 'deine Weiterleitung' : h).sort();
+    km.zeilen.push(direkt.length ? { text: 'Browser-Protokoll seit dem App-Start: direkter Kontakt zu ' + direkt.join(', ') + '. Diese Dienste haben die IP-Adresse gesehen.', ok: an ? false : null }
+      : { text: 'Browser-Protokoll seit dem App-Start: kein Kontakt zu OpenStreetMap-Suche oder OSRM-Routen. Angesprochen wurden ' + (kontakt.length ? kontakt.join(', ') : 'keine fremden Server') + '.', ok: an ? true : null });
+    if(an) km.zeilen.push(geoDirektGesperrt() ? { text: 'Der direkte Weg dorthin ist im Browser gesperrt (Sicherheitsrichtlinie der App).', ok: true } : { text: 'Der direkte Weg dorthin ist im Browser nicht gesperrt (Sicherheitsrichtlinie der App).', ok: null });
+    // Microsofts eigener Zaehler (nur mit Statistik-Schlüssel)
+    const schl = String(LS.get('betreiber_statistik_schluessel', '') || '');
+    if(schl) try{
+      const r = await zeit(30000, fetch(url + '/konto/karten-beleg', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schluessel: schl }) })), z = await r.json().catch(()=> null) || {};
+      const uhr = z.letzte ? new Date(z.letzte).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
+      km.zeilen.push(r.status === 404 ? { text: 'Microsofts eigener Zähler: kommt mit dem nächsten Server-Update.', ok: null }
+        : z.ok ? { text: 'Von Microsoft selbst gezählt, letzte 24 Stunden: ' + z.route + ' Routen, ' + z.suche + ' Suchen' + (uhr ? ', zuletzt gegen ' + uhr + ' Uhr' : '') + '. Neue Anfragen erscheinen dort nach einigen Minuten.', ok: z.route + z.suche > 0 ? true : null }
+        : z.fehlt === 'skript' ? { text: 'Microsofts eigener Zähler ist noch nicht freigeschaltet – Einrichtungsskript einmal ausführen.', ok: null }
+        : z.fehlt === 'rolle' ? { text: 'Microsofts eigener Zähler: Leserecht noch nicht aktiv (kann nach dem Einrichtungsskript einige Minuten dauern).', ok: null }
+        : { text: 'Microsofts eigener Zähler: ' + (z.fehler || z.message || 'HTTP ' + r.status) + '.', ok: null });
+    }catch(e){ km.zeilen.push({ text: 'Microsofts eigener Zähler: ' + (e.message || e), ok: null }); }
+    const ip = neu('Wer sieht IP-Adressen?');
+    ip.zeilen.push(an ? { text: 'Adresssuche und Routen: Microsoft sieht nur die Weiterleitung, nicht das Handy.', ok: true } : { text: 'Adresssuche und Routen: OpenStreetMap-Dienste sehen die IP-Adresse des Handys.', ok: null });
+    ip.zeilen.push({ text: 'Kartenbilder kommen direkt von OpenFreeMap (Ersatz: OpenStreetMap), die AED-Suche von Overpass. Diese Dienste sehen IP-Adresse und Kartenausschnitt.', ok: null });
+    if(ipTage) ip.zeilen.push({ text: 'Deine Weiterleitung speichert IP-Adressen ' + ipTage + ' Tage zur Angriffsabwehr, ohne Bezug zum Konto.', ok: null });
   }
 
   // 5. OneDrive und Sicherung
@@ -26333,7 +26366,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v683';
+const APP_VERSION = 'v684';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{

@@ -225,7 +225,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="8389d1f00c9a"
+CODE_STAND="0b30a9389610"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1293,7 +1293,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? liste(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1312,6 +1312,7 @@ function erstelleKern(deps) {
       if (aktion === 'aktion-neu') return json(200, cors, await betreiberAktionNeu(daten || {}, log));
       if (aktion === 'einspielen') return json(200, cors, await betreiberEinspielen(daten || {}, log));
       if (aktion === 'bibliothek') return json(200, cors, await betreiberBibliothek(daten || {}, log));
+      if (aktion === 'karten-beleg') return json(200, cors, await betreiberKartenBeleg(log));
       if (aktion === 'kontrolle') return json(200, cors, await betreiberKontrolle(daten || {}, log));
       if (aktion === 'erstatten') return json(200, cors, await betreiberErstatten(daten || {}, log));
       if (aktion === 'aktion-loeschen') return json(200, cors, await betreiberAktionLoeschen(daten || {}, log));
@@ -1327,9 +1328,10 @@ function erstelleKern(deps) {
         const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
         if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
         try {
-          const g = await geoAnfrage(daten && daten.url);
+          const beleg = daten && daten.beleg === true ? {} : null;   // nur fuer „Alles prüfen“ (22.12.2026)
+          const g = await geoAnfrage(daten && daten.url, beleg);
           if (g.tx) { const kz = kontoId(daten && daten.token); geoZaehlen(kz || (e.geraet ? 'g:' + e.geraet : 'c:' + (e.codePseudonym || '?')), g.tx, daten && daten.zweck); await geoZFlush(false, log); }
-          return json(g.status, cors, g.body);
+          return json(g.status, cors, beleg && g.status === 200 ? { antwort: g.body, beleg, ipTage: ZUGRIFF_TAGE } : g.body);
         }
         catch (x) { log('Geo: Azure Maps ' + ((x && x.status) || 'Fehler')); return json(502, cors, { status: 502, message: 'Azure Maps antwortet nicht (' + ((x && x.status) || 'Netz') + ').' }); }
       }
@@ -1859,13 +1861,20 @@ function erstelleKern(deps) {
     const jeZweck = Object.values(zw).filter((q) => letzte.includes(q.monat)).map((q) => ({ monat: q.monat, zweck: q.zweck, suche: q.suche, route: q.route, nutzer: q.nutzer.size })).sort((a, b) => b.monat.localeCompare(a.monat) || (b.suche + b.route) - (a.suche + a.route));
     return { monate, jeZweck, jeNutzer: Object.values(je).filter((n) => letzte.includes(n.monat)).sort((a, b) => (b.suche + b.route) - (a.suche + a.route)).slice(0, 300) };
   }
-  async function geoAnfrage(urlText) {
+  // Wunsch 22.12.2026: Nachweis, dass wirklich Microsoft geantwortet hat -- nur technische Kopfzeilen der Antwort, keine Adressen
+  function geoBelegAus(r, pfad) {
+    const k = (n) => String((r.headers && r.headers.get && r.headers.get(n)) || '').replace(/[^\w .:,+-]/g, '').slice(0, 80);
+    return { dienst: 'Azure Maps', host: new URL(GEO_MAPS).hostname, art: pfad.startsWith('/route/') ? 'route' : 'suche', status: r.status, region: k('x-ms-azuremaps-region'),
+      nummer: k('x-ms-request-id') || k('x-correlation-id') || k('x-ms-client-request-id'), zeit: new Date(jetzt()).toISOString() };
+  }
+  async function geoAnfrage(urlText, beleg) {
     const schl = env.AZURE_MAPS_SCHLUESSEL;
     if (!schl) return { status: 503, body: { status: 503, message: 'Azure Maps ist an dieser Weiterleitung nicht eingerichtet (Einrichtungsskript erneut ausführen).' } };
     let u; try { u = new URL(String(urlText || '')); } catch (_) { return { status: 400, body: { status: 400, message: 'Adresse ungültig.' } }; }
     const q = u.searchParams, hol = async (pfad, opt) => {
       const r = await holeFetch()(GEO_MAPS + pfad, Object.assign({ headers: { 'subscription-key': schl, 'Content-Type': 'application/json', 'Accept-Language': 'de-DE' } }, opt || {}));
       const j = await r.json().catch(() => null);
+      if (beleg) Object.assign(beleg, geoBelegAus(r, pfad));
       if (!r.ok || !j) { const e = new Error('Azure Maps ' + r.status); e.status = r.status; throw e; }
       return j;
     };
@@ -1917,6 +1926,39 @@ function erstelleKern(deps) {
       return { status: 200, tx: { route: 1 }, body: routen.length ? { code: 'Ok', routes: routen, waypoints: pkt.map((x) => ({ location: x })) } : { code: 'NoRoute', routes: [] } };
     }
     return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
+  }
+
+  // Wunsch 22.12.2026: Microsofts eigener Zaehler des Azure-Maps-Kontos (Azure Monitor, Metrik „Usage“) -- unabhaengig von
+  // unserem Code. Die Funktion liest ihn mit ihrer verwalteten Identitaet (Rolle „Monitoring Reader“ nur auf dem Karten-Konto).
+  const ARM = 'https://management.azure.com';
+  async function identitaetToken(ziel) {
+    if (!env.IDENTITY_ENDPOINT || !env.IDENTITY_HEADER) return '';
+    const r = await holeFetch()(env.IDENTITY_ENDPOINT + '?api-version=2019-08-01&resource=' + encodeURIComponent(ziel), { headers: { 'X-IDENTITY-HEADER': env.IDENTITY_HEADER } });
+    const j = await r.json().catch(() => null);
+    return (r.ok && j && j.access_token) || '';
+  }
+  async function betreiberKartenBeleg(log) {
+    const id = String(env.AZURE_MAPS_RESSOURCE || '');
+    if (!/^\/subscriptions\/[0-9a-f-]{36}\/resourceGroups\/[\w.()-]{1,90}\/providers\/Microsoft\.Maps\/accounts\/[\w-]{1,98}$/i.test(id)) return { ok: false, fehlt: 'skript' };
+    try {
+      const token = await identitaetToken(ARM + '/');
+      if (!token) return { ok: false, fehlt: 'skript' };
+      const bis = new Date(jetzt()), von = new Date(jetzt() - 24 * 3600 * 1000), iso = (d) => d.toISOString().slice(0, 19) + 'Z';
+      const p = new URLSearchParams({ 'api-version': '2023-10-01', metricnames: 'Usage', aggregation: 'Count', interval: 'PT5M', timespan: iso(von) + '/' + iso(bis), '$filter': "ApiCategory eq '*' and ApiName eq '*'", top: '50' });
+      const r = await holeFetch()(ARM + id + '/providers/Microsoft.Insights/metrics?' + p.toString(), { headers: { Authorization: 'Bearer ' + token } });
+      const j = await r.json().catch(() => null);
+      if (r.status === 401 || r.status === 403) return { ok: false, fehlt: 'rolle' };
+      if (!r.ok || !j) return { ok: false, fehler: 'Azure Monitor antwortet mit HTTP ' + r.status };
+      const zeilen = []; let letzte = '';
+      for (const t of ((j.value || [])[0] || {}).timeseries || []) {
+        const f = {}; for (const m of t.metadatavalues || []) f[String((m.name && m.name.value) || '').toLowerCase()] = String(m.value || '');
+        let n = 0; for (const d of t.data || []) if (+d.count > 0) { n += +d.count; if (String(d.timeStamp) > letzte) letzte = String(d.timeStamp); }
+        if (n) zeilen.push({ bereich: (f.apicategory || '').slice(0, 40), name: (f.apiname || '').slice(0, 60), anzahl: n });
+      }
+      zeilen.sort((a, b) => b.anzahl - a.anzahl);
+      const istRoute = (z) => /route/i.test(z.bereich + ' ' + z.name);
+      return { ok: true, stunden: 24, route: zeilen.filter(istRoute).reduce((a, z) => a + z.anzahl, 0), suche: zeilen.filter((z) => !istRoute(z)).reduce((a, z) => a + z.anzahl, 0), letzte, zeilen: zeilen.slice(0, 12) };
+    } catch (x) { log('Kartenbeleg: ' + ((x && x.message) || x)); return { ok: false, fehler: 'Azure Monitor nicht erreichbar' }; }
   }
 
   // ---------- Alarm (Wunsch 17.12.2026) ----------
@@ -3118,6 +3160,7 @@ function erstelleKern(deps) {
   // ---------- Zugriffsprotokoll (Sicherheit, z. B. Angriffe von einer IP) ----------
   // Je Stunde und IP-Adresse: Anzahl Anfragen, davon abgelehnt, Bereiche. Bewusst OHNE Konto-Bezug
   // (sonst waere das Pseudonym ueber die IP einer Person zuzuordnen). Aufbewahrung 14 Tage (Sicherung-Timer loescht).
+  const ZUGRIFF_TAGE = 14;
   const INSTANZ = crypto.randomBytes(3).toString('hex');
   const zugr = { stunde: '', ips: new Map(), geschrieben: 0 };
   const stundeVon = (t) => new Date(t).toISOString().slice(0, 13).replace(/[^0-9]/g, '');
@@ -3162,7 +3205,7 @@ function erstelleKern(deps) {
     } catch (_) { log('Statistik: Zugriffe nicht lesbar'); return null; }
   }
   async function zugriffeAufraeumen() {
-    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - 14 * 24 * 3600 * 1000))   // Wunsch 11.12.2026: 14 statt 7 Tage (Puffer, um Angriffe nachzuvollziehen);
+    const tab = zugriffeTab(); if (tab) await tab.loeschenVor(stundeVon(jetzt() - ZUGRIFF_TAGE * 24 * 3600 * 1000))   // Wunsch 11.12.2026: 14 statt 7 Tage (Puffer, um Angriffe nachzuvollziehen);
   }
   // ---------- Speicherdauer der Statistik (Wunsch 09.12.2026) ----------
   // Aktive Pseudonyme: Einzeldaten ohne Frist. 24 Monate ohne Kontakt: Einzeldaten loeschen, vorher in anonyme
@@ -3306,7 +3349,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '8389d1f00c9a' };
+module.exports = { code: '0b30a9389610' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -3623,6 +3666,24 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     if [ -n "$MAPS_KEY" ]; then setzen AZURE_MAPS_SCHLUESSEL "$MAPS_KEY"; echo "   Azure Maps eingerichtet (EU, Ressourcengruppe $MAPS_RG; Adresssuche und Routen ueber die Weiterleitung)."
     else echo "   Hinweis: Azure Maps konnte nicht angelegt werden – die Adresssuche laeuft weiter ueber OpenStreetMap."; fi
   fi
+  # Wunsch 22.12.2026: Nachweis fuer „Alles pruefen“ -- die Funktion darf Microsofts Zaehler NUR dieses Karten-Kontos lesen
+  # (Rolle „Monitoring Reader“, reines Leserecht; keine Schluessel, keine anderen Ressourcen).
+  MAPS_ID=""
+  for MRG in "${RG}-karten" "$RG"; do
+    [ -n "$MAPS_ID" ] || MAPS_ID="$(az maps account list -g "$MRG" --query '[0].id' -o tsv 2>/dev/null | tr -d '\r' || true)"
+  done
+  FKT_ID="$(az functionapp identity show -g "$RG" -n "$APP" --query principalId -o tsv 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$MAPS_ID" ] && [ -n "$FKT_ID" ]; then
+    MAPS_OK=""
+    for i in 1 2 3; do
+      if [ -n "$(az role assignment list --assignee "$FKT_ID" --scope "$MAPS_ID" --query "[?roleDefinitionName=='Monitoring Reader'].id | [0]" -o tsv 2>/dev/null | tr -d '\r')" ] \
+        || az role assignment create --assignee-object-id "$FKT_ID" --assignee-principal-type ServicePrincipal --role "Monitoring Reader" --scope "$MAPS_ID" -o none 2>/dev/null; then MAPS_OK=1; break; fi
+      sleep 10
+    done
+    az functionapp config appsettings set -g "$RG" -n "$APP" --settings "AZURE_MAPS_RESSOURCE=$MAPS_ID" -o none 2>/dev/null || true
+    if [ -n "$MAPS_OK" ]; then echo "   Nachweis Azure Maps: Microsofts Zaehler ist lesbar (Statistik › Wartung › Alles pruefen)."
+    else echo "   Hinweis: Leserecht fuer Microsofts Zaehler (Azure Maps) konnte nicht vergeben werden."; fi
+  fi
 else
   echo "   Hinweis: Konto-Teil uebersprungen (kein Guthabenkonto gefunden, Aufruf ohne \"konto\") -- GitHub-Token, Azure Maps, Key Vault und Alarm wurden NICHT eingerichtet."
 fi
@@ -3634,7 +3695,7 @@ fi
 # ---------------------------------------------------------------------
 # Stand dieses Skripts: hochzaehlen, wenn neuer Server-Code Einstellungen braucht, die nur das Skript anlegt. Die App
 # (AZURE_SKRIPT_STAND) sieht daran, ob der Knopf „Neuen Code einspielen“ reicht oder das Skript noch einmal laufen muss.
-az functionapp config appsettings set -g "$RG" -n "$APP" --settings "EINRICHTUNG_STAND=2" -o none 2>/dev/null || true
+az functionapp config appsettings set -g "$RG" -n "$APP" --settings "EINRICHTUNG_STAND=3" -o none 2>/dev/null || true
 MAIL="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ALARM_EMAIL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
 if [ -z "$MAIL" ]; then
   MAIL="${MAIL_VORAB:-}"   # Wunsch 19.12.2026: am Anfang gefragt

@@ -15,12 +15,12 @@ module.exports = async ({ browser, basis, pr })=>{
     if(/\/runs\?/.test(url)) return { ok: true, status: 200, headers: new Map(), json: async ()=> ({ workflow_runs: [{ display_title: 'Weiterleitung abc', status: 'completed', conclusion: 'success', created_at: '2026-12-21T10:00:00Z', html_url: 'https://github.com/x/actions/runs/1' }] }) };
     return { ok: false, status: 404, headers: new Map(), json: async ()=> ({}) }; };
   const env0 = { ERLAUBTE_HERKUNFT: 'https://a.test', ZUGANGSCODES: 'def-456', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'w', LXP_BENUTZER: 'x', LXP_APIKEY: 'y', KONTO_SPEICHER: 'x', STATISTIK_SCHLUESSEL: 'stat', GITHUB_TOKEN: 'github_pat_test' };
-  const U = '11111111-2222-3333-4444-555555555555', env = Object.assign({}, env0, { EINSPIELEN_CLIENT: U, EINSPIELEN_TENANT: U, EINSPIELEN_ABO: U, EINSPIELEN_GRUPPE: 'rg', WEBSITE_SITE_NAME: 'lxp-x', EINRICHTUNG_STAND: '2' });
+  const U = '11111111-2222-3333-4444-555555555555', env = Object.assign({}, env0, { EINSPIELEN_CLIENT: U, EINSPIELEN_TENANT: U, EINSPIELEN_ABO: U, EINSPIELEN_GRUPPE: 'rg', WEBSITE_SITE_NAME: 'lxp-x', EINRICHTUNG_STAND: '3' });
   const bau = (e, sp)=>{ const k = erstelleKern({ env: e, fetch: holen, schlafen: async ()=>{}, speicher: sp }); return async (aktion, d)=>{ const r = await k.konto({ method: 'POST', params: { aktion }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, { log: ()=>{} }); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); }; };
   const sp = speicher(), ruf = bau(env, sp), S = { schluessel: 'stat' };
   pr('Einspielen/Bibliothek nur mit Statistik-Schlüssel', (await ruf('einspielen', { schluessel: 'falsch', los: true, stand: 'abcdefabcdef' })).s === 403 && !rufe.length);
   const a = await ruf('einspielen', S);
-  pr('Stand abfragen: Skript-Stand, letzter Lauf, nichts fehlt', a.ok && a.skriptStand === 2 && !a.fehlt.length && a.lauf.ergebnis === 'success' && !rufe.some((r)=> r.m === 'POST'), a);
+  pr('Stand abfragen: Skript-Stand, letzter Lauf, nichts fehlt', a.ok && a.skriptStand === 3 && !a.fehlt.length && a.lauf.ergebnis === 'success' && !rufe.some((r)=> r.m === 'POST'), a);
   pr('Ohne gültigen Code-Stand startet nichts', (await ruf('einspielen', { ...S, los: true, stand: 'x' })).ok === false && !rufe.some((r)=> r.m === 'POST'));
   const b = await ruf('einspielen', { ...S, los: true, stand: 'abcdefabcdef' }), d = rufe.find((r)=> r.m === 'POST');
   pr('Start: nur der feste Ablauf im Alpha-Repo auf main, mit Code-Stand; steht im Sicherheitsprotokoll', b.gestartet && d.url === 'https://api.github.com/repos/seblussi/rechnung-mobil/actions/workflows/weiterleitung.yml/dispatches' && d.d.ref === 'main' && d.d.inputs.stand === 'abcdefabcdef' && d.d.inputs.app === 'lxp-x' && (await sp.partition('alarm')).some((x)=> /Einspielen des Server-Codes/.test(x.grund)), { b, d });

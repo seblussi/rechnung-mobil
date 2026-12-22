@@ -38,7 +38,7 @@ let lxpAntwort = { status: 200, body: '{"status":200,"message":"OK","data":{"id"
 // Azure Maps (Wunsch 18.12.2026)
 let mapsAus = 0;
 function azureMapsMock(url, opt){
-  const an = (st, j)=> ({ ok: st < 300, status: st, headers: new Map(), json: async ()=> j });
+  const an = (st, j)=> ({ ok: st < 300, status: st, headers: new Map([['x-ms-azuremaps-region', 'North Europe'], ['x-ms-request-id', 'vorgang-1<script>']]), json: async ()=> j });
   if(mapsAus) return an(mapsAus, { error: { code: 'x' } });
   const f = (lon, lat, extra)=> ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: Object.assign({ type: 'Address', confidence: 'High',
     address: { streetName: 'Hauptstraße', streetNumber: '5', postalCode: '77652', locality: 'Offenburg', neighborhood: 'Innenstadt', adminDistricts: [{ name: 'Baden-Württemberg' }, { name: 'Ortenaukreis' }], countryRegion: { ISO: 'DE', name: 'Deutschland' }, formattedAddress: 'Hauptstraße 5, 77652 Offenburg' } }, extra || {}) });
@@ -1261,6 +1261,26 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Geo: Fußweg mit Linie -> pedestrian, GeoJSON-LineString [lon,lat]', /travelMode=pedestrian/.test(g.an[0].url) && /routeRepresentation=polyline/.test(g.an[0].url) && g.j.routes[0].geometry.type === 'LineString' && g.j.routes[0].geometry.coordinates[0][0] === 7.94, g.j.routes && g.j.routes[0]);
     g = await geo('https://router.project-osrm.org/table/v1/driving/7.94,48.47;7.90,48.50;7.80,48.40?annotations=duration,distance');
     pr('Geo: Tabelle -> Matrix, durations/distances n×n', g.j.code === 'Ok' && g.j.durations.length === 3 && g.j.distances[0][2] === 2000 && g.j.durations[1][0] === 60, g.j);
+    // Nachweis (22.12.2026): auf Wunsch der Prüfung wer geantwortet hat; sonst unverändert das alte Format
+    { gesendet.length = 0; const rb = JSON.parse((await kG.konto(anfrage('geo', { _zugang: ZUGANG, _geraet: '0123456789abcdef', beleg: true, url: 'https://router.project-osrm.org/route/v1/driving/7.94,48.47;7.90,48.50?overview=false' }), ctxG)).body);
+      pr('Geo: Beleg nennt Host, Region und Vorgang von Microsoft (gesäubert) und die Speicherdauer der IP-Adressen', rb.antwort.routes[0].distance === 12345 && rb.beleg.host === 'eu.atlas.microsoft.com' && rb.beleg.art === 'route' && rb.beleg.region === 'North Europe' && rb.beleg.nummer === 'vorgang-1script' && rb.ipTage === 14 && !/7\.94|48\.47/.test(JSON.stringify(rb.beleg)), rb);
+      const kopf = gesendet.find((x)=> /atlas\.microsoft/.test(x.url)).opt.headers;
+      pr('Geo: an Microsoft geht keine Angabe über das Gerät (keine IP, keine Kennung)', JSON.stringify(Object.keys(kopf).sort()) === JSON.stringify(['Accept-Language', 'Content-Type', 'subscription-key']), Object.keys(kopf)); }
+    // Microsofts eigener Zähler über die verwaltete Identität
+    { const RES = '/subscriptions/11111111-2222-3333-4444-555555555555/resourceGroups/rg-karten/providers/Microsoft.Maps/accounts/karten-1', rufe = []; let art = 200;
+      const f = async (u, o)=>{ rufe.push({ u: String(u), h: (o && o.headers) || {} });
+        if(/^http:\/\/identitaet\//.test(u)) return { ok: true, status: 200, headers: new Map(), json: async ()=> ({ access_token: 'arm-token' }) };
+        if(/management\.azure\.com/.test(u)) return { ok: art === 200, status: art, headers: new Map(), json: async ()=> ({ value: [{ timeseries: [
+          { metadatavalues: [{ name: { value: 'apicategory' }, value: 'Route' }, { name: { value: 'apiname' }, value: 'GetRouteDirections' }], data: [{ timeStamp: '2026-12-22T05:50:00Z', count: 2 }, { timeStamp: '2026-12-22T05:55:00Z', count: 1 }, { timeStamp: '2026-12-22T06:00:00Z', count: 0 }] },
+          { metadatavalues: [{ name: { value: 'apicategory' }, value: 'Search' }, { name: { value: 'apiname' }, value: 'Geocode' }], data: [{ timeStamp: '2026-12-22T04:00:00Z', count: 5 }] }] }] }) };
+        return fetchMock(u, o); };
+      const E = Object.assign({}, envG, { STATISTIK_SCHLUESSEL: 'stat-b', AZURE_MAPS_RESSOURCE: RES, IDENTITY_ENDPOINT: 'http://identitaet/token', IDENTITY_HEADER: 'geheim-kopf' });
+      const hole = async (env2, schl)=>{ const k = erstelleKern({ env: env2, fetch: f, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt }), r = await k.konto(anfrage('karten-beleg', { schluessel: schl || 'stat-b' }), ctxG); return { s: r.status, j: JSON.parse(r.body), t: r.body }; };
+      const b1 = await hole(E), arm = rufe.find((x)=> x.u.startsWith('https://management')) || { u: '', h: {} };
+      pr('Karten-Beleg: Microsofts Zähler nach Routen und Suchen, mit letzter Uhrzeit', b1.j.ok && b1.j.route === 3 && b1.j.suche === 5 && b1.j.letzte === '2026-12-22T05:55:00Z', b1.j);
+      pr('Karten-Beleg: nur das Karten-Konto wird gefragt, Token bleibt auf dem Server', arm.u.startsWith('https://management.azure.com' + RES + '/providers/Microsoft.Insights/metrics?') && arm.h.Authorization === 'Bearer arm-token' && !/arm-token|geheim-kopf/.test(b1.t), arm);
+      const falsch = await hole(E, 'nein'), ohne = await hole(Object.assign({}, E, { AZURE_MAPS_RESSOURCE: '' })), fremd = await hole(Object.assign({}, E, { AZURE_MAPS_RESSOURCE: 'https://boese.example/x' })); art = 403; const rolle = await hole(E);
+      pr('Karten-Beleg: nur mit Statistik-Schlüssel; ohne Einrichtung bzw. Leserecht klare Angabe', falsch.s === 403 && ohne.j.fehlt === 'skript' && fremd.j.fehlt === 'skript' && rolle.j.fehlt === 'rolle', [falsch.s, ohne.j, fremd.j, rolle.j]); }
     g = await geo('https://example.org/stehlen?x=1');
     pr('Geo: fremde Adressen werden nicht weitergeleitet', g.status === 400 && g.an.length === 0);
     mapsAus = 500; g = await geo('https://nominatim.openstreetmap.org/search?format=json&q=x'); mapsAus = 0;
