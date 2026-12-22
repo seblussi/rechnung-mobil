@@ -20,6 +20,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return { karte: !!document.querySelector('#skKarte .mini-fenster'), drei: [...document.querySelectorAll('.sl-z')].filter(x=> !x.hidden).length === 3, nummern: z.length > 5 && z.every(x=> document.querySelector('.sl-fall[data-dzfall="' + x.dataset.fall + '"] .sl-nr').textContent === x.querySelector('.nr').textContent),
       quelle: !!a && a.getBoundingClientRect().height > 8 && a.getBoundingClientRect().bottom <= document.querySelector('.sl-blatt').getBoundingClientRect().top + 1, sicht: document.querySelector('.sl-mehr').getBoundingClientRect().bottom < nav.top + 6, breit: document.documentElement.scrollWidth <= innerWidth }; });
   Object.keys(karte).forEach((k)=> pr('Karte: ' + k, karte[k], karte));
+  pr('Karte: Sonnensymbol mittig im Knopf', await p.evaluate(()=>{ const b = document.getElementById('btnDunkelToggle'), r = b.getBoundingClientRect(), q = b.firstElementChild.getBoundingClientRect(); return Math.abs((q.left - r.left) - (r.right - q.right)) <= 1; }));
   await p.evaluate(()=> document.querySelector('.sl-mehr').click()); pr('alle Fälle aufklappbar', await p.evaluate(()=> ![...document.querySelectorAll('.sl-z')].some(x=> x.hidden)));
   await p.setViewportSize({ width: 360, height: 640 }); await p.evaluate(()=> ansichtStart()); await p.waitForTimeout(1500); await bild('karte_klein');
   await p.evaluate(()=>{ const e = ladeEinstellungen(); e.startLayout = 'strahl'; speichereEinstellungen(e); ansichtStart(); }); await p.waitForTimeout(800); await bild('strahl_klein');
