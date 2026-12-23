@@ -427,35 +427,9 @@
   function warteRest(){ return Math.max(0, (Number(fehlLesen().warteBis) || 0) - Date.now()); }
   function fehlZaehlen(){ const e = fehlLesen(); e.fehl = (Number(e.fehl) || 0) + 1; e.zuletzt = Date.now(); if(e.fehl >= 5) e.warteBis = Date.now() + Math.min(15 * 60000, 30000 * Math.pow(2, e.fehl - 5)); fehlSetzen(e); return e; }
   function wartezeitText(ms){ const s = Math.ceil(ms / 1000); return s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' min' : s + ' s'; }
-  // Fingerabdruck / Face ID beim Anzeigen der Sperrseite gleich selbst starten (Wunsch 21.11.2026): einmal je Sperre;
-  // nach Abbruch oder Fehler nicht erneut (sonst Schleife), dann bleibt der Knopf. Erst wenn die Seite sichtbar ist und den Fokus hat.
-  // Wunsch 22.12.2026: erst die Logo-Animation (Stempel) zu Ende laufen lassen, dann erst den Fingerabdruck abfragen -- dessen
-  // Fenster dunkelt die Seite ab. Hoechstens 2 Sekunden; ohne Animation (reduzierte Bewegung) sofort.
-  function animationFertig(){
-    const h = document.querySelector('#tresorSeite .ts-hero'); if(!h || !h.getAnimations) return Promise.resolve();
-    const l = h.getAnimations({ subtree: true }).filter((a)=> a.playState !== 'finished').map((a)=> a.finished.catch(()=>{}));
-    if(!l.length) return Promise.resolve();
-    return Promise.race([Promise.all(l).then(()=> new Promise((ok)=> setTimeout(ok, 120))), new Promise((ok)=> setTimeout(ok, 2000))]);
-  }
-  let pkAutoAus = false;
-  function pkAutoStarten(kn, los){
-    if(pkAutoAus || !kn) return;
-    pkAutoAus = true;
-    const versuch = async ()=>{
-      await animationFertig();
-      const p = document.getElementById('tsPw');   // wer inzwischen schon das Passwort tippt, wird nicht unterbrochen
-      if(!kn.isConnected || kn.disabled || (p && p.value)) return;
-      los(true);
-    };
-    const bereit = ()=> document.visibilityState === 'visible' && document.hasFocus();
-    if(bereit()) return setTimeout(versuch, 250);
-    let fertig = false;
-    const warten = ()=>{ if(fertig || !bereit()) return; fertig = true; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); setTimeout(versuch, 250); };
-    document.addEventListener('visibilitychange', warten); window.addEventListener('focus', warten);
-    // Wunsch 06.12.2026: nach der Rückkehr von Stripe/PayPal meldet der Browser manchmal keinen Fokus (und schickt auch kein
-    // focus-Ereignis) -- dann nach kurzer Zeit trotzdem versuchen, sobald die Seite sichtbar ist
-    setTimeout(()=>{ if(fertig || document.visibilityState !== 'visible') return; fertig = true; document.removeEventListener('visibilitychange', warten); window.removeEventListener('focus', warten); versuch(); }, 1200);
-  }
+  // Wunsch 23.12.2026: Der Fingerabdruck startet nicht mehr von selbst (das Fenster des Geraets dunkelte jeden Start ab),
+  // sondern durch Antippen des Symbols auf der Sperrseite.
+  const FINGER_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5.200 6.200C7 4.400 9.400 3.400 12 3.400s5 1 6.800 2.800"/><path d="M3.600 11.500C5 8.200 8.200 6.300 12 6.300s7 1.900 8.400 5.200"/><path d="M6 18.500c-.8-1.700-1.100-3.200-1-4.700C5.300 10.900 8.300 9.200 12 9.200s6.700 1.700 7 4.600c.1 1-.4 2.200-1.700 2.200-2.500 0-1.700-3.800-5.300-3.800-2.500 0-4 1.500-3.800 3.700.1 2 .9 3.500 2.200 4.900"/><path d="M12 15.200c.2 3 1.900 4.700 4.800 4.900"/></g></svg>';
   // ---------- Microsoft-Anmeldung VOR dem Entsperren (Wunsch 29.11.2026) ----------
   // Muss man sich bei Microsoft neu anmelden, kam das bisher erst nach dem Entsperren -- die Anmeldung laedt die Seite
   // neu, danach war die App wieder gesperrt: zweimal hintereinander anmelden. Ist die stille Erneuerung gescheitert
@@ -525,13 +499,13 @@
     msStillGescheitertJetzt();
     const msVorher = msAnmeldungVorherNoetig();
     let msFrisch = false; try{ msFrisch = new URLSearchParams(location.search).has('code') && !!JSON.parse(sessionStorage.getItem('ms_eigen_pkce') || 'null'); }catch(_){}
-    seite('<h1 class="ts-unsichtbar">' + APP_NAME + '</h1><p class="ts-gesperrt-text">Die App ist gesperrt.</p>' +
+    seite('<h1 class="ts-unsichtbar">' + APP_NAME + '</h1>' + (pk.length ? '' : '<p class="ts-gesperrt-text">Die App ist gesperrt.</p>') +
       (msVorher ? '<div class="ts-ms-vorher" id="tsMsVorher"><b>Microsoft-Anmeldung erneuern</b><span>Am besten jetzt zuerst bei Microsoft anmelden – dann musst du danach nur einmal entsperren.</span><button type="button" class="btn-sekundaer ts-voll" id="tsMsAn">Bei Microsoft anmelden</button></div>' : '') +
       (msFrisch ? '<div class="ts-ms-vorher ok" id="tsMsOk">✓ Bei Microsoft angemeldet – jetzt nur noch entsperren.</div>' : '') +
       // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
       (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : '') +
       '<div class="ts-fehler" id="tsFehler" role="alert">' + esc(fehler || '') + '</div>' +
-      (pk.length ? '<button type="button" class="btn-primaer ts-voll" id="tsPasskey">🔓 Mit Fingerabdruck / Face ID entsperren</button><div class="ts-oder">oder mit Passwort</div>' : '') +
+      (pk.length ? '<button type="button" class="ts-finger" id="tsPasskey" aria-label="Mit Fingerabdruck oder Face ID entsperren"><span class="ts-finger-kreis">' + FINGER_SVG + '</span><span>Zum Entsperren antippen</span></button>' : '') +
       '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
       '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
       (pkAngebot ? '<label class="ts-check"><input type="checkbox" id="tsPkWunsch"> Danach Fingerabdruck / Face ID einrichten</label>' : '') +
@@ -581,27 +555,13 @@
     $('tsCodeWeg').onclick = ()=> mitCode();
     const pkKn = $('tsPasskey');
     if(pkKn){
-      const pkLos = async (auto, nochmal)=>{
+      pkKn.onclick = async ()=>{
         pkKn.disabled = true;
-        const t0 = Date.now(), ohneFokus = !document.hasFocus();
         const r = await Tresor.passkeyEntsperren();
-        if(r === true){ pkAutoAus = false; return nachEntsperren(null); }
+        if(r === true) return nachEntsperren(null);
         pkKn.disabled = false;
-        // Wunsch 06.12.2026: nach der Rückkehr von Stripe/PayPal lehnt der Browser die erste Anfrage oft sofort ab
-        // (Seite hatte noch keinen Fokus) -> einmal erneut, sobald sie ihn hat. Mit Fokus abgebrochen = Absicht, kein zweiter Versuch.
-        if(auto && !nochmal && ohneFokus && r === 'abbruch' && Date.now() - t0 < 1500){
-          const erneut = ()=>{ if(pkKn.isConnected && !pkKn.disabled) pkLos(true, true); };
-          if(document.visibilityState === 'visible' && document.hasFocus()) setTimeout(erneut, 700);
-          else { const w = ()=>{ if(document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', w); window.removeEventListener('focus', w); setTimeout(erneut, 400); };
-            document.addEventListener('visibilitychange', w); window.addEventListener('focus', w); }
-          return;
-        }
-        const f = $('tsFehler'); if(f) f.textContent = r === 'abbruch' || auto ? '' : String(r);
+        const f = $('tsFehler'); if(f) f.textContent = r === 'abbruch' ? '' : String(r);
       };
-      pkKn.onclick = ()=> pkLos(false);
-      // Wunsch 11.12.2026: steht „Microsoft-Anmeldung erneuern“ da, den Fingerabdruck nicht von selbst starten -- sonst
-      // verdeckt die Abfrage den Hinweis und man entsperrt, bevor man sich anmelden konnte. Der Knopf bleibt.
-      if(!fehler && !msVorher) pkAutoStarten(pkKn, pkLos);
     } else setTimeout(()=>{ const p = $('tsPw'); if(p) p.focus(); }, 50);
   }
   function neuesPasswortSeite(altGeheim, mitCode, hinweis, pkWunsch){
@@ -647,7 +607,6 @@
     };
   }
   async function nachEntsperren(pkPw){
-    pkAutoAus = false;
     fehlSetzen(null);
     if(lsGet(UMZUG_KEY) === 'kopiert'){
       seite('<h1>Umstellung wird abgeschlossen …</h1>');

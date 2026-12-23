@@ -1,5 +1,4 @@
-// Fingerabdruck / Face ID startet auf der Sperrseite von selbst (Wunsch 21.11.2026): kein Klick nötig.
-// Nach Abbruch kein zweiter automatischer Versuch (keine Schleife), keine Fehlermeldung, Passwort geht weiter.
+// Fingerabdruck / Face ID auf der Sperrseite: startet durch Antippen des Symbols (Wunsch 23.12.2026)
 const { geraet, tresorEinrichten, entsperren, PASSWORT, SEITE } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { echt: true, passkey: true });
@@ -9,27 +8,19 @@ module.exports = async ({ browser, basis, pr })=>{
   const ein = await p.evaluate(async (pw)=>{ const r = await Tresor.passkeyEinrichten(pw, 'Test'); return { r, n: (await Tresor.passkeys()).length }; }, PASSWORT);
   pr('Ausgangslage: Fingerabdruck eingerichtet', ein.n === 1, ein);
 
-  await p.reload();
+  // Wunsch 23.12.2026: startet nicht von selbst (dunkelte den Bildschirm ab), sondern durch Antippen des Symbols
+  await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(4000);
+  const z0 = await p.evaluate(()=>{ const b = document.getElementById('tsPasskey').getBoundingClientRect(), k = document.querySelector('.ts-finger-kreis').getBoundingClientRect(), f = document.getElementById('tsPw').getBoundingClientRect(); return { n: window.__pkAufrufe, offen: Tresor.offen(), kreis: Math.round(k.width), hoch: Math.round(b.height), mitte: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2, ueber: b.bottom <= f.top, name: document.getElementById('tsPasskey').getAttribute('aria-label') }; });
+  pr('Fingerabdruck startet nicht von selbst; Symbol groß und mittig über dem Passwortfeld', z0.n === 0 && !z0.offen && z0.kreis >= 72 && z0.hoch <= 112 && z0.mitte && z0.ueber && /Fingerabdruck/.test(z0.name), z0);
+  if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + '/finger_hell.png' }); await p.evaluate(()=> document.documentElement.classList.add('frueh-dunkel')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + '/finger_dunkel.png' }); }
+  await p.evaluate(()=> document.getElementById('tsPasskey').click());
   let ok = await laeuft().then(()=> true, ()=> false);
-  pr('Neu laden: Fingerabdruck startet von selbst, App entsperrt ohne Klick', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
-
-  // Wunsch 22.12.2026: erst die Logo-Animation zu Ende, dann das Fenster für den Fingerabdruck
-  const an = await p.evaluate(()=> ({ offen: window.__anim, ms: Math.round(window.__zeit) }));
-  pr('Fingerabdruck-Abfrage erst nach dem Ende der Logo-Animation', an.offen === 0 && an.ms >= 1000, an);
-  await p.emulateMedia({ reducedMotion: 'reduce' }); await p.reload(); ok = await laeuft().then(()=> true, ()=> false); pr('ohne Animationen (reduzierte Bewegung): startet ebenfalls', ok);
-  await p.emulateMedia({ reducedMotion: 'no-preference' });
-  // Wunsch 06.12.2026: Rückkehr von Stripe -- der Browser meldet keinen Fokus und schickt kein focus-Ereignis
-  await p.evaluate(()=>{ sessionStorage.setItem('__ohneFokus', '1'); });
-  await p.addInitScript(()=>{ if(sessionStorage.getItem('__ohneFokus') !== '1') return; document.hasFocus = ()=> false; });
-  await p.reload();
-  ok = await laeuft().then(()=> true, ()=> false);
-  pr('ohne Fokus (Rückkehr von Stripe): Fingerabdruck startet trotzdem nach kurzer Zeit, App entsperrt ohne Klick', ok);
-  await p.evaluate(()=> sessionStorage.removeItem('__ohneFokus'));
+  pr('Antippen entsperrt die App', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
   // Abbruch am Sensor
   await p.sensor.cdp.send('WebAuthn.setUserVerified', { authenticatorId: p.sensor.id, isUserVerified: false });
-  await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(4000);
+  await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(800); await p.evaluate(()=> document.getElementById('tsPasskey').click()); await p.waitForTimeout(3000);
   const z = await p.evaluate(()=> ({ n: window.__pkAufrufe, offen: Tresor.offen(), fehler: document.getElementById('tsFehler').textContent, knopf: !document.getElementById('tsPasskey').disabled }));
-  pr('Abbruch: genau ein automatischer Versuch, keine Fehlermeldung, Knopf bleibt bedienbar', z.n === 1 && !z.offen && !z.fehler && z.knopf, z);
+  pr('Abbruch: kein zweiter Versuch von selbst, keine Fehlermeldung, Symbol bleibt bedienbar', z.n === 1 && !z.offen && !z.fehler && z.knopf, z);
   await entsperren(p); ok = await laeuft().then(()=> true, ()=> false);
   pr('Nach Abbruch: Passwort entsperrt wie gewohnt', ok);
   // Wunsch 11.12.2026: „Microsoft-Anmeldung erneuern“ sichtbar -> Fingerabdruck startet NICHT von selbst
