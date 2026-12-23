@@ -249,7 +249,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="886a002de78e"
+CODE_STAND="8247520bc5de"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -2957,11 +2957,12 @@ function erstelleKern(deps) {
   // GitHub-Token braucht dafuer zusaetzlich „Actions: Read and write“ (kein Recht auf Code oder Merge).
   const REPO_ALPHA = 'seblussi/rechnung-mobil', REPO_LAUNCH = 'seblussi/rechnung-app', GH_JE_TAG = 12;
   const BIB_KNOPF = { 'maplibre-gl': 'MapLibre GL JS', 'pdfjs-dist': 'pdf.js', 'pdf-lib': 'pdf-lib', jszip: 'JSZip', 'qrcode-generator': 'QR Code Generator', 'hash-wasm': 'hash-wasm (Argon2)' };
-  async function ghRuf(methode, pfad, inhalt) {
+  async function ghRuf(methode, pfad, inhalt, alsText) {
     const st = new AbortController(), t = setTimeout(() => st.abort(), 12000);
     try {
       const r = await holeFetch()('https://api.github.com' + pfad, { method: methode, signal: st.signal, body: inhalt ? JSON.stringify(inhalt) : undefined,
         headers: Object.assign({ Authorization: 'Bearer ' + env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'User-Agent': 'dienstdoc-weiterleitung', 'X-GitHub-Api-Version': '2022-11-28' }, inhalt ? { 'Content-Type': 'application/json' } : {}) });
+      if (alsText) return { ok: r.ok, status: r.status, j: null, text: r.ok ? (await r.text()).slice(0, 2000000) : '' };   // Protokoll: GitHub leitet auf eine kurzlebige Adresse um (ohne Token)
       let j = null; try { j = await r.json(); } catch (_) {}
       return { ok: r.ok, status: r.status, j };
     } catch (e) { return { ok: false, status: 0, j: null }; }
@@ -2975,6 +2976,30 @@ function erstelleKern(deps) {
     if (!r.ok) return { fehler: ghFehler(r, repo), laeufe: [] };
     return { laeufe: ((r.j && r.j.workflow_runs) || []).slice(0, n || 1).map((x) => ({ titel: String(x.display_title || '').slice(0, 120), status: String(x.status || ''), ergebnis: String(x.conclusion || ''), zeit: x.created_at || '', url: String(x.html_url || '').slice(0, 200) })) };
   }
+  // Wunsch 23.12.2026: Protokoll des letzten Einspielens fuer die Konsole (ansehen, exportieren, kopieren) -- nur Ergebniszeilen, ohne
+  // Befehlstexte; Azure-Kennungen blendet schon der Ablauf aus, uebrige werden hier zusaetzlich ersetzt.
+  const GH_RAUSCHEN = /^\d\d:\d\d:\d\d (hint:|git version|Temporarily overriding HOME|Adding repository directory|Removing (SSH|HTTP|includeIf|credentials)|includeif\.|\/(home\/runner|github)\/\S*git-credentials|Deleting the contents|Initialized empty Git|Switched to|branch '|From https|\s*\* \[new|[0-9a-f]{40}$|Post job cleanup|Cleaning up orphan|(Download|Getting) action|Prepare |Complete job name|Syncing repository|Working directory)/;
+  function ghLogKuerzen(t) {
+    // Vorspann des GitHub-Rechners (Betriebssystem, Versionen) weglassen
+    const ab = String(t || '').indexOf('Prepare all required actions'); if (ab > 0) t = String(t).slice(String(t).lastIndexOf('\n', ab) + 1);
+    return String(t || '').replace(/^\uFEFF/, '').split(/\r?\n/).map((z) => z.replace(/^\uFEFF?\d{4}-\d\d-\d\dT(\d\d:\d\d:\d\d)\.\d+Z /, '$1 '))
+      .filter((z) => z.trim() && !/^\d\d:\d\d:\d\d (\x1b\[36;1m|##\[(group|endgroup)\]|\[command\]|shell: |env:$|with:$|  )/.test(z) && !/^\d\d:\d\d:\d\d\s*$/.test(z) && !GH_RAUSCHEN.test(z))
+      .map((z) => z.replace(/\x1b\[[0-9;]*m/g, '').replace(/##\[(\w+)\]/g, (_, w) => w.toUpperCase() + ': ').replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '***').slice(0, 400)).join('\n');
+  }
+  async function ghLog(repo, ablauf) {
+    const l = await ghRuf('GET', '/repos/' + repo + '/actions/workflows/' + ablauf + '/runs?per_page=1&event=workflow_dispatch');
+    if (!l.ok) return { ok: false, message: ghFehler(l, repo) };
+    const x = ((l.j && l.j.workflow_runs) || [])[0]; if (!x) return { ok: true, log: null };
+    const kopf = String(x.display_title || '') + ' · ' + (x.status === 'completed' ? (x.conclusion === 'success' ? 'erfolgreich' : 'Ergebnis: ' + x.conclusion) : 'läuft noch') + '\nGestartet: ' + String(x.created_at || '') + ' (Uhrzeiten in UTC)';
+    const js = await ghRuf('GET', '/repos/' + repo + '/actions/runs/' + Number(x.id) + '/jobs?per_page=20'); if (!js.ok) return { ok: false, message: ghFehler(js, repo) };
+    let text = kopf;
+    for (const jb of ((js.j && js.j.jobs) || []).slice(0, 6)) {
+      text += '\n\n=== ' + String(jb.name || '') + ': ' + String(jb.conclusion || jb.status || '') + ' ===\n' + ((jb.steps || []).map((y) => (y.conclusion === 'success' ? '✓ ' : y.conclusion === 'skipped' ? '– ' : y.conclusion ? '✗ ' : '… ') + String(y.name || '')).join('\n'));
+      const t = await ghRuf('GET', '/repos/' + repo + '/actions/jobs/' + Number(jb.id) + '/logs', null, true);
+      text += '\n\n' + (t.ok ? ghLogKuerzen(t.text) : '(Protokoll noch nicht verfügbar)');
+    }
+    return { ok: true, log: { zeit: x.updated_at || x.created_at || '', status: String(x.status || ''), ergebnis: String(x.conclusion || ''), text: text.slice(0, 60000) } };
+  }
   // hoechstens GH_JE_TAG Starts am Tag (alle Ablaeufe zusammen)
   async function ghDarf() {
     const tag = new Date(jetzt()).toISOString().slice(0, 10);
@@ -2984,6 +3009,7 @@ function erstelleKern(deps) {
     return true;
   }
   async function betreiberEinspielen(d, log) {
+    if (d.log) return env.GITHUB_TOKEN ? ghLog(REPO_ALPHA, 'weiterleitung.yml') : { ok: false, message: 'Kein GitHub-Token hinterlegt.' };
     const w = { client: env.EINSPIELEN_CLIENT, tenant: env.EINSPIELEN_TENANT, abo: env.EINSPIELEN_ABO, gruppe: env.EINSPIELEN_GRUPPE, app: env.WEBSITE_SITE_NAME };
     const fehlt = []; if (!env.GITHUB_TOKEN) fehlt.push('token'); if (!Object.values(w).every(Boolean)) fehlt.push('skript');
     if (!d.los) {
@@ -3485,7 +3511,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '886a002de78e' };
+module.exports = { code: '8247520bc5de' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
