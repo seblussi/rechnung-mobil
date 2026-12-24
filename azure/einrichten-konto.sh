@@ -26,6 +26,10 @@ trap 'rc=$?; echo; echo "!!! ABBRUCH in Zeile $LINENO (Fehler $rc): $BASH_COMMAN
 RG="rechnung-weiterleitung"
 ORT="germanywestcentral"
 HERKUNFT="${1:-https://seblussi.github.io}"; case "$HERKUNFT" in https://*) ;; *) HERKUNFT="https://seblussi.github.io";; esac
+# Wunsch 24.12.2026: „notfall=…“ = oeffentlicher Teil des Notfallschluessels aus der Konsole (kein Geheimnis). Damit versiegelt die
+# Weiterleitung die E-Mail-Adressen fuer Sicherheitsmeldungen; den privaten Teil hat nur der Betreiber, offline.
+NOTFALL_NEU=""
+for ARGU in "$@"; do case "$ARGU" in notfall=*) NOTFALL_NEU="$(printf '%s' "${ARGU#notfall=}" | tr -cd 'A-Za-z0-9_-')"; [ "${#NOTFALL_NEU}" = "43" ] || NOTFALL_NEU="";; esac; done
 
 echo
 echo "== LetterXpress-Weiterleitung einrichten (Azure, Frankfurt) =="
@@ -249,7 +253,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="8247520bc5de"
+CODE_STAND="4d1a01940180"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -636,7 +640,7 @@ function erstelleKern(deps) {
     freiCache = { t: jetzt(), l };
     return l;
   }
-  const CODE_ENTZOGEN_TEXT = 'Freischaltcode abgelaufen oder entzogen. Die App läuft nur noch zum Ansehen und Exportieren. Bitte wende dich an den Support.';
+  const CODE_ENTZOGEN_TEXT = 'Zugang abgelaufen oder entzogen. Die App läuft nur noch zum Ansehen und Exportieren. Bitte wende dich an den Support.';
   let entzogenCache = { t: 0, s: new Set() };
   async function codesEntzogen() {
     if (!speicherAn()) return new Set();
@@ -1017,6 +1021,7 @@ function erstelleKern(deps) {
     const produkt = await kontoProdukt(kid, daten._produkt);
     // Wunsch 16.12.2026: echte Briefe nur vom aktiven Geraet des Kontos (Testbriefe gehen immer)
     if (pfad === 'printjobs' && methode === 'POST' && !test && !(await geraetBindung(kid, geraet)).aktiv) return json(409, cors, { status: 409, message: GERAET_ANDERS, geraetAnders: true });
+    if (pfad === 'printjobs' && methode === 'POST' && !test && !(await zahlartenFuer(kid)).length) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
@@ -1322,7 +1327,8 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen';
+    if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1336,6 +1342,8 @@ function erstelleKern(deps) {
       if (aktion === 'umfrage') return json(200, cors, await betreiberUmfrage());
       if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
+      if (aktion === 'kontakte') return json(200, cors, await betreiberKontakte());
+      if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
       if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
@@ -1387,6 +1395,15 @@ function erstelleKern(deps) {
         log('Konto ' + kid.slice(0, 12) + ': Gerät ' + (neu ? 'übernommen' : 'war schon aktiv'));
         return json(200, cors, { ok: true, gewechselt: neu });
       }
+      if (aktion === 'meine-daten') {
+        const schritt = daten && daten.schritt;
+        if (schritt === 'widerspruch') { const r = await betreiberWiderspruch({ kennung: kid.slice(0, 12), an: daten.an !== false }); if (r.ok) log('Konto ' + kid.slice(0, 12) + ': Auswertung ' + (r.widerspruch ? 'widersprochen' : 'wieder erlaubt')); return json(200, cors, r); }
+        if (schritt === 'loeschen') return json(200, cors, await meinKontoLoeschen(kid, e.codePseudonym, log));
+        return json(200, cors, await meineDaten(kid, e.codePseudonym));
+      }
+      if (aktion === 'kontakt') return json(200, cors, await kontakt(kid, (daten && daten.kontakt) || {}, log));
+      const offen = await zahlartenFuer(kid), selbst = offen.length < zahlarten().length;
+      if (selbst && ['aufladen', 'auto-einrichten', 'abo-start'].includes(aktion) && !offen.includes(daten.zahlart === 'paypal' ? 'paypal' : 'stripe')) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
       if (aktion === 'stand') {
         try { await proAktionBestand(kid, log); } catch (e) { log('Pro-Aktion: ' + ((e && e.message) || e)); }
         const gb = await geraetBindung(kid, e.geraet);
@@ -1396,13 +1413,13 @@ function erstelleKern(deps) {
         const b = await buchungen(kid);
         return json(200, cors, {
           guthaben: saldo(b), buchungen: b.slice(0, 300).map(({ ref, ...x }) => ({ ...x, auftrag: ref && x.art !== 'aufladung' ? ref : '' })),
-          preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus(), zahlarten: zahlarten(), stripeArten: stripeAn() ? stripeArten() : [],
+          preise: await kontoPreise(kid, produkt, b), produkt, betraege: betraege(), firma: firma(), testmodus: testmodus() && !selbst, zahlarten: offen, zahlenZu: selbst && !offen.length ? ZAHLEN_ZU_TEXT : '', stripeArten: stripeAn() ? stripeArten() : [],
           sepaLimit: sepaLimit(alpha), sepaFrei: (await sepaGesperrt(kid)) ? 0 : Math.max(0, sepaLimit(alpha) - (await sepaSummen(kid)).konto), paypalAb: paypalAb(),
           gesperrt: await kontoGesperrt(kid), erstattungAb: sperreFrist(await sperreZeile(kid)), kennung: kid.slice(0, 12), auto: autoFuerApp(await autoLesen(kid)), autoMin: autoMin(),
           freibriefe: freibriefe(b), freiBis: freibriefeFrist(b), aboFrei: (() => { const q = freibriefKontingente(b).k.filter((x) => x.art === 'abo-frei' && jetzt() < x.bis && x.rest > 0); return q.length ? { rest: q.reduce((n, x) => n + x.rest, 0), bis: new Date(q[0].bis).toISOString() } : null; })(), abo: aboPreise(), bonus: Object.assign(bonus(produkt), { erhalten: b.some((x) => x.art === 'bonus'), entfallen: b.some((x) => x.art === 'bonus-entfallen') },
             b.some((x) => x.art === 'bonus') ? { bis: new Date(freibriefeBis(b.find((x) => x.art === 'bonus'))).toISOString() } : {}),
           pro: proJetzt, aktionen: await aktionenFuerApp(kid, b, produkt),
-          geraet: { aktiv: gb.aktiv, seit: gb.seit || '' }, onedrive: onedriveFrei(kid)
+          geraet: { aktiv: gb.aktiv, seit: gb.seit || '' }, onedrive: onedriveFrei(kid), kontakt: await kontaktStand(kid)
         });
       }
       // Rabattaktionen: Aktionscode einloesen (je Code einmal je Konto; Freibriefe zaehlen ab der ersten Aufladung)
@@ -2765,7 +2782,7 @@ function erstelleKern(deps) {
   // Wunsch 03.12.2026: Notiz des Betreibers je Konto (nur in der Statistik sichtbar)
   // Globale Schalter (Wunsch 19.12.2026): gelten fuer alle Apps an dieser Weiterleitung; true/false = fuer alle,
   // fehlt der Wert = jeder entscheidet auf seinem Geraet. Nur bekannte Namen, nur ja/nein.
-  const SCHALTER_NAMEN = ['geoAzure', 'kontoVorschau'];
+  const SCHALTER_NAMEN = ['geoAzure', 'kontoVorschau', 'registrierungZu'];
   let schalterCache = null;
   async function globaleSchalter() {
     if (schalterCache && jetzt() - schalterCache.t < 60000) return schalterCache.w;
@@ -2822,6 +2839,224 @@ function erstelleKern(deps) {
     return { ok: true, ps };
   }
 
+  // ---------- Kontakt fuer Sicherheitsmeldungen (Wunsch 24.12.2026, Art. 33 Abs. 2 / Art. 30 Abs. 2 DSGVO) ----------
+  // Name und E-Mail gehen versiegelt in den Speicher: X25519 + HKDF + AES-256-GCM mit dem oeffentlichen Notfallschluessel. Den privaten
+  // Teil hat nur der Betreiber, offline -- weder die Weiterleitung noch wer sie uebernimmt kann gespeicherte Adressen lesen. Im Klartext
+  // liegt die Adresse hier nur waehrend der einen Anfrage, die den Bestaetigungscode verschickt.
+  const KONTAKT_MAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
+  const notfallKey = () => (/^[A-Za-z0-9_-]{43}$/.test(String(env.NOTFALL_OEFFENTLICH || '')) ? String(env.NOTFALL_OEFFENTLICH) : '');
+  const notfallFp = () => (notfallKey() ? sha('notfall|' + notfallKey()).slice(0, 8) : '');
+  function versiegeln(text) {
+    const an = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'X25519', x: notfallKey() }, format: 'jwk' }), e = crypto.generateKeyPairSync('x25519');
+    const ex = e.publicKey.export({ format: 'jwk' }).x, geteilt = crypto.diffieHellman({ privateKey: e.privateKey, publicKey: an });
+    const key = Buffer.from(crypto.hkdfSync('sha256', geteilt, Buffer.concat([b64uLesen(ex), b64uLesen(notfallKey())]), Buffer.from('dienstdoc-notfall-v1'), 32)), iv = crypto.randomBytes(12);
+    const c = crypto.createCipheriv('aes-256-gcm', key, iv), ct = Buffer.concat([c.update(String(text), 'utf8'), c.final(), c.getAuthTag()]);
+    return ['n1', ex, b64u(iv), b64u(ct)].join('.');
+  }
+  // Versand ueber Azure Communication Services (Datenstandort laut Skript); Anmeldung mit der eigenen Identitaet der Funktion, kein Schluessel
+  const MAIL_RESSOURCE = 'https://communication.azure.com/';
+  const mailBereit = () => /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.communication\.azure\.com$/i.test(String(env.MAIL_ENDPUNKT || '')) && KONTAKT_MAIL.test(String(env.MAIL_ABSENDER || ''));
+  async function mailSenden(m, log) {
+    if (!mailBereit()) return { ok: false, grund: 'nicht eingerichtet' };
+    try {
+      const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { ok: false, grund: 'keine Anmeldung bei Azure' };
+      const adr = (l) => (l || []).map((x) => ({ address: x }));
+      const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': crypto.randomUUID() },
+        body: JSON.stringify(Object.assign({ senderAddress: env.MAIL_ABSENDER, content: { subject: m.betreff, plainText: m.text }, recipients: { to: adr(m.an), bcc: adr(m.bcc) }, userEngagementTrackingDisabled: true }, m.antwort ? { replyTo: adr([m.antwort]) } : {})) });
+      if (r.status === 202 || r.status === 200) return { ok: true };
+      const warten = ganz(r.headers && r.headers.get && r.headers.get('retry-after'), 0), j = await r.json().catch(() => null);
+      log('Mail: HTTP ' + r.status); return { ok: false, status: r.status, warten, grund: r.status === 429 ? 'Mengengrenze erreicht' : r.status === 401 || r.status === 403 ? 'Azure erlaubt den Versand noch nicht (Rolle fehlt)' : einzeilig((j && j.error && j.error.message) || 'HTTP ' + r.status, 160) };
+    } catch (x) { log('Mail: ' + ((x && x.message) || x)); return { ok: false, grund: 'Azure-Mail nicht erreichbar' }; }
+  }
+  const mailMaske = (m) => { const [a, b] = String(m).split('@'); return a.slice(0, 1) + '…@' + b; };
+  async function kontaktZeile(p, kid) { return (await speicher().partition(p)).find((x) => x.rowKey === kid) || null; }
+  // „an“ erst, wenn Notfallschluessel UND Mailversand eingerichtet sind -- vorher fragt die App niemanden
+  async function kontaktStand(kid) {
+    const an = !!notfallKey() && mailBereit(); if (!an) return { an: false, ok: false, am: '' };
+    const z = await kontaktZeile('sicherkontakt', kid); return { an, ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
+  }
+  const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 15, KONTAKT_VERSUCHE = 5;
+  async function kontakt(kid, d, log) {
+    if (d.schritt === 'loeschen') { await speicher().loeschen('sicherkontakt', kid); await speicher().loeschen('kontaktcode', kid); return { ok: true, kontakt: await kontaktStand(kid) }; }
+    if (!notfallKey() || !mailBereit()) return { ok: false, message: 'Die Bestätigung per E-Mail ist gerade nicht eingerichtet.', mailFehler: true };
+    const alt = await kontaktZeile('kontaktcode', kid); let a = {}; try { a = JSON.parse((alt && alt.inhalt) || '{}') || {}; } catch (_) {}
+    if (d.schritt === 'code') {
+      const name = einzeilig(d.name, 80), mail = einzeilig(d.mail, 120).toLowerCase();
+      if (name.length < 2) return { ok: false, message: 'Bitte deinen Namen eintragen.' };
+      if (!KONTAKT_MAIL.test(mail)) return { ok: false, message: 'Bitte eine gültige E-Mail-Adresse eintragen.' };
+      const n = a.tag === heuteTag() ? ganz(a.n, 0) : 0;
+      if (n >= KONTAKT_JE_TAG) return { ok: false, message: 'Heute wurden schon ' + KONTAKT_JE_TAG + ' Codes verschickt. Bitte morgen noch einmal versuchen.', mailFehler: true };
+      if (alt && a.am && jetzt() - a.am < 45000) return { ok: false, message: 'Der Code ist unterwegs. Einen neuen gibt es in einer Minute.' };
+      // Azure erlaubt mit der mitgelieferten Absenderadresse nur 10 Mails je Stunde -- zwei bleiben fuer den Ernstfall frei
+      const rk = heute().slice(0, 13), zl = await kontaktZeile('mailzaehler', rk), bisher = +(zl && zl.betrag) || 0;
+      if (bisher >= ganz(env.MAIL_JE_STUNDE, 8)) return { ok: false, message: 'Gerade bestätigen viele ihre Adresse. Bitte in einer Stunde noch einmal versuchen.', mailFehler: true };
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), salz = crypto.randomBytes(12).toString('hex');
+      await speicher().ersetzen({ partitionKey: 'mailzaehler', rowKey: rk, art: 'mailzaehler', betrag: bisher + 1, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
+      await speicher().ersetzen({ partitionKey: 'kontaktcode', rowKey: kid, art: 'kontaktcode', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'offen', test: false, fp: notfallFp(),
+        inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + KONTAKT_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1, s: versiegeln(JSON.stringify({ name, mail })) }) });
+      const r = await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Bestätigungscode', text: 'Hallo ' + name + ',\n\ndein Code für DienstDoc: ' + code + '\n\nEr gilt ' + KONTAKT_MIN + ' Minuten. An diese Adresse kommen nur Meldungen zur Sicherheit und zum Datenschutz, keine Werbung.\n\nDu hast das nicht angefordert? Dann ignoriere diese Mail. DienstDoc fragt nie nach deinem Passwort.\n' }, log);
+      if (!r.ok) return { ok: false, message: 'Der Code konnte nicht verschickt werden (' + r.grund + '). Bitte später noch einmal versuchen.', mailFehler: true };
+      return { ok: true, gesendet: mailMaske(mail), minuten: KONTAKT_MIN };
+    }
+    if (d.schritt === 'bestaetigen') {
+      if (!alt || !a.h || jetzt() > a.bis || alt.fp !== notfallFp()) return { ok: false, message: 'Der Code ist abgelaufen. Bitte einen neuen anfordern.', neu: true };
+      if (a.v >= KONTAKT_VERSUCHE) return { ok: false, message: 'Zu viele falsche Versuche. Bitte einen neuen Code anfordern.', neu: true };
+      if (!gleich(sha(a.salz + '|' + String(d.code || '').replace(/\D/g, '')), a.h)) { a.v++; await speicher().aendern({ partitionKey: 'kontaktcode', rowKey: kid, inhalt: JSON.stringify(a) }); return { ok: false, message: 'Der Code stimmt nicht.' }; }
+      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: a.s });
+      await speicher().loeschen('kontaktcode', kid);
+      return { ok: true, kontakt: await kontaktStand(kid) };
+    }
+    if (d.schritt === 'zustimmung') {   // AVV-Nachweis zum pseudonymen Konto (Art. 28 Abs. 9): nur Fassung und Zeitpunkt
+      const fassung = einzeilig(d.fassung, 30); if (!/^[a-z]+-\d{4}-\d\d-\d\d$/.test(fassung)) return { ok: false, message: 'Fassung fehlt.' };
+      await speicher().ersetzen({ partitionKey: 'avv', rowKey: kid, art: 'avv', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, fassung }); return { ok: true };
+    }
+    return { ok: false, message: 'Unbekannter Schritt.' };
+  }
+  // ---------- Konto anlegen statt Freischaltcode (Wunsch 24.12.2026) ----------
+  // Name + E-Mail + Bestätigungscode; danach bekommt die App im Hintergrund ihren eigenen Zugang (technisch ein Code, der genau zu diesem
+  // Konto gehört). Entziehen, Chargen, Fristen usw. gelten damit unverändert. Kein Anmelden und kein Zurücksetzen per E-Mail.
+  const REG_CHARGE = 'konten', REG_IP = new Map();
+  async function zugangFuer(kid) {
+    const kc = await kontaktZeile('kontocode', kid); if (!kc || !kc.ref) return null;
+    const c = (await codesAlle()).find((x) => sha('code|' + x).slice(0, 8) === kc.ref); return c ? { code: c, entzogen: (await codesEntzogen()).has(kc.ref) } : null;
+  }
+  // Zahlungs-Probebetrieb (24.12.2026): Mit Testschlüsseln lädt die Testkarte Guthaben ohne Geld, echte Briefe kosten aber Porto. Das ist nur für
+  // bekannte Tester mit Freischaltcode gedacht. Selbst angelegte Konten sehen nur Zahlarten mit echtem Geld; gibt es keine, gibt es auch keine Briefe.
+  const ZAHLEN_ZU_TEXT = 'Aufladen und Briefversand schalten wir erst nach der Probephase frei. Alles andere kannst du schon nutzen.';
+  const selbstAngelegt = async (kid) => { const kc = await kontaktZeile('kontocode', kid); return !!(kc && kc.ref) && (await codesTabelle()).some((x) => x.charge === REG_CHARGE && sha('code|' + x.code).slice(0, 8) === kc.ref); };
+  const zahlartenFuer = async (kid) => (await selbstAngelegt(kid)) ? zahlarten().filter((a) => a === 'stripe' ? !/^(sk|rk)_test_/.test(String(env.STRIPE_GEHEIM)) : env.PAYPAL_MODUS === 'live') : zahlarten();
+  async function registrieren(request, context) {
+    const log = logVon(context), herkunft = request.headers.get('origin') || '', cors = corsKopf(herkunft);
+    if (request.method === 'OPTIONS') return { status: 204, headers: cors };
+    if (!herkunftListe().includes(herkunft)) return { status: 403, headers: cors, body: 'Nicht erlaubt' };
+    const id = absender(request), t = jetzt(), min = gesperrt(id, t); if (min) return json(429, cors, { status: 429, message: 'Zu viele Fehlversuche. Bitte in ' + min + ' Minuten erneut versuchen.', minuten: min });
+    let d = null; try { d = JSON.parse(await request.text()); } catch (_) {} d = d && typeof d === 'object' ? d : {};
+    const kid = kontoId(d.token), k = d.kontakt && typeof d.kontakt === 'object' ? d.kontakt : {};
+    if (!kid) return json(400, cors, { status: 400, message: 'Anfrage unvollständig – bitte die App aktualisieren.' });
+    if (!speicherAn()) return json(503, cors, { status: 503, message: 'Gerade nicht erreichbar.' });
+    if (await kontoGesperrt(kid)) return json(403, cors, { status: 403, message: 'Dieses Konto ist gesperrt.', gesperrt: true });
+    try {
+      if (k.schritt === 'anmelden') {   // zweites Gerät: der Kontoschlüssel des ersten genügt
+        const z = await zugangFuer(kid); if (!z) { await fehlversuch(id, t, log); return json(200, cors, { ok: false, message: 'Diesen Kontoschlüssel kennen wir nicht.' }); }
+        return json(200, cors, z.entzogen ? { ok: false, message: CODE_ENTZOGEN_TEXT, entzogen: true } : { ok: true, zugang: z.code });
+      }
+      if ((await globaleSchalter()).registrierungZu === true) return json(200, cors, { ok: false, zu: true, message: 'Neue Konten sind gerade nicht möglich.' });
+      if (k.schritt === 'code') {
+        const tag = heuteTag(), mehr = (s) => { const n = (REG_IP.get(s) || 0) + 1; REG_IP.set(s, n); return n; }; if (REG_IP.size > 5000) REG_IP.clear();
+        // je Anschluss höchstens 4 Codes in der Stunde, damit niemand allein die Mailgrenze von Azure aufbraucht
+        if (mehr(id + '|' + heute().slice(0, 13)) > 4) return json(200, cors, { ok: false, message: 'Von diesem Anschluss kamen gerade viele Anmeldungen. Bitte in einer Stunde noch einmal versuchen.', mailFehler: true });
+        if (mehr(id + '|' + tag) > 12) return json(200, cors, { ok: false, message: 'Von diesem Anschluss kamen heute schon viele Anmeldungen. Bitte morgen noch einmal versuchen.', mailFehler: true });
+        if ((await codesTabelle()).filter((x) => x.charge === REG_CHARGE && x.zeit.slice(0, 10) === tag).length >= ganz(env.KONTEN_JE_TAG, 60)) return json(200, cors, { ok: false, message: 'Heute wurden schon sehr viele Konten angelegt. Bitte morgen noch einmal versuchen.', mailFehler: true });
+        if (!notfallKey() || !mailBereit()) return json(200, cors, { ok: false, nichtBereit: true, message: 'Konto anlegen ist gerade nicht möglich.' });
+        return json(200, cors, await kontakt(kid, k, log));
+      }
+      if (k.schritt === 'bestaetigen') {
+        const r = await kontakt(kid, k, log); if (!r.ok) return json(200, cors, r);
+        await kontakt(kid, { schritt: 'zustimmung', fassung: k.fassung }, log);
+        let z = await zugangFuer(kid);
+        if (!z) {
+          const zeichen = 'abcdefghjkmnpqrstuvwxyz23456789', teil = () => Array.from({ length: 4 }, () => zeichen[crypto.randomInt(zeichen.length)]).join(''), da = new Set(await codesAlle());
+          let c = ''; do { c = 'k' + heute().slice(2, 4) + '-' + teil() + '-' + teil(); } while (da.has(c));
+          const ps = sha('code|' + c).slice(0, 8), zeile = (p, rk, ref, mehr) => speicher().anlegen(Object.assign({ partitionKey: p, rowKey: rk, art: p, betrag: 0, zeit: heute(), seiten: 0, ref, status: 'ok', test: false }, mehr || {}));
+          if (!(await speicher().partition('charge')).some((x) => x.rowKey === REG_CHARGE)) await chargeSpeichern(REG_CHARGE, { gruppe: 'launch', name: 'Selbst angelegte Konten', app: 'launch' });
+          await zeile('freicode', ps, '', { code: c, gruppe: 'launch', charge: REG_CHARGE }); await zeile('codekonto', ps, kid); freiCache.t = 0; chargeCache.t = 0; await kontoCodeMerken(kid, ps);
+          z = { code: c }; const n = (await codesTabelle()).filter((x) => x.charge === REG_CHARGE).length;
+          try { await pushAnAlle('DienstDoc: neues Konto', 'Kundennummer ' + kid.slice(0, 12) + '. Damit sind es ' + n + ' selbst angelegte.', log); } catch (_) {}
+        }
+        return json(200, cors, { ok: true, zugang: z.code, kontakt: r.kontakt });
+      }
+      return json(400, cors, { status: 400, message: 'Unbekannter Schritt.' });
+    } catch (x) { log('Registrieren: ' + ((x && x.message) || x)); return json(502, cors, { status: 502, message: 'Gerade nicht erreichbar. Bitte gleich noch einmal versuchen.' }); }
+  }
+  // ---------- Rechte der Nutzer (24.12.2026): Auskunft (Art. 15, 20), Widerspruch (Art. 21), Löschung (Art. 17) ----------
+  async function meineDaten(kid, ps) {
+    const alle = await speicher().alle(), eins = (p, rk) => alle.find((e) => e.partitionKey === p && e.rowKey === rk) || null, lies = (e) => { try { return JSON.parse((e && e.inhalt) || '{}') || {}; } catch (_) { return {}; } };
+    const z = eins(kid, 'k-zuletzt') || {}, t = eins('tester', ps), inst = eins('installation', ps), k = eins('sicherkontakt', kid), v = eins('avv', kid), n = eins('notiz', kid), cn = eins('codenotiz', ps), sp = eins('sperre', kid), g = eins('geraetbindung', kid), b = await buchungen(kid), p = await proLesen(kid), auto = await autoLesen(kid);
+    const eigene = (e) => { const q = String(e.rowKey).split('-')[3] || ''; return q && (kid.startsWith(q) || q === ps); };
+    return { ok: true, stand: heute(), kundennummer: kid.slice(0, 12), daten: {
+      'Kontakt für Sicherheitsmeldungen': k ? { hinterlegt_am: k.zeit, hinweis: 'Name und E-Mail liegen verschlüsselt; der Server kann sie nicht lesen. Deine eigene Kopie steht in der App.' } : 'keiner',
+      'Zustimmung zu Bedingungen und AVV': v ? { fassung: v.fassung, am: v.zeit } : 'keine Meldung',
+      'Guthaben und Buchungen': { guthaben_cent: saldo(b), buchungen: b.map((x) => ({ zeit: x.zeit, art: x.art, betrag_cent: x.betrag, seiten: x.seiten || 0, status: x.status, auftrag: x.ref || '' })) },
+      'Pro und Abo': { stufe: p.stufe || '', test_bis: p.testBis || '', abo: p.aboTakt || '', abo_bis: p.aboBis || '', verlauf: alle.filter((e) => e.partitionKey === 'aboverlauf' && e.konto === kid).map((e) => ({ zeit: e.zeit, was: e.was })) },
+      'Automatisch aufladen': auto && auto.an ? { an: true, betrag_cent: auto.betrag, zahlungsmittel: auto.karte || '' } : { an: false },
+      'Nutzung (je Konto)': { widerspruch: z.widerspruch || '', letzter_kontakt: z.zeit || '', tage_je_monat: (() => { try { return JSON.parse(z.tage || '{}'); } catch (_) { return {}; } })(), version: z.version || '', geraet: z.geraet || '' },
+      'Brief-Statistik': alle.filter((e) => e.partitionKey === 'briefstat' && eigene(e)).map((e) => Object.assign({ tag: String(e.rowKey).slice(0, 10), seiten: e.seiten }, lies(e))),
+      'Freischaltcode': { kuerzel: ps, installation: inst ? Object.assign({ tage: inst.betrag }, lies(inst)) : null, notiz_des_betreibers: cn ? cn.text || '' : '' },
+      'Betatester': t ? lies(t) : 'keine Einwilligung', 'Gerät': g ? { gebunden_seit: g.zeit || '' } : null, 'Gerätewechsel': alle.filter((e) => e.partitionKey === 'geraetwechsel' && e.ref === kid).map((e) => e.zeit),
+      'Sperre': sp ? { seit: sp.zeit, grund: sp.grund || '' } : 'keine', 'Notiz des Betreibers zum Konto': n ? n.text || '' : '', 'Kartenabfragen je Monat': alle.filter((e) => e.partitionKey === 'geozaehler' && e.ref === kid).map((e) => ({ monat: e.monat, zweck: e.zweck, suche: e.suche || 0, route: e.route || 0 })),
+      'Zahlungsmittel (nur Prüfsummen, gegen Betrug)': alle.filter((e) => e.partitionKey === 'zm' && zmKonten(e).includes(kid)).length,
+      'IP-Adressen': 'liegen 14 Tage getrennt von den Konten und lassen sich diesem Konto nicht zuordnen' }, empfaenger: ['Microsoft (Azure, Frankfurt; Karten: Irland)', 'LetterXpress (Briefe)', 'Stripe bzw. PayPal (Zahlungen)', 'Cloudflare (Auslieferung der Web-Fassung)'] };
+  }
+  async function meinKontoLoeschen(kid, ps, log) {
+    if (await kontoGesperrt(kid)) return { ok: false, message: 'Das Konto ist gesperrt. Bitte schreib uns, wir klären das und löschen danach.' };
+    const g = saldo(await buchungen(kid)); await aboStoppen(kid, log);
+    if (g > 0) {   // eingezahltes Geld erst zurueck (Bedingungen Nr. 9), dann loescht der taegliche Lauf
+      await speicher().ersetzen({ partitionKey: 'loeschwunsch', rowKey: kid, art: 'loeschwunsch', betrag: g, zeit: heute(), seiten: 0, ref: '', status: 'offen', test: false });
+      try { await pushAnAlle('DienstDoc: Löschwunsch', 'Konto ' + kid.slice(0, 12) + ': erst Guthaben erstatten, dann löscht der Server von allein.', log); } catch (_) {}
+      return { ok: true, vorgemerkt: true, guthaben: g };
+    }
+    return { ok: true, geloescht: await kontoDatenLoeschen(kid, ps, log) };
+  }
+  // Weg: Kontakt, Tester, Zahlungsfreigaben, Pro, Geraet, Statistik, Notizen. Bleibt: Buchungen (Steuerrecht) und der AVV-Nachweis, beide nur unter der Kennung.
+  async function kontoDatenLoeschen(kid, ps, log) {
+    let n = 0; const weg = async (p, r) => { await speicher().loeschen(p, r); n++; }, a = await autoLesen(kid), kc = await kontaktZeile('kontocode', kid); ps = ps || (kc && kc.ref) || '';
+    const selbst = !!ps && (await codesTabelle()).some((x) => x.charge === REG_CHARGE && sha('code|' + x.code).slice(0, 8) === ps);   // selbst angelegtes Konto: auch der Zugang verschwindet
+    try { if (a && a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {}); if (a && a.vault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE'); } catch (_) {}
+    for (const e of await speicher().alle()) {
+      if (['sicherkontakt', 'kontaktcode', 'auto', 'pro', 'geraetbindung', 'notiz', 'loeschwunsch', 'kontocode'].includes(e.partitionKey) && e.rowKey === kid) await weg(e.partitionKey, e.rowKey);
+      else if (['geraetwechsel', 'werbecode'].includes(e.partitionKey) && e.ref === kid) await weg(e.partitionKey, e.rowKey);
+      else if (e.partitionKey === 'geozaehler' && e.ref === kid) await weg(e.partitionKey, e.rowKey);
+      else if (e.partitionKey === 'aboverlauf' && e.konto === kid) await weg(e.partitionKey, e.rowKey);
+      else if (e.partitionKey === 'tester' && ps && e.rowKey === ps) await weg('tester', ps);
+      else if (selbst && ['freicode', 'codekonto', 'codenotiz', 'installation'].includes(e.partitionKey) && e.rowKey === ps) await weg(e.partitionKey, ps);
+      else if (e.partitionKey === kid && (e.art === 'kontakt' || e.art === 'produkt')) await weg(kid, e.rowKey);
+      else if (e.partitionKey === 'briefstat') { const q = String(e.rowKey).split('-')[3] || ''; if (q.length >= 8 && kid.startsWith(q)) await weg('briefstat', e.rowKey); }
+    }
+    freiCache.t = 0; log('Konto ' + kid.slice(0, 12) + ' auf Wunsch gelöscht (' + n + ' Einträge)'); return n;
+  }
+  // taeglich: vorgemerkte Loeschungen, sobald das Guthaben erstattet ist
+  async function loeschwuensche(log) { let n = 0; for (const e of await speicher().partition('loeschwunsch')) if (saldo(await buchungen(e.rowKey)) <= 0) { await kontoDatenLoeschen(e.rowKey, '', log); n++; } return n; }
+  // Konsole: nur versiegelt. Wer den Statistik-Schluessel stiehlt, sieht Zahl und Kundennummer, aber keine Adresse.
+  async function betreiberKontakte() {
+    const avv = {}; (await speicher().partition('avv')).forEach((e) => { avv[e.rowKey] = { fassung: e.fassung, am: e.zeit }; });
+    const liste = (await speicher().partition('sicherkontakt')).map((e) => ({ k: e.rowKey.slice(0, 12), am: e.zeit, ok: true, fp: e.fp || '', s: e.inhalt || '', avv: avv[e.rowKey] || null })), da = new Set(liste.map((x) => x.k));
+    (await speicher().partition('kontaktcode')).forEach((e) => { const k = e.rowKey.slice(0, 12); if (da.has(k)) return; let i = {}; try { i = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} if (i.s) liste.push({ k, am: e.zeit, ok: false, fp: e.fp || '', s: i.s, avv: avv[e.rowKey] || null }); });
+    return { ok: true, schluessel: notfallKey(), fp: notfallFp(), mail: mailBereit(), absender: String(env.MAIL_ABSENDER || ''), probe: KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')), firma: { name: firma().name, anschrift: firma().anschrift }, stand: heute(), liste };
+  }
+  // Meldung an alle: Der Statistik-Schluessel allein reicht nicht (sonst koennte ein Dieb in unserem Namen Mails verschicken). Die Konsole
+  // muss zuerst eine versiegelte Zufallszahl oeffnen, das geht nur mit dem privaten Notfallschluessel.
+  const NOTFALL_GLEICHZEITIG = 49, NOTFALL_MAX = 1000;
+  async function betreiberNotfallMail(d, log) {
+    if (!mailBereit()) return { ok: false, message: 'Der Mailversand über Azure ist nicht eingerichtet. Bitte das Einrichtungsskript einmal laufen lassen.' };
+    const betreiber = KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')) ? String(env.ALARM_EMAIL) : '';
+    const betreff = einzeilig(d.betreff, 150), text = String(d.text || '').replace(/\r/g, '').slice(0, 20000);
+    if (d.schritt === 'probe') {   // nur an die im Skript hinterlegte Adresse des Betreibers
+      if (!betreiber) return { ok: false, message: 'Im Einrichtungsskript ist keine E-Mail-Adresse für Warnungen hinterlegt.' };
+      const r = await mailSenden({ an: [betreiber], betreff: 'Probe: ' + (betreff || 'Notfall-Mail'), text: 'Das ist eine Probe. Es ist nichts passiert.\n\n' + text }, log);
+      return r.ok ? { ok: true, an: mailMaske(betreiber) } : { ok: false, message: 'Nicht verschickt: ' + r.grund + '.' };
+    }
+    if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
+    if (d.schritt === 'frage') {
+      const z = b64u(crypto.randomBytes(32));
+      await speicher().ersetzen({ partitionKey: 'notfallfrage', rowKey: 'aktuell', art: 'notfallfrage', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ h: sha('frage|' + z), bis: jetzt() + 20 * 60000 }) });
+      return { ok: true, frage: versiegeln(z) };
+    }
+    if (d.schritt !== 'senden') return { ok: false, message: 'Unbekannter Schritt.' };
+    const f = await kontaktZeile('notfallfrage', 'aktuell'); let q = {}; try { q = JSON.parse((f && f.inhalt) || '{}') || {}; } catch (_) {}
+    if (!q.h || jetzt() > q.bis || !gleich(sha('frage|' + String(d.antwort || '')), q.h)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
+    const an = [...new Set((Array.isArray(d.an) ? d.an : []).map((x) => einzeilig(x, 120).toLowerCase()).filter((x) => KONTAKT_MAIL.test(x)))].slice(0, NOTFALL_MAX);
+    if (!an.length || betreff.length < 3 || text.length < 20) return { ok: false, message: 'Empfänger, Betreff oder Text fehlt.' };
+    const antwort = KONTAKT_MAIL.test(String(d.antwortAn || '')) ? String(d.antwortAn) : '';
+    let gesendet = 0, rest = an, fehler = '', warten = 0;
+    while (rest.length) {   // je Mail 49 Empfaenger in Blindkopie, damit niemand die anderen sieht
+      const teil = rest.slice(0, NOTFALL_GLEICHZEITIG), r = await mailSenden({ an: [betreiber || env.MAIL_ABSENDER], bcc: teil, betreff, text, antwort }, log);
+      if (!r.ok) { fehler = r.grund; warten = r.warten || 0; break; }
+      gesendet += teil.length; rest = rest.slice(NOTFALL_GLEICHZEITIG);
+    }
+    await betreiberMelden('Notfall-Mail an ' + gesendet + ' Empfänger' + (fehler ? ', ' + rest.length + ' offen' : ''), log);
+    return { ok: !fehler, gesendet, rest, warten, message: fehler ? 'Verschickt an ' + gesendet + ', offen ' + rest.length + ': ' + fehler + '.' : '' };
+  }
+
   // ---------- Umfrage aus dem Google-Sheet (Wunsch 22.12.2026) ----------
   // Das Apps Script der Umfrage schickt nach jeder Stimme die ganze Tabelle; der eigene Umfrage-Schluessel kann nur das.
   const UMFRAGE_MAX = 300;
@@ -2875,10 +3110,10 @@ function erstelleKern(deps) {
     const z2 = (c) => { const z = zeile(c); return Object.assign(z, { inApp: neuSet.has(c), entzogen: ent.has(z.ps) }); };
     const kk = await chargeKarte(), aktionen = (await aktionCodesAlle()).map((c) => ({ code: c.code, name: c.name || '', briefe: c.briefe, proMonate: c.proMonate || 0, max: c.max || 0, einl: c.einl || 0, bis: c.bis || '', tabelle: !!c.tabelle }));
     const chargen = Object.values(kk.chargen).map((ch) => Object.assign({}, ch, { codes: (kk.codesJe[ch.id] || []).map(z2) }));
-    return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, chargen, aktionen, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
+    return { ok: true, heute: codesHeute(tab), grenze: CODES_JE_TAG, registrierung: { offen: (await globaleSchalter()).registrierungZu !== true, bereit: !!notfallKey() && mailBereit(), heute: tab.filter((x) => x.charge === REG_CHARGE && x.zeit.slice(0, 10) === heuteTag()).length, grenze: ganz(env.KONTEN_JE_TAG, 60) }, chargen, aktionen, gruppen: [{ k: 'alpha', name: 'Alpha', codes: a.map(z2) }, { k: 'launch', name: 'Launch', codes: l.map(z2) }] };
   }
   const CODES_JE_TAG = 50;
-  const codesHeute = (tab) => { const h = new Date(jetzt()).toISOString().slice(0, 10); return tab.filter((x) => x.zeit.slice(0, 10) === h).length; };
+  const codesHeute = (tab) => { const h = new Date(jetzt()).toISOString().slice(0, 10); return tab.filter((x) => x.charge !== REG_CHARGE && x.zeit.slice(0, 10) === h).length; };
   async function betreiberCodesNeu(d, log) {
     const anzahl = Math.floor(Number(d.anzahl)), gruppe = d.gruppe === 'alpha' ? 'alpha' : 'launch';
     const chargeId = 'c' + new Date(jetzt()).toISOString().replace(/[^0-9]/g, '').slice(0, 14) + crypto.randomBytes(2).toString('hex');
@@ -3050,6 +3285,7 @@ function erstelleKern(deps) {
     { id: 'cloudflare', titel: 'Cloudflare: Sitzungen', text: 'Mein Profil › Sitzungen: Unbekanntes beenden.', url: 'https://dash.cloudflare.com/profile' },
     { id: 'google', titel: 'Google: Geräte', text: 'Geräte mit Kontozugriff prüfen, alte abmelden.', url: 'https://myaccount.google.com/device-activity' },
     { id: 'zahlung', titel: 'Stripe und PayPal: Sitzungen', text: 'Bei Stripe unter Profil, bei PayPal unter Sicherheit angemeldete Geräte prüfen.', url: 'https://dashboard.stripe.com/settings/user' },
+    { id: 'notfall', titel: 'Notfall üben', text: 'Reiter Notfall: Probe-Mail schicken, Notfallpaket neu sichern, Links der Meldestellen antippen.', url: '' },
     { id: 'ausgelagert', titel: 'Ausgelagerter Schlüssel', text: 'Seit der letzten Kontrolle ein neues Konto angelegt? Dann dort auch den ausgelagerten Schlüssel eintragen.', url: '' }
   ];
   async function kontrolleLesen() {
@@ -3257,7 +3493,7 @@ function erstelleKern(deps) {
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
         .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
-      tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')),
+      tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')), loeschwuensche: alle.filter((e) => e.partitionKey === 'loeschwunsch').map((e) => ({ kennung: e.rowKey.slice(0, 12), zeit: e.zeit, guthaben: +e.betrag || 0 })),
       // Wunsch 09.12.2026: anonyme Monatssummen aus geloeschten Einzeldaten (inaktiv seit 24 Monaten)
       archiv: alle.filter((e) => e.partitionKey === 'summe').map(({ partitionKey, etag, timestamp, art, betrag, seiten, ref, status, test, ...x }) => x).sort((a, b) => String(b.rowKey).localeCompare(String(a.rowKey))),
       zugriffe: await zugriffeAuswerten(log)
@@ -3407,6 +3643,12 @@ function erstelleKern(deps) {
     }
     // Tester (Name, E-Mail): 6 Monate ohne Kontakt -> weg
     { const g = new Date(jetzt() - TESTER_OHNE_KONTAKT_TAGE * 864e5).toISOString(); for (const e of alle) if (e.partitionKey === 'tester' && String(e.zeit) < g) await weg(e); }
+    // Kontakt fuer Sicherheitsmeldungen: weg mit dem inaktiven Konto; unbestaetigte nach 30 Tagen, Zaehler nach 2 Tagen
+    { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
+      for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (e.partitionKey === 'mailzaehler' && String(e.zeit) < alt(2))) await weg(e);
+      // Speicherfristen (24.12.2026): Alarme 12 Monate, Gerätewechsel und SEPA-Zählung nur, solange die Prüfung sie braucht
+      for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['geraetwechsel', 'sepa'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
+    try { await loeschwuensche(log); } catch (x) { log('Löschwunsch: ' + ((x && x.message) || x)); }
     // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
     const ps = {};
     for (const e of alle) if (e.partitionKey === 'briefstat') { const p = String(e.rowKey).split('-')[3] || '?'; const x = ps[p] = ps[p] || { zuletzt: '', zeilen: [] }; x.zeilen.push(e); if (String(e.rowKey).slice(0, 10) > x.zuletzt) x.zuletzt = String(e.rowKey).slice(0, 10); }
@@ -3511,7 +3753,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '8247520bc5de' };
+module.exports = { code: '4d1a01940180' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -3853,6 +4095,55 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
     if [ -n "$MAPS_OK" ]; then echo "   Nachweis Azure Maps: Microsofts Zaehler ist lesbar (Statistik › Wartung › Alles pruefen)."
     else echo "   Hinweis: Leserecht fuer Microsofts Zaehler (Azure Maps) konnte nicht vergeben werden."; fi
   fi
+  # Wunsch 24.12.2026: Mailversand fuer Bestaetigungscodes und Notfall-Meldungen (Azure Communication Services). Datenstandort
+  # Deutschland (sonst Europa), Absenderadresse von Azure, Oeffnungs- und Klickverfolgung aus. Direkt ueber die Azure-Schnittstelle,
+  # damit keine Zusatz-Erweiterung der CLI noetig ist. Klappt etwas nicht, laeuft alles andere normal weiter.
+  if [ -n "$NOTFALL_NEU" ]; then
+    NOTFALL_ALT="$(einst NOTFALL_OEFFENTLICH)"
+    if [ -n "$NOTFALL_ALT" ] && [ "$NOTFALL_ALT" != "$NOTFALL_NEU" ]; then echo "   Hinweis: Neuer Notfallschluessel - bisherige Adressen oeffnet nur der alte Schluessel (gut aufheben), die App fragt neu nach."; fi
+    setzen NOTFALL_OEFFENTLICH "$NOTFALL_NEU"; echo "   Notfallschluessel (oeffentlicher Teil) hinterlegt."
+  fi
+  echo "   Mailversand fuer Sicherheitsmeldungen ..."
+  [ "$(az provider show -n Microsoft.Communication --query registrationState -o tsv 2>/dev/null | tr -d '\r')" = "Registered" ] || az provider register --namespace Microsoft.Communication --wait -o none 2>/dev/null || true
+  MV=2023-03-31; MBASIS="https://management.azure.com"; MRES="/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Communication"; MFEHL=""
+  mhol() { az rest --method get --url "$MBASIS$1?api-version=$MV" --query "$2" -o tsv 2>/dev/null | tr -d '\r' || true; }
+  mleg() { MFEHL="$(az rest --method put --url "$MBASIS$1?api-version=$MV" --body "$2" -o none 2>&1)" || return 1; local i s; for i in $(seq 1 30); do s="$(mhol "$1" properties.provisioningState)"; [ "$s" = "Succeeded" ] && return 0; [ "$s" = "Failed" ] && return 1; sleep 5; done; return 1; }
+  MSRV="$(mhol "$MRES/emailServices" "value[?starts_with(name,'dd-mail-')].name | [0]")"; [ "$MSRV" = "None" ] && MSRV=""
+  MKOM=""; MLAND=""
+  if [ -n "$MSRV" ]; then MKOM="${MSRV/dd-mail-/dd-post-}"; MLAND="$(mhol "$MRES/emailServices/$MSRV" properties.dataLocation)"
+  else
+    MEND="$(openssl rand -hex 4)"
+    for L in Germany Europe; do
+      if mleg "$MRES/emailServices/dd-mail-$MEND" "{\"location\":\"global\",\"properties\":{\"dataLocation\":\"$L\"}}"; then MSRV="dd-mail-$MEND"; MKOM="dd-post-$MEND"; MLAND="$L"; break; fi
+    done
+  fi
+  MDOM="$MRES/emailServices/$MSRV/domains/AzureManagedDomain"; MABS=""; MHOST=""
+  if [ -n "$MSRV" ]; then
+    MABS="$(mhol "$MDOM" properties.mailFromSenderDomain)"
+    if [ -z "$MABS" ] || [ "$MABS" = "None" ]; then mleg "$MDOM" '{"location":"global","properties":{"domainManagement":"AzureManaged","userEngagementTracking":"Disabled"}}' && MABS="$(mhol "$MDOM" properties.mailFromSenderDomain)" || true; fi
+    [ "$MABS" = "None" ] && MABS=""
+    [ -n "$MABS" ] && az rest --method put --url "$MBASIS$MDOM/senderUsernames/donotreply?api-version=$MV" --body '{"properties":{"username":"DoNotReply","displayName":"DienstDoc"}}' -o none 2>/dev/null || true
+    MHOST="$(mhol "$MRES/communicationServices/$MKOM" properties.hostName)"
+    if [ -n "$MABS" ] && { [ -z "$MHOST" ] || [ "$MHOST" = "None" ]; }; then mleg "$MRES/communicationServices/$MKOM" "{\"location\":\"global\",\"properties\":{\"dataLocation\":\"$MLAND\",\"linkedDomains\":[\"$MDOM\"]}}" && MHOST="$(mhol "$MRES/communicationServices/$MKOM" properties.hostName)" || true; fi
+    [ "$MHOST" = "None" ] && MHOST=""
+  fi
+  if [ -n "$MHOST" ] && [ -n "$MABS" ] && [ -n "$FKT_ID" ]; then
+    # Die Funktion darf nur ueber genau diesen Dienst Mails verschicken; kein Schluessel, Anmeldung mit ihrer eigenen Identitaet
+    MOK=""
+    for i in 1 2 3; do
+      for ROLLE in "Communication and Email Service Owner" "Contributor"; do
+        if [ -n "$(az role assignment list --assignee "$FKT_ID" --scope "$MRES/communicationServices/$MKOM" --query "[?roleDefinitionName=='$ROLLE'].id | [0]" -o tsv 2>/dev/null | tr -d '\r')" ] \
+          || az role assignment create --assignee-object-id "$FKT_ID" --assignee-principal-type ServicePrincipal --role "$ROLLE" --scope "$MRES/communicationServices/$MKOM" -o none 2>/dev/null; then MOK=1; break; fi
+      done
+      [ -n "$MOK" ] && break; sleep 10
+    done
+    az functionapp config appsettings set -g "$RG" -n "$APP" --settings "MAIL_ENDPUNKT=https://$MHOST" "MAIL_ABSENDER=DoNotReply@$MABS" -o none
+    if [ -n "$MOK" ]; then echo "   Mailversand eingerichtet (Datenstandort $MLAND, Absender DoNotReply@$MABS)."
+    else echo "   Hinweis: Mailversand angelegt, aber die Funktion bekam das Senderecht nicht - Skript spaeter noch einmal ausfuehren."; fi
+  else
+    echo "   Hinweis: Mailversand konnte nicht eingerichtet werden - Briefe, Guthaben und Karten laufen normal weiter."
+    [ -n "$MFEHL" ] && echo "   Grund: $(printf '%s' "$MFEHL" | grep -v '^WARNING' | head -n 2 | tr '\n' ' ' | cut -c1-300)"
+  fi
 else
   echo "   Hinweis: Konto-Teil uebersprungen (kein Guthabenkonto gefunden, Aufruf ohne \"konto\") -- GitHub-Token, Azure Maps, Key Vault und Alarm wurden NICHT eingerichtet."
 fi
@@ -3864,7 +4155,7 @@ fi
 # ---------------------------------------------------------------------
 # Stand dieses Skripts: hochzaehlen, wenn neuer Server-Code Einstellungen braucht, die nur das Skript anlegt. Die App
 # (AZURE_SKRIPT_STAND) sieht daran, ob der Knopf „Code einspielen“ reicht oder das Skript noch einmal laufen muss.
-az functionapp config appsettings set -g "$RG" -n "$APP" --settings "EINRICHTUNG_STAND=3" -o none 2>/dev/null || true
+az functionapp config appsettings set -g "$RG" -n "$APP" --settings "EINRICHTUNG_STAND=4" -o none 2>/dev/null || true
 MAIL="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='ALARM_EMAIL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' || true)"
 if [ -z "$MAIL" ]; then
   MAIL="${MAIL_VORAB:-}"   # Wunsch 19.12.2026: am Anfang gefragt
@@ -3933,12 +4224,12 @@ echo
 if [ -z "$STAT_NEU" ] && type einst >/dev/null 2>&1; then STAT_NEU="$(einst STATISTIK_SCHLUESSEL | cut -d, -f1)"; fi   # Key Vault aufloesen
 STAT_ZEIGEN="${STAT_NEU:-$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' | cut -d, -f1 || true)}"
 if [ -n "$STAT_ZEIGEN" ]; then
-  echo " Schluessel fuer die anonyme Statistik (nur fuer dich, gut aufheben):"
+  echo " Statistik-Schluessel fuer die Betreiber-Konsole (nur fuer dich, gut aufheben):"
   echo "   $STAT_ZEIGEN"
-  echo "   In der App eingeben: Einstellungen > Hilfe, Demo & Feedback > 5x auf die App-Version tippen. Danach gibt es auf diesem Geraet den Menuepunkt Statistik."
+  echo "   Einzugeben beim ersten Oeffnen der Konsole."
   echo
 fi
-echo " Weitere Freischaltcodes: in der App unter Statistik > Codes erzeugen."
+echo " Weitere Freischaltcodes: in der Konsole unter Codes erzeugen."
 echo "=================================================================="
 }
 haupt "$@"
