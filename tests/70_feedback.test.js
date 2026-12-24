@@ -8,6 +8,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const k = await p.evaluate(()=>{ const b = document.getElementById("btnFeedback"); if(!b) return null; einstGeheZu(b); b.scrollIntoView({ block: "center" }); const t = b.closest(".e2-karte").textContent; return { text: b.textContent, keinePatienten: /keine Patientendaten/.test(t) }; });
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + "/feedback_einstellungen.png" });
   pr("Einstellungen: Abschnitt Feedback mit Knopf „Feedback senden“ und Hinweis ohne Patientendaten", k && k.text === "Feedback senden" && k.keinePatienten, k);
+  await p.evaluate(()=>{ meldeNurMail = ()=> true; });   // Ersatzweg E-Mail; der normale Weg steht in 99_nachrichten
   await p.evaluate(()=>{ window.__url = ""; feedbackSenden.oeffnen = (x)=>{ window.__url = x; }; document.getElementById("btnFeedback").click(); });
   await p.waitForSelector("#meldeText"); await p.evaluate(()=> [...document.querySelectorAll(".beta-overlay.aktiv button")].find((x)=> x.textContent === "E-Mail öffnen").click()); await p.waitForTimeout(200);
   pr("Leerer Text: kein E-Mail-Aufruf, Hinweis", !(await p.evaluate(()=> window.__url)) && /kurz schreiben/.test(await p.textContent("#meldeInfo")));
