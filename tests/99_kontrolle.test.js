@@ -16,12 +16,12 @@ module.exports = async ({ browser, basis, pr })=>{
   const ruf = async (d)=>{ const r = await k.konto({ method: 'POST', params: { aktion: 'kontrolle' }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, ctx); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); };
   pr('Kontrolle nur mit Statistik-Schlüssel', (await ruf({ schluessel: 'falsch' })).s === 403);
   let x = await ruf({ schluessel: 'stat' });
-  pr('Vor der ersten Runde: fällig (gelb), sieben Punkte', x.faellig && x.stufe === 'gelb' && x.punkte.length === 7 && x.tage === null, x);
-  for(const p of x.punkte.slice(0, 6)) await ruf({ schluessel: 'stat', punkt: p.id, an: true });
+  pr('Vor der ersten Runde: fällig (gelb), acht Punkte', x.faellig && x.stufe === 'gelb' && x.punkte.length === 8 && x.tage === null, x);
+  for(const p of x.punkte.slice(0, 7)) await ruf({ schluessel: 'stat', punkt: p.id, an: true });
   x = await ruf({ schluessel: 'stat' });
-  pr('Sechs von sieben erledigt: neuer Zeitraum beginnt noch nicht', x.offen === 1 && !x.letzte && x.punkte.filter((p)=> p.erledigt).length === 6, x);
-  x = await ruf({ schluessel: 'stat', punkt: x.punkte[6].id, an: true });
-  pr('Alle erledigt: Datum gemerkt, Haken geleert, Nachweis angelegt', x.stufe === 'ok' && !x.faellig && x.offen === 7 && x.verlauf.length === 1, x);
+  pr('Sieben von acht erledigt: neuer Zeitraum beginnt noch nicht', x.offen === 1 && !x.letzte && x.punkte.filter((p)=> p.erledigt).length === 7, x);
+  x = await ruf({ schluessel: 'stat', punkt: x.punkte[7].id, an: true });
+  pr('Alle erledigt: Datum gemerkt, Haken geleert, Nachweis angelegt', x.stufe === 'ok' && !x.faellig && x.offen === 8 && x.verlauf.length === 1, x);
   pr('Unbekannter Punkt wird abgelehnt', (await ruf({ schluessel: 'stat', punkt: 'boese', an: true })).ok === false);
   zeit += 29 * TAG; const e29 = await k.kontrolleErinnern(); zeit += 1 * TAG;
   const e30 = await k.kontrolleErinnern(), e30b = await k.kontrolleErinnern(); x = await ruf({ schluessel: 'stat' }); const s30 = x.stufe;
@@ -35,7 +35,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const o = document.createElement('div'); o.id = 'probeK'; o.style.cssText = 'position:fixed;inset:0;overflow:auto;background:var(--hintergrund,#fff);z-index:99999;padding:16px;'; document.body.appendChild(o); return bsKontrolleLaden(o, 'stat'); }, JSON.stringify(x));
   await p.waitForTimeout(300); await p.locator('#probeK [data-kontr]').nth(1).click(); await p.waitForTimeout(400);
   const t = await p.evaluate(()=> document.getElementById('probeK').innerText);
-  pr('Wartung zeigt Checkliste, Haken geht an die Weiterleitung', /überfällig/.test(t) && /1 von 7 erledigt/.test(t) && await p.evaluate(()=> window._k.some((d)=> d.punkt === 'github-schluessel' && d.an === true)), t.slice(0, 400));
+  pr('Wartung zeigt Checkliste, Haken geht an die Weiterleitung', /überfällig/.test(t) && /1 von 8 erledigt/.test(t) && await p.evaluate(()=> window._k.some((d)=> d.punkt === 'github-schluessel' && d.an === true)), t.slice(0, 400));
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/kontrolle.png' });
   await p.context().close();
 };
