@@ -253,7 +253,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="0b588dfa4679"
+CODE_STAND="a16d11041c59"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1343,7 +1343,7 @@ function erstelleKern(deps) {
       if (aktion === 'umfrage') return json(200, cors, await betreiberUmfrage());
       if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
-      if (aktion === 'kontakte') return json(200, cors, daten && daten.schritt === 'umziehen' ? await kontakteUmziehen(daten, log) : await betreiberKontakte());
+      if (aktion === 'kontakte') return json(200, cors, daten && daten.schritt === 'umziehen' ? await kontakteUmziehen(daten, log) : daten && daten.schritt === 'serverstand' ? await serverstand(log) : await betreiberKontakte());
       if (aktion === 'nachrichten') return json(200, cors, await betreiberNachrichten(daten || {}, log));
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
@@ -3016,7 +3016,7 @@ function erstelleKern(deps) {
   // „an“ erst, wenn Notfallschluessel UND Mailversand eingerichtet sind -- vorher fragt die App niemanden
   async function kontaktStand(kid) {
     const an = !!notfallKey() && mailBereit(); if (!an) return { an: false, ok: false, am: '' };
-    const z = await kontaktZeile('sicherkontakt', kid); return { an, ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
+    const z = await kontaktZeile('sicherkontakt', kid); return { an, alt: !!z && z.fp !== notfallFp(), ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
   }
   const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 15, KONTAKT_VERSUCHE = 5;
   async function kontakt(kid, d, log) {
@@ -3047,6 +3047,14 @@ function erstelleKern(deps) {
       if (!gleich(sha(a.salz + '|' + String(d.code || '').replace(/\D/g, '')), a.h)) { a.v++; await speicher().aendern({ partitionKey: 'kontaktcode', rowKey: kid, inhalt: JSON.stringify(a) }); return { ok: false, message: 'Der Code stimmt nicht.' }; }
       await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: a.s });
       await speicher().loeschen('kontaktcode', kid);
+      return { ok: true, kontakt: await kontaktStand(kid) };
+    }
+    // Neuer Notfallschluessel (Wunsch 25.12.2026): Die App reicht die schon bestaetigte Adresse still nach. Nur wenn fuer dieses Konto eine
+    // bestaetigte Zeile unter einem frueheren Schluessel liegt -- eine neue Adresse kommt so nicht hinein, ohne dass vorher eine bestaetigt war.
+    if (d.schritt === 'neu-versiegeln') {
+      const z = await kontaktZeile('sicherkontakt', kid), name = einzeilig(d.name, 80), mail = einzeilig(d.mail, 120).toLowerCase();
+      if (!z || z.fp === notfallFp() || name.length < 2 || !KONTAKT_MAIL.test(mail)) return { ok: false, message: 'Nicht nötig.' };
+      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: z.zeit, seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: versiegeln(JSON.stringify({ name, mail })) });
       return { ok: true, kontakt: await kontaktStand(kid) };
     }
     if (d.schritt === 'zustimmung') {   // AVV-Nachweis zum pseudonymen Konto (Art. 28 Abs. 9): nur Fassung und Zeitpunkt
@@ -3175,6 +3183,15 @@ function erstelleKern(deps) {
   async function notfallNachweis(antwort) {
     const f = await kontaktZeile('notfallfrage', 'aktuell'); let q = {}; try { q = JSON.parse((f && f.inhalt) || '{}') || {}; } catch (_) {}
     return !!q.h && jetzt() <= q.bis && gleich(sha('frage|' + String(antwort || '')), q.h);
+  }
+  // Serverstand fuers Notfallpaket (25.12.2026): Guthaben, Abos, Zugaenge usw. gepackt und mit dem Notfallschluessel versiegelt. So ueberlebt er
+  // auch den Verlust des ganzen Azure-Kontos; wer nur den Statistik-Schluessel hat, bekommt eine verschlossene Datei.
+  async function serverstand(log) {
+    if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
+    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
+    const s = versiegeln(require('zlib').gzipSync(Buffer.from(JSON.stringify({ stand: heute(), zeilen }), 'utf8')).toString('base64'));
+    await betreiberMelden('Serverstand fürs Notfallpaket verschlüsselt abgerufen', log);
+    return { ok: true, stand: heute(), zeilen: zeilen.length, s };
   }
   // Wunsch 24.12.2026: Nach einem Wechsel gilt nur noch der neueste Notfallschluessel. Die Konsole oeffnet die Adressen mit dem alten,
   // versiegelt sie neu und schickt sie zurueck; der Server nimmt sie nur mit Nachweis des neuen Schluessels und nur fuer alte Zeilen.
@@ -3920,7 +3937,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '0b588dfa4679' };
+module.exports = { code: 'a16d11041c59' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
