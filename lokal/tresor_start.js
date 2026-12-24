@@ -50,13 +50,19 @@
   function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(_){} }
   function passwortStaerke(pw){ if(Tresor.passwortFehlt(pw).length) return 0; const n = [...pw].length; return n >= 25 ? 4 : n >= 20 ? 3 : 2; }
   const STAERKE = ['', 'schwach', 'ausreichend', 'gut', 'sehr gut'];
+  // Wunsch 24.12.2026: Passwortmanager. Das Namensfeld gehoert zum Formular (sonst speichern viele Manager nichts), ist aber unsichtbar; Chrome und
+  // Edge werden nach dem Festlegen zusaetzlich direkt gefragt. Die App selbst hebt das Passwort nirgends auf.
+  const NUTZER_NAME = APP_NAME + ' (privat)';
+  const nutzerFeld = ()=> '<input type="text" name="username" class="ts-nutzer" value="' + NUTZER_NAME + '" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>';
+  function passwortMerken(pw){ try{ if(!Tresor.demo && global.PasswordCredential && navigator.credentials && navigator.credentials.store) navigator.credentials.store(new PasswordCredential({ id: NUTZER_NAME, name: NUTZER_NAME, password: pw })).catch(()=>{}); }catch(_){} }
   function passwortFelder(){
-    return '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw1" autocomplete="new-password"></label>' +
+    return '<form id="tsNeuForm" autocomplete="on">' + nutzerFeld() + '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw1" name="password" autocomplete="new-password"></label>' +
       '<p class="ts-klein">' + Tresor.PASSWORT_REGEL + '</p><div class="ts-staerke" id="tsStaerke"></div>' +
-      '<label class="ts-feld"><span>Passwort wiederholen</span><input type="password" id="tsPw2" autocomplete="new-password"></label>';
+      '<label class="ts-feld"><span>Passwort wiederholen</span><input type="password" id="tsPw2" autocomplete="new-password"></label><button type="submit" hidden></button></form>';
   }
   function passwortFelderVerdrahten(){
     const p1 = $('tsPw1');
+    $('tsNeuForm').onsubmit = (ev)=>{ ev.preventDefault(); const b = $('tsWeiter') || $('tsSetzen'); if(b && !b.disabled) b.click(); };   // Eingabetaste
     p1.oninput = ()=>{ const s = passwortStaerke(p1.value); $('tsStaerke').innerHTML = p1.value ? '<i style="width:' + (s * 25) + '%" class="s' + s + '"></i><span>' + (s ? STAERKE[s] : esc(Tresor.passwortRegelFehler(p1.value))) + '</span>' : ''; };
     // nur fokussieren, wenn noch nichts anderes den Fokus hat (sonst landet schnell Getipptes/Eingefuegtes im falschen Feld)
     setTimeout(()=>{ const a = document.activeElement; if(!a || a === document.body) p1.focus(); }, 50);
@@ -186,7 +192,7 @@
     $('tsWeiter').onclick = async ()=>{
       const r = lesen(); if(r.fehler){ $('tsFehler').textContent = r.fehler; return; }
       const b = $('tsWeiter'); b.disabled = true; b.textContent = 'Wird eingerichtet …';
-      try{ const { code } = await Tresor.einrichten(r.pw); codeZeigen(code, ()=> passkeyAnbieten(r.pw)); }
+      try{ const { code } = await Tresor.einrichten(r.pw); passwortMerken(r.pw); codeZeigen(code, ()=> passkeyAnbieten(r.pw)); }
       catch(e){ $('tsFehler').textContent = 'Einrichten fehlgeschlagen: ' + (e.message || e); b.disabled = false; b.textContent = 'Weiter'; }
     };
   }
@@ -271,7 +277,7 @@
       $('tsWeiter').onclick = async ()=>{
         const r = lesen(); if(r.fehler){ $('tsFehler').textContent = r.fehler; return; }
         const b = $('tsWeiter'); b.disabled = true; b.textContent = 'Wird eingerichtet …';
-        try{ const { code } = await Tresor.einrichten(r.pw); await anmeldungMerken('', 'Weiteres Gerät: neues Passwort, Daten aus dem OneDrive'); codeZeigen(code, ()=> passkeyAnbieten(r.pw)); }
+        try{ const { code } = await Tresor.einrichten(r.pw); passwortMerken(r.pw); await anmeldungMerken('', 'Weiteres Gerät: neues Passwort, Daten aus dem OneDrive'); codeZeigen(code, ()=> passkeyAnbieten(r.pw)); }
         catch(e){ $('tsFehler').textContent = 'Einrichten fehlgeschlagen: ' + (e.message || e); b.disabled = false; b.textContent = 'Weiter'; }
       };
       return;
@@ -506,8 +512,8 @@
       // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
       (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : '') +
       '<div class="ts-fehler" id="tsFehler" role="alert">' + esc(fehler || '') + '</div>' +
-      '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
-      '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
+      '<form id="tsForm" autocomplete="on">' + nutzerFeld() +
+      '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" name="password" autocomplete="current-password"></label>' +
       (pkAngebot ? '<label class="ts-check"><input type="checkbox" id="tsPkWunsch"> Danach Fingerabdruck / Face ID einrichten</label>' : '') +
       '<button type="submit" class="btn-primaer ts-voll" id="tsAuf">Entsperren</button></form>' +
       '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>' +
@@ -577,7 +583,7 @@
       const r = lesen(); if(r.fehler){ $('tsFehler').textContent = r.fehler; return; }
       const b = $('tsSetzen'); b.disabled = true; b.textContent = 'Wird gespeichert …';
       if(!await Tresor.passwortAendern(altGeheim, mitCode, r.pw)){ b.disabled = false; b.textContent = 'Speichern'; $('tsFehler').textContent = 'Speichern fehlgeschlagen.'; return; }
-      nachEntsperren(pkWunsch ? r.pw : null);
+      passwortMerken(r.pw); nachEntsperren(pkWunsch ? r.pw : null);
     };
   }
   function mitCode(){
@@ -749,7 +755,7 @@
     return sperre();
   }
 
-  global.TresorStart = { start, sperrenJetzt, codeZeigen,
+  global.TresorStart = { start, sperrenJetzt, codeZeigen, passwortMerken,
     // Einstellungen (bisheriger Speicher): Umzug beim naechsten Laden beginnen
     umzugStarten: ()=>{ try{ sessionStorage.setItem('umzug_jetzt', '1'); }catch(_){} location.reload(); },
     UMZUG_PFLICHT };

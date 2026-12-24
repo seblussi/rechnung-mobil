@@ -25,7 +25,7 @@ const PFLICHT_GRUND = '';
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': '2ytbjivnxLpH2k4+p+MRIjsHsLD+FUlgPbaDaO8UVRM=',
+  './Rechnungserfassung_Mobil.html': 'Tcntsdvcwy5P+A2goenMPD3QszMEwQcMJaTUSdB329E=',
   './manifest.json': 'oGmycJijIIy67JQt2/9DPvS7LFo04ldRKRTIcpUcfxY=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
@@ -51,7 +51,7 @@ const DATEIEN = {
   './lokal/krypto.js': 'j9HHt3IQYGDy7ei52Ax9+RJzaHtKmki2jraAHWnS1XA=',
   './lokal/lokalgraph.js': 'm1JWexsTvx9bUnWGRvROSUvoS+C9Z7WHZFHLlu3vJTA=',
   './lokal/mappe.js': 'egrkS5t7q7gobcjPyN6WvgCtYtvIcAAtLyF+FenRYHk=',
-  './lokal/tresor_start.js': 'BaDFs1l22OGr+qQAY0MHbj9doGSN+ZGFnjoHG61gDKA=',
+  './lokal/tresor_start.js': 'zWjkcWT4w0A5R8ddaYCHJFnoKp6lhq0ejy793RoArgc=',
   './lokal/sperrliste.js': '4Ml51NOEu8uk1tqq9/FM0B4a8bBO1z3hLr7FgtWHFFY=',
   './lib/argon2.umd.min.js': 'rP4RsBWFL1k6rdxREW9x3HhQ5FUeazTULB+IzzljXwM=',
   './lokal/tresor.js': 'sg4uMcJjdB1DO7t3c04z05dqt+uD8vJAZerPWiqZwWw=',
@@ -118,5 +118,19 @@ self.addEventListener('fetch', (event) => {
       cache.put(anfrage, kopie).catch(() => {});
     }
     return antwort;
+  })());
+});
+
+// Antwort auf eine Rückmeldung (24.12.2026, nur wer es eingeschaltet hat): kurzer Hinweis ohne Inhalt, Tippen öffnet die App
+self.addEventListener('push', (event) => {
+  let d = {}; try{ d = event.data ? event.data.json() : {}; }catch(_){}
+  event.waitUntil(self.registration.showNotification(String(d.titel || 'DienstDoc').slice(0, 80), { body: String(d.text || '').slice(0, 200), icon: 'icon-192-maskable.png', tag: 'dienstdoc-' + (d.ziel || 'hinweis'), data: { ziel: d.ziel || '' } }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const alle = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if(alle[0]){ alle[0].postMessage('antwort-pruefen'); await alle[0].focus(); return; }
+    await self.clients.openWindow('Rechnungserfassung_Mobil.html');
   })());
 });

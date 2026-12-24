@@ -253,7 +253,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="2eb8170720cd"
+CODE_STAND="0b588dfa4679"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1327,6 +1327,7 @@ function erstelleKern(deps) {
   async function konto(request, context) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
+    if (aktion === 'nachricht-ruf') return nachrichtRuf(request, context);
     if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
     const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' || aktion === 'nachricht' });
@@ -1342,7 +1343,7 @@ function erstelleKern(deps) {
       if (aktion === 'umfrage') return json(200, cors, await betreiberUmfrage());
       if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
-      if (aktion === 'kontakte') return json(200, cors, await betreiberKontakte());
+      if (aktion === 'kontakte') return json(200, cors, daten && daten.schritt === 'umziehen' ? await kontakteUmziehen(daten, log) : await betreiberKontakte());
       if (aktion === 'nachrichten') return json(200, cors, await betreiberNachrichten(daten || {}, log));
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
@@ -1755,17 +1756,21 @@ function erstelleKern(deps) {
   let betriebGeprueft = '', betriebLauf = null;
   async function betriebLesen() { return (await speicher().partition('betrieb')).find((e) => e.rowKey === 'zahlungen') || null; }
   async function betriebMerken(ref) { await speicher().loeschen('betrieb', 'zahlungen'); await speicher().anlegen({ partitionKey: 'betrieb', rowKey: 'zahlungen', art: 'betrieb', betrag: 0, zeit: heute(), seiten: 0, ref, status: 'ok', test: false }); }
-  async function testgeldLoeschen(erstmals) {
+  // seit: Beginn einer spaeteren Testphase. Briefe daraus hat zuerst das Testgeld bezahlt -- sonst fehlte dem Kunden danach eingezahltes Geld.
+  async function testgeldLoeschen(erstmals, seit) {
     const alle = await speicher().alle(), stempel = String(jetzt()), konten = {}; let summe = 0, n = 0;
     const weg = async (e) => { await speicher().anlegen({ partitionKey: 'testarchiv', rowKey: stempel + '-' + crypto.randomBytes(6).toString('hex'), art: 'testarchiv', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: true, inhalt: JSON.stringify(e).slice(0, 30000) }); await speicher().loeschen(e.partitionKey, e.rowKey); };
     for (const e of alle) if (/^[0-9a-f]{64}$/.test(e.partitionKey)) (konten[e.partitionKey] = konten[e.partitionKey] || []).push(e);
     for (const [kid, z] of Object.entries(konten)) {
       const brief = (e) => ['brief', 'storno', 'brief-nach'].includes(e.art), geld = z.filter((e) => e.test && !brief(e)), rest = z.filter((e) => !geld.includes(e)), vorher = z.reduce((s, e) => s + (+e.betrag || 0), 0);
       // Briefe bleiben (Status, Nachweis), kosten aus der Testzeit aber nichts mehr und verbrauchen keinen Freibrief
-      if (!rest.some((e) => e.art === 'aufladung')) for (const e of rest.filter((x) => brief(x) && ((+x.betrag || 0) || x.frei))) { await speicher().aendern({ partitionKey: kid, rowKey: e.rowKey, betrag: 0, frei: false, testBetrag: +e.betrag || 0 }); e.betrag = 0; }
+      const echt = rest.some((e) => e.art === 'aufladung');
+      if (!echt) for (const e of rest.filter((x) => brief(x) && ((+x.betrag || 0) || x.frei))) { await speicher().aendern({ partitionKey: kid, rowKey: e.rowKey, betrag: 0, frei: false, testBetrag: +e.betrag || 0 }); e.betrag = 0; }
       for (const e of geld) await weg(e);
       const stand = rest.reduce((s, e) => s + (+e.betrag || 0), 0);
-      if (stand < 0 && geld.length) await speicher().anlegen({ partitionKey: kid, rowKey: 'testende-' + stempel, art: 'korrektur', betrag: -stand, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
+      const testSumme = geld.reduce((s, e) => s + (+e.betrag || 0), 0), testBriefe = -rest.filter((e) => brief(e) && seit && String(e.zeit) >= seit).reduce((s, e) => s + (+e.betrag || 0), 0);
+      const dazu = echt ? Math.max(0, Math.min(testSumme, testBriefe)) : Math.max(0, -stand);
+      if (dazu && geld.length) await speicher().anlegen({ partitionKey: kid, rowKey: 'testende-' + stempel, art: 'korrektur', betrag: dazu, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
       if (geld.length) { n++; summe += Math.max(0, vorher); }
     }
     for (const e of alle) {
@@ -1783,7 +1788,7 @@ function erstelleKern(deps) {
       if (modus === 'test') { if (st) await betriebMerken('test|war-live'); return true; }   // ohne Eintrag gab es noch nie echte Zahlungen
       if (riegel && jetzt() - Date.parse(riegel.zeit) < 3 * 6e4) return false; if (riegel) await speicher().loeschen('betrieb', 'riegel');
       if (!await speicher().anlegen({ partitionKey: 'betrieb', rowKey: 'riegel', art: 'betrieb', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false })) return false;
-      const r = await testgeldLoeschen(!war[1]); await betriebMerken('live|war-live'); await speicher().loeschen('betrieb', 'riegel');
+      const r = await testgeldLoeschen(!war[1], war[1] && st ? String(st.zeit) : ''); await betriebMerken('live|war-live'); await speicher().loeschen('betrieb', 'riegel');
       log('Zahlungen live: Testguthaben von ' + r.konten + ' Konten auf 0 gesetzt'); try { await pushAnAlle('DienstDoc: Zahlungen sind live', 'Testguthaben von ' + r.konten + ' Konten auf 0 gesetzt (zusammen ' + (r.summe / 100).toFixed(2).replace('.', ',') + ' €).', log); } catch (_) {}
       return true;
     })().finally(() => { betriebLauf = null; });
@@ -2896,7 +2901,40 @@ function erstelleKern(deps) {
     await speicher().anlegen({ partitionKey: 'nachricht', rowKey: zeit.replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(5).toString('hex'), art: 'nachricht', betrag: 0, zeit, seiten: 0, ref: kid, kuerzel: ps || '', status: wer, test: false, inhalt: JSON.stringify(inhalt) });
     return zeit;
   }
+  // Benachrichtigung bei einer Antwort, nur auf Wunsch: Web-Fassung per Web Push (Partition 'nutzerpush'), Android-App fragt stuendlich mit
+  // einem eigenen Rufzeichen nach (Partition 'nachrichtruf'), das ausser „neu: ja/nein“ nichts kann. Nie mit Inhalt.
+  const RUF_JE_KONTO = 5, rufHash = (t) => sha('ruf|' + t).slice(0, 40), pushHash = (ep) => sha(ep).slice(0, 32);
+  const nachrichtNeu = async (kid, l) => { const s = await nachrichtStand(kid); return l.filter((e) => e.ref === kid && e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')).length; };
+  async function nachrichtPush(kid, d) {
+    const zeile = (p, r, x) => speicher().ersetzen(Object.assign({ partitionKey: p, rowKey: r, art: p, betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false }, x));
+    const platz = async (p, wahl) => { const l = (await speicher().partition(p)).filter(wahl).sort((a, b) => String(a.zeit).localeCompare(String(b.zeit))); for (const e of l.slice(0, Math.max(0, l.length - RUF_JE_KONTO + 1))) await speicher().loeschen(p, e.rowKey); };
+    if (d.weg) { if (d.weg.endpoint) { const r = pushHash(String(d.weg.endpoint)); if ((await speicher().partition('nutzerpush')).some((e) => e.rowKey === r && e.konto === kid)) await speicher().loeschen('nutzerpush', r); }
+      if (d.weg.ruf) { const r = rufHash(String(d.weg.ruf)); if ((await speicher().partition('nachrichtruf')).some((e) => e.rowKey === r && e.ref === kid)) await speicher().loeschen('nachrichtruf', r); } return { ok: true }; }
+    if (d.ruf === true) { const t = b64u(crypto.randomBytes(24)); await platz('nachrichtruf', (e) => e.ref === kid); await zeile('nachrichtruf', rufHash(t), { ref: kid }); return { ok: true, ruf: t }; }
+    if (d.abo) {
+      const a = d.abo, ep = String(a.endpoint || ''); if (ep.length > 1000 || !PUSH_DIENSTE.test(ep) || !a.keys || b64uLesen(a.keys.p256dh).length !== 65 || b64uLesen(a.keys.auth).length !== 16) return { ok: false, message: 'Benachrichtigungen gehen auf diesem Gerät nicht.' };
+      await platz('nutzerpush', (e) => e.konto === kid && e.rowKey !== pushHash(ep)); await zeile('nutzerpush', pushHash(ep), { konto: kid, ref: JSON.stringify({ endpoint: ep, keys: { p256dh: a.keys.p256dh, auth: a.keys.auth } }) });
+    }
+    return { ok: true, oeffentlich: (await vapid()).oeffentlich };
+  }
+  async function nachrichtMelden(kid, log) {
+    for (const a of (await speicher().partition('nutzerpush')).filter((e) => e.konto === kid)) try {
+      const r = await pushSenden(JSON.parse(a.ref), JSON.stringify({ titel: 'DienstDoc', text: 'Neue Antwort auf deine Rückmeldung.', ziel: 'nachricht' }));
+      if (r && (r.status === 404 || r.status === 410)) await speicher().loeschen('nutzerpush', a.rowKey);
+    } catch (e) { log('Push an Nutzer: ' + ((e && e.message) || e)); }
+  }
+  // Abfrage der Android-App im Hintergrund: ohne Freischaltcode und Kontoschluessel, nur mit dem Rufzeichen
+  async function nachrichtRuf(request, context) {
+    const id = absender(request), t = jetzt(), min = gesperrt(id, t); if (min) return json(429, {}, { ok: false });
+    if (request.method !== 'POST' || !speicherAn()) return json(400, {}, { ok: false });
+    let d = null; try { d = JSON.parse(await request.text()); } catch (_) {} const ruf = String((d && d.ruf) || '');
+    const z = /^[\w-]{32}$/.test(ruf) ? (await speicher().partition('nachrichtruf')).find((e) => e.rowKey === rufHash(ruf)) : null;
+    if (!z) return json(200, {}, { ok: true, ende: true });   // abgelaufen oder geloescht: Die App hoert auf zu fragen
+    const l = await speicher().partition('nachricht'); if (!l.some((e) => e.ref === z.ref)) { await speicher().loeschen('nachrichtruf', z.rowKey); return json(200, {}, { ok: true, ende: true }); }
+    return json(200, {}, { ok: true, neu: (await nachrichtNeu(z.ref, l)) > 0 });
+  }
   async function nachricht(kid, ps, d, log) {
+    if (d.schritt === 'push') return nachrichtPush(kid, d);
     const alle = nachrichtSort(await speicher().partition('nachricht')), meine = alle.filter((e) => e.ref === kid);
     if (d.schritt === 'senden') {
       const text = nachrichtText(d.text); if (text.length < 2) return { ok: false, message: 'Bitte kurz schreiben, worum es geht.' };
@@ -2926,7 +2964,7 @@ function erstelleKern(deps) {
       else if (d.schritt === 'antworten') {
         const text = nachrichtText(d.text); if (!text) return { ok: false, message: 'Die Antwort ist leer.' };
         const zeit = await nachrichtAblegen(kid, '', 'betreiber', { text }); await nachrichtStand(kid, { team: zeit });
-        await betreiberMelden('Antwort an Konto ' + kid.slice(0, 12) + ' geschickt', log);   // wer den Schluessel stiehlt, kann nicht unbemerkt in unserem Namen schreiben
+        await nachrichtMelden(kid, log); await betreiberMelden('Antwort an Konto ' + kid.slice(0, 12) + ' geschickt', log);   // wer den Schluessel stiehlt, kann nicht unbemerkt in unserem Namen schreiben
       } else return { ok: false, message: 'Unbekannter Schritt.' };
       return betreiberNachrichten({}, log);
     }
@@ -3088,6 +3126,7 @@ function erstelleKern(deps) {
       'Brief-Statistik': alle.filter((e) => e.partitionKey === 'briefstat' && eigene(e)).map((e) => Object.assign({ tag: String(e.rowKey).slice(0, 10), seiten: e.seiten }, lies(e))),
       'Freischaltcode': { kuerzel: ps, installation: inst ? Object.assign({ tage: inst.betrag }, lies(inst)) : null, notiz_des_betreibers: cn ? cn.text || '' : '' },
       'Rückmeldungen': nachrichtSort(alle.filter((e) => e.partitionKey === 'nachricht' && e.ref === kid)).map((e) => { const x = nachrichtLesen(e); return { zeit: x.zeit, von: x.von === 'team' ? 'DienstDoc' : 'dir', art: x.art, text: x.text, technik: x.info }; }),
+      'Benachrichtigung bei Antwort': alle.filter((e) => (e.partitionKey === 'nutzerpush' && e.konto === kid) || (e.partitionKey === 'nachrichtruf' && e.ref === kid)).map((e) => ({ seit: e.zeit, art: e.partitionKey === 'nutzerpush' ? 'Push im Browser' : 'Android-App fragt nach' })),
       'Betatester': t ? lies(t) : 'keine Einwilligung', 'Gerät': g ? { gebunden_seit: g.zeit || '' } : null, 'Gerätewechsel': alle.filter((e) => e.partitionKey === 'geraetwechsel' && e.ref === kid).map((e) => e.zeit),
       'Sperre': sp ? { seit: sp.zeit, grund: sp.grund || '' } : 'keine', 'Notiz des Betreibers zum Konto': n ? n.text || '' : '', 'Kartenabfragen je Monat': alle.filter((e) => e.partitionKey === 'geozaehler' && e.ref === kid).map((e) => ({ monat: e.monat, zweck: e.zweck, suche: e.suche || 0, route: e.route || 0 })),
       'Zahlungsmittel (nur Prüfsummen, gegen Betrug)': alle.filter((e) => e.partitionKey === 'zm' && zmKonten(e).includes(kid)).length,
@@ -3110,9 +3149,9 @@ function erstelleKern(deps) {
     try { if (a && a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {}); if (a && a.vault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE'); } catch (_) {}
     for (const e of await speicher().alle()) {
       if (['sicherkontakt', 'kontaktcode', 'auto', 'pro', 'geraetbindung', 'notiz', 'loeschwunsch', 'kontocode', 'nachrichtstand'].includes(e.partitionKey) && e.rowKey === kid) await weg(e.partitionKey, e.rowKey);
-      else if (['geraetwechsel', 'werbecode', 'nachricht'].includes(e.partitionKey) && e.ref === kid) await weg(e.partitionKey, e.rowKey);
+      else if (['geraetwechsel', 'werbecode', 'nachricht', 'nachrichtruf'].includes(e.partitionKey) && e.ref === kid) await weg(e.partitionKey, e.rowKey);
       else if (e.partitionKey === 'geozaehler' && e.ref === kid) await weg(e.partitionKey, e.rowKey);
-      else if (e.partitionKey === 'aboverlauf' && e.konto === kid) await weg(e.partitionKey, e.rowKey);
+      else if (['aboverlauf', 'nutzerpush'].includes(e.partitionKey) && e.konto === kid) await weg(e.partitionKey, e.rowKey);
       else if (e.partitionKey === 'tester' && ps && e.rowKey === ps) await weg('tester', ps);
       else if (selbst && ['freicode', 'codekonto', 'codenotiz', 'installation'].includes(e.partitionKey) && e.rowKey === ps) await weg(e.partitionKey, ps);
       else if (e.partitionKey === kid && (e.art === 'kontakt' || e.art === 'produkt')) await weg(kid, e.rowKey);
@@ -3132,6 +3171,27 @@ function erstelleKern(deps) {
   // Meldung an alle: Der Statistik-Schluessel allein reicht nicht (sonst koennte ein Dieb in unserem Namen Mails verschicken). Die Konsole
   // muss zuerst eine versiegelte Zufallszahl oeffnen, das geht nur mit dem privaten Notfallschluessel.
   const NOTFALL_GLEICHZEITIG = 49, NOTFALL_MAX = 1000;
+  // Nachweis: Die Konsole hat die versiegelte Zufallszahl geoeffnet, besitzt also den privaten Notfallschluessel
+  async function notfallNachweis(antwort) {
+    const f = await kontaktZeile('notfallfrage', 'aktuell'); let q = {}; try { q = JSON.parse((f && f.inhalt) || '{}') || {}; } catch (_) {}
+    return !!q.h && jetzt() <= q.bis && gleich(sha('frage|' + String(antwort || '')), q.h);
+  }
+  // Wunsch 24.12.2026: Nach einem Wechsel gilt nur noch der neueste Notfallschluessel. Die Konsole oeffnet die Adressen mit dem alten,
+  // versiegelt sie neu und schickt sie zurueck; der Server nimmt sie nur mit Nachweis des neuen Schluessels und nur fuer alte Zeilen.
+  async function kontakteUmziehen(d, log) {
+    if (!notfallKey() || !await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem neuen Notfallschlüssel fehlt oder ist abgelaufen.' };
+    const zeilen = (await speicher().partition('sicherkontakt')).concat(await speicher().partition('kontaktcode')); let n = 0;
+    for (const x of (Array.isArray(d.liste) ? d.liste : []).slice(0, 5000)) {
+      const s = String((x && x.s) || ''), z = zeilen.filter((e) => /^[0-9a-f]{12}$/.test(String(x && x.k)) && e.rowKey.startsWith(x.k));
+      if (!z.length || s.length > 2000 || !/^n1\.[\w-]{43}\.[\w-]{16}\.[\w-]+$/.test(s)) continue;
+      for (const e of z.filter((y) => y.fp !== notfallFp()).slice(0, 1)) {   // bestaetigte zuerst; offene Bestaetigungen behalten ihren Code
+        let inhalt = s; if (e.partitionKey === 'kontaktcode') { let i = {}; try { i = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} inhalt = JSON.stringify(Object.assign(i, { s })); }
+        await speicher().ersetzen({ partitionKey: e.partitionKey, rowKey: e.rowKey, art: e.partitionKey, betrag: 0, zeit: e.zeit, seiten: 0, ref: '', status: e.status || 'ok', test: false, fp: notfallFp(), inhalt }); n++;
+      }
+    }
+    if (n) await betreiberMelden(n + ' Adressen auf den neuen Notfallschlüssel übertragen', log);
+    return { ok: true, n };
+  }
   async function betreiberNotfallMail(d, log) {
     if (!mailBereit()) return { ok: false, message: 'Der Mailversand über Azure ist nicht eingerichtet. Bitte das Einrichtungsskript einmal laufen lassen.' };
     const betreiber = KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')) ? String(env.ALARM_EMAIL) : '';
@@ -3148,8 +3208,7 @@ function erstelleKern(deps) {
       return { ok: true, frage: versiegeln(z) };
     }
     if (d.schritt !== 'senden') return { ok: false, message: 'Unbekannter Schritt.' };
-    const f = await kontaktZeile('notfallfrage', 'aktuell'); let q = {}; try { q = JSON.parse((f && f.inhalt) || '{}') || {}; } catch (_) {}
-    if (!q.h || jetzt() > q.bis || !gleich(sha('frage|' + String(d.antwort || '')), q.h)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
+    if (!await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
     const an = [...new Set((Array.isArray(d.an) ? d.an : []).map((x) => einzeilig(x, 120).toLowerCase()).filter((x) => KONTAKT_MAIL.test(x)))].slice(0, NOTFALL_MAX);
     if (!an.length || betreff.length < 3 || text.length < 20) return { ok: false, message: 'Empfänger, Betreff oder Text fehlt.' };
     const antwort = KONTAKT_MAIL.test(String(d.antwortAn || '')) ? String(d.antwortAn) : '';
@@ -3462,6 +3521,7 @@ function erstelleKern(deps) {
     return { ok: true, kennung: t.kid.slice(0, 12), text };
   }
   // Wunsch 06.12.2026: Guthaben eines Kontos zum Testen setzen -- nur im Testmodus (Stripe-Testschlüssel), als Testbuchung
+  // Im echten Betrieb bewusst gesperrt (Entscheidung 24.12.2026): sonst koennte ein gestohlener Statistik-Schluessel Guthaben schenken
   async function betreiberGuthaben(d) {
     if (!nurTest()) return { ok: false, message: 'Guthaben ändern geht nur im Testmodus (alle Zahlarten mit Testschlüsseln).' };
     const t = await kontoZurKennung(d.kennung);
@@ -3753,7 +3813,7 @@ function erstelleKern(deps) {
     { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
       for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (e.partitionKey === 'mailzaehler' && String(e.zeit) < alt(2))) await weg(e);
       // Speicherfristen (24.12.2026): Alarme 12 Monate, Gerätewechsel und SEPA-Zählung nur, solange die Prüfung sie braucht
-      for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['nachricht', 'nachrichtstand'].includes(e.partitionKey) && String(e.zeit) < alt(NACHRICHT_TAGE)) || (['geraetwechsel', 'sepa', 'testarchiv'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
+      for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['nachricht', 'nachrichtstand', 'nachrichtruf', 'nutzerpush'].includes(e.partitionKey) && String(e.zeit) < alt(NACHRICHT_TAGE)) || (['geraetwechsel', 'sepa', 'testarchiv'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
     try { await loeschwuensche(log); } catch (x) { log('Löschwunsch: ' + ((x && x.message) || x)); }
     // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
     const ps = {};
@@ -3860,7 +3920,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '2eb8170720cd' };
+module.exports = { code: '0b588dfa4679' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -4207,7 +4267,7 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   # damit keine Zusatz-Erweiterung der CLI noetig ist. Klappt etwas nicht, laeuft alles andere normal weiter.
   if [ -n "$NOTFALL_NEU" ]; then
     NOTFALL_ALT="$(einst NOTFALL_OEFFENTLICH)"
-    if [ -n "$NOTFALL_ALT" ] && [ "$NOTFALL_ALT" != "$NOTFALL_NEU" ]; then echo "   Hinweis: Neuer Notfallschluessel - bisherige Adressen oeffnet nur der alte Schluessel (gut aufheben), die App fragt neu nach."; fi
+    if [ -n "$NOTFALL_ALT" ] && [ "$NOTFALL_ALT" != "$NOTFALL_NEU" ]; then echo "   Hinweis: Neuer Notfallschluessel. Jetzt in der Konsole unter Notfall die bisherigen Adressen uebertragen, danach ist der alte Schluessel ueberfluessig."; fi
     setzen NOTFALL_OEFFENTLICH "$NOTFALL_NEU"; echo "   Notfallschluessel (oeffentlicher Teil) hinterlegt."
   fi
   echo "   Mailversand fuer Sicherheitsmeldungen ..."
