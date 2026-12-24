@@ -253,7 +253,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="4d1a01940180"
+CODE_STAND="2eb8170720cd"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1328,8 +1328,8 @@ function erstelleKern(deps) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
     if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail';
-    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' });
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten';
+    const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' || aktion === 'nachricht' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
     if (!kontoBereit()) return json(503, cors, { status: 503, message: 'Das Guthabenkonto ist an dieser Weiterleitung nicht eingerichtet.' });
@@ -1343,6 +1343,7 @@ function erstelleKern(deps) {
       if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
       if (aktion === 'kontakte') return json(200, cors, await betreiberKontakte());
+      if (aktion === 'nachrichten') return json(200, cors, await betreiberNachrichten(daten || {}, log));
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
@@ -1401,6 +1402,7 @@ function erstelleKern(deps) {
         if (schritt === 'loeschen') return json(200, cors, await meinKontoLoeschen(kid, e.codePseudonym, log));
         return json(200, cors, await meineDaten(kid, e.codePseudonym));
       }
+      if (aktion === 'nachricht') return json(200, cors, await nachricht(kid, e.codePseudonym, (daten && daten.nachricht) || {}, log));
       if (aktion === 'kontakt') return json(200, cors, await kontakt(kid, (daten && daten.kontakt) || {}, log));
       const offen = await zahlartenFuer(kid), selbst = offen.length < zahlarten().length;
       if (selbst && ['aufladen', 'auto-einrichten', 'abo-start'].includes(aktion) && !offen.includes(daten.zahlart === 'paypal' ? 'paypal' : 'stripe')) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
@@ -1743,6 +1745,50 @@ function erstelleKern(deps) {
     const r = await holeFetch()(paypalBasis() + pfad, { method: methode, headers: kopf, body: inhalt === undefined ? undefined : JSON.stringify(inhalt) });
     const j = await r.json().catch(() => null);
     return { ok: r.ok, status: r.status, j };
+  }
+
+  // ---------- Umstellung von Test- auf echte Zahlungen (Wunsch 24.12.2026) ----------
+  // Beim ersten Aufruf mit echten Schluesseln (Stripe und PayPal, soweit eingerichtet) verschwindet alles Testgeld: Guthaben auf 0, Testbonus,
+  // Test-Abos und hinterlegte Testkarten weg. Sonst bezahlte Testguthaben echte Briefe. Vor allem anderen, einmal je Umstellung, mit Kopie
+  // (testarchiv, 90 Tage). Echtes Geld aus einer frueheren Live-Zeit bleibt immer stehen.
+  const echtBetrieb = () => (stripeAn() || paypalAn()) && (!stripeAn() || /^(sk|rk)_live_/.test(String(env.STRIPE_GEHEIM))) && (!paypalAn() || env.PAYPAL_MODUS === 'live');
+  let betriebGeprueft = '', betriebLauf = null;
+  async function betriebLesen() { return (await speicher().partition('betrieb')).find((e) => e.rowKey === 'zahlungen') || null; }
+  async function betriebMerken(ref) { await speicher().loeschen('betrieb', 'zahlungen'); await speicher().anlegen({ partitionKey: 'betrieb', rowKey: 'zahlungen', art: 'betrieb', betrag: 0, zeit: heute(), seiten: 0, ref, status: 'ok', test: false }); }
+  async function testgeldLoeschen(erstmals) {
+    const alle = await speicher().alle(), stempel = String(jetzt()), konten = {}; let summe = 0, n = 0;
+    const weg = async (e) => { await speicher().anlegen({ partitionKey: 'testarchiv', rowKey: stempel + '-' + crypto.randomBytes(6).toString('hex'), art: 'testarchiv', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: true, inhalt: JSON.stringify(e).slice(0, 30000) }); await speicher().loeschen(e.partitionKey, e.rowKey); };
+    for (const e of alle) if (/^[0-9a-f]{64}$/.test(e.partitionKey)) (konten[e.partitionKey] = konten[e.partitionKey] || []).push(e);
+    for (const [kid, z] of Object.entries(konten)) {
+      const brief = (e) => ['brief', 'storno', 'brief-nach'].includes(e.art), geld = z.filter((e) => e.test && !brief(e)), rest = z.filter((e) => !geld.includes(e)), vorher = z.reduce((s, e) => s + (+e.betrag || 0), 0);
+      // Briefe bleiben (Status, Nachweis), kosten aus der Testzeit aber nichts mehr und verbrauchen keinen Freibrief
+      if (!rest.some((e) => e.art === 'aufladung')) for (const e of rest.filter((x) => brief(x) && ((+x.betrag || 0) || x.frei))) { await speicher().aendern({ partitionKey: kid, rowKey: e.rowKey, betrag: 0, frei: false, testBetrag: +e.betrag || 0 }); e.betrag = 0; }
+      for (const e of geld) await weg(e);
+      const stand = rest.reduce((s, e) => s + (+e.betrag || 0), 0);
+      if (stand < 0 && geld.length) await speicher().anlegen({ partitionKey: kid, rowKey: 'testende-' + stempel, art: 'korrektur', betrag: -stand, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
+      if (geld.length) { n++; summe += Math.max(0, vorher); }
+    }
+    for (const e of alle) {
+      if ((e.partitionKey === 'auto' || e.partitionKey === 'sepa') && (erstmals || e.test)) await speicher().loeschen(e.partitionKey, e.rowKey);   // Testkarten und -IBANs gibt es im echten Betrieb nicht
+      if (e.partitionKey === 'pro' && e.aboSub && (erstmals || e.aboTest)) await speicher().aendern({ partitionKey: 'pro', rowKey: e.rowKey, aboSub: '', aboStatus: '', aboBis: '', aboTakt: '', aboKunde: '', aboKonto: '', aboArt: '', aboVault: '', aboPayer: '', aboKuendigt: false, aboTest: false });
+    }
+    return { konten: n, summe };
+  }
+  async function betriebPruefen(log) {
+    const modus = echtBetrieb() ? 'live' : 'test'; if (!speicherAn() || betriebGeprueft === modus) return true;
+    if (!betriebLauf) betriebLauf = (async () => {
+      const st = await betriebLesen(), war = String((st && st.ref) || '').split('|');   // 'test' | 'live', dahinter 'war-live', wenn es schon echte Zahlungen gab
+      if (war[0] === modus) return true;
+      const riegel = (await speicher().partition('betrieb')).find((e) => e.rowKey === 'riegel');
+      if (modus === 'test') { if (st) await betriebMerken('test|war-live'); return true; }   // ohne Eintrag gab es noch nie echte Zahlungen
+      if (riegel && jetzt() - Date.parse(riegel.zeit) < 3 * 6e4) return false; if (riegel) await speicher().loeschen('betrieb', 'riegel');
+      if (!await speicher().anlegen({ partitionKey: 'betrieb', rowKey: 'riegel', art: 'betrieb', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false })) return false;
+      const r = await testgeldLoeschen(!war[1]); await betriebMerken('live|war-live'); await speicher().loeschen('betrieb', 'riegel');
+      log('Zahlungen live: Testguthaben von ' + r.konten + ' Konten auf 0 gesetzt'); try { await pushAnAlle('DienstDoc: Zahlungen sind live', 'Testguthaben von ' + r.konten + ' Konten auf 0 gesetzt (zusammen ' + (r.summe / 100).toFixed(2).replace('.', ',') + ' €).', log); } catch (_) {}
+      return true;
+    })().finally(() => { betriebLauf = null; });
+    let ok = false; try { ok = await betriebLauf; } catch (x) { log('Umstellung der Zahlungen: ' + ((x && x.message) || x)); ok = modus === 'test'; }
+    if (ok) betriebGeprueft = modus; return ok;
   }
 
   // ---------- /stripe/webhook ----------
@@ -2151,7 +2197,7 @@ function erstelleKern(deps) {
   }
   async function autoSchreiben(kid, a) {
     await speicher().loeschen('auto', kid);
-    await speicher().anlegen({ partitionKey: 'auto', rowKey: kid, art: 'auto', betrag: +a.betrag || 0, betragNeu: +a.betragNeu || 0, an: !!a.an, kunde: a.kunde || '', pm: a.pm || '', karte: a.karte || '', hinweis: a.hinweis || '', laeuft: a.laeuft || '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false,
+    await speicher().anlegen({ partitionKey: 'auto', rowKey: kid, art: 'auto', betrag: +a.betrag || 0, betragNeu: +a.betragNeu || 0, an: !!a.an, kunde: a.kunde || '', pm: a.pm || '', karte: a.karte || '', hinweis: a.hinweis || '', laeuft: a.laeuft || '', zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: testmodus(),
       art2: a.art || '', vault: a.vault || '', ppSetup: a.ppSetup || '', payer: a.payer || '' });
   }
   const autoFuerApp = (a) => a ? { an: a.an, betrag: a.betrag, karte: a.karte, hinweis: a.hinweis, art: a.art || 'karte' } : { an: false, betrag: 0, karte: '', hinweis: '', art: '' };
@@ -2435,6 +2481,7 @@ function erstelleKern(deps) {
   }
   async function proLesen(kid) { return (await speicher().partition('pro')).find((e) => e.rowKey === kid) || {}; }
   async function proSchreiben(kid, felder) {
+    if (felder.aboSub) felder = Object.assign({ aboTest: testmodus() }, felder);
     const alt = await proLesen(kid);
     if (alt.rowKey) await speicher().aendern(Object.assign({ partitionKey: 'pro', rowKey: kid }, felder));
     else await speicher().anlegen(Object.assign({ partitionKey: 'pro', rowKey: kid, art: 'pro', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, vorgabe: '', testStart: '' }, felder));
@@ -2520,7 +2567,7 @@ function erstelleKern(deps) {
   // taeglich: faellige PayPal-Abos verlaengern (ab 1 Tag vor Laufzeitende), gekuendigte bzw. nicht bezahlte beenden
   async function aboPaypalVerlaengern(log) {
     log = log || (() => {});
-    if (!paypalAn()) return { verlaengert: 0, beendet: 0 };
+    if (!paypalAn() || !await betriebPruefen(log)) return { verlaengert: 0, beendet: 0 };
     let verlaengert = 0, beendet = 0;
     for (const z of await speicher().partition('pro')) {
       if (z.aboArt !== 'paypal' || !z.aboVault || !/^(active|trialing|past_due)$/.test(z.aboStatus || '')) continue;
@@ -2832,6 +2879,64 @@ function erstelleKern(deps) {
     return zeilen.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { ps: e.rowKey, zuletzt: e.zeit, name: x.name || '', mail: x.mail || '', am: x.am || '', fassung: x.fassung || '', konto: x.konto || '', daten: x.daten || {} }; })
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
+  // ---------- Rueckmeldungen als Nachrichten (Wunsch 24.12.2026) ----------
+  // App: schreiben und Verlauf lesen; Konsole: lesen, antworten, erledigen, loeschen. Partition 'nachricht' (eine Zeile je Nachricht,
+  // ref = Konto), 'nachrichtstand' (je Konto: bis wohin gelesen, erledigt). Kein Titel, kein Patientenname; nach 12 Monaten weg.
+  const NACHRICHT_TAGE = 365, NACHRICHT_LANG = 1500, NACHRICHT_JE_TAG = 20, NACHRICHT_ALLE_TAG = 500, NACHRICHT_ARTEN = ['Fehler', 'Idee', 'Kritik', 'Lob'];
+  const nachrichtText = (t) => String(t || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, NACHRICHT_LANG).trim();
+  const nachrichtLesen = (e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { id: e.rowKey, zeit: e.zeit, von: e.status === 'betreiber' ? 'team' : 'ich', art: x.art || '', text: x.text || '', info: x.info || '' }; };
+  const nachrichtSort = (l) => l.sort((a, b) => String(a.rowKey).localeCompare(String(b.rowKey)));
+  async function nachrichtStand(kid, neu) {
+    const z = (await speicher().partition('nachrichtstand')).find((x) => x.rowKey === kid); let s = {}; try { s = JSON.parse((z && z.inhalt) || '{}') || {}; } catch (_) {}
+    if (neu) { s = Object.assign(s, neu); await speicher().ersetzen({ partitionKey: 'nachrichtstand', rowKey: kid, art: 'nachrichtstand', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(s) }); }
+    return s;
+  }
+  async function nachrichtAblegen(kid, ps, wer, inhalt) {
+    const zeit = new Date(jetzt()).toISOString();
+    await speicher().anlegen({ partitionKey: 'nachricht', rowKey: zeit.replace(/[^0-9]/g, '') + '-' + crypto.randomBytes(5).toString('hex'), art: 'nachricht', betrag: 0, zeit, seiten: 0, ref: kid, kuerzel: ps || '', status: wer, test: false, inhalt: JSON.stringify(inhalt) });
+    return zeit;
+  }
+  async function nachricht(kid, ps, d, log) {
+    const alle = nachrichtSort(await speicher().partition('nachricht')), meine = alle.filter((e) => e.ref === kid);
+    if (d.schritt === 'senden') {
+      const text = nachrichtText(d.text); if (text.length < 2) return { ok: false, message: 'Bitte kurz schreiben, worum es geht.' };
+      const tag = new Date(jetzt() - 864e5).toISOString(), frisch = alle.filter((e) => e.status === 'nutzer' && String(e.zeit) > tag);
+      if (frisch.filter((e) => e.ref === kid || (ps && e.kuerzel === ps)).length >= NACHRICHT_JE_TAG) return { ok: false, message: 'Heute sind schon ' + NACHRICHT_JE_TAG + ' Nachrichten angekommen. Bitte morgen weiterschreiben oder eine E-Mail schicken.' };
+      if (frisch.length >= NACHRICHT_ALLE_TAG) return { ok: false, message: 'Gerade kommen zu viele Nachrichten an. Bitte schick eine E-Mail.' };
+      const art = NACHRICHT_ARTEN.includes(d.art) ? d.art : '', s = await nachrichtStand(kid), offen = meine.some((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || ''));
+      const zeit = await nachrichtAblegen(kid, ps, 'nutzer', { art, text, info: einzeilig(d.info, 120) });
+      await nachrichtStand(kid, { erledigt: false, ich: zeit });
+      if (!offen) try { await pushAnAlle('DienstDoc: neue Nachricht', (art || 'Rückmeldung') + ' von Konto ' + kid.slice(0, 12) + '. Lesen: Konsole, Reiter Nachrichten.', log); } catch (_) {}   // nie der Text; keine Push-Flut bei mehreren hintereinander
+      return { ok: true, liste: meine.map(nachrichtLesen).concat([{ zeit, von: 'ich', art, text }]).slice(-100) };
+    }
+    const s = await nachrichtStand(kid), neu = meine.filter((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')).length;
+    if (d.schritt === 'zahl') return { ok: true, neu };
+    if (neu) await nachrichtStand(kid, { ich: String(meine[meine.length - 1].zeit) });
+    return { ok: true, neu, liste: meine.slice(-100).map(nachrichtLesen).map(({ info, ...x }) => x) };
+  }
+  async function betreiberNachrichten(d, log) {
+    const alle = nachrichtSort(await speicher().partition('nachricht')), kennung = String(d.kennung || '').toLowerCase();
+    if (d.schritt) {
+      const kids = /^[0-9a-f]{12}$/.test(kennung) ? [...new Set(alle.map((e) => e.ref).filter((r) => String(r).startsWith(kennung)))] : [];
+      if (kids.length !== 1) return { ok: false, message: 'Unterhaltung nicht gefunden.' };
+      const kid = kids[0], ihre = alle.filter((e) => e.ref === kid);
+      if (d.schritt === 'gelesen') await nachrichtStand(kid, { team: String(ihre[ihre.length - 1].zeit) });
+      else if (d.schritt === 'erledigt') await nachrichtStand(kid, { erledigt: d.an !== false, team: String(ihre[ihre.length - 1].zeit) });
+      else if (d.schritt === 'loeschen') { for (const e of ihre) await speicher().loeschen('nachricht', e.rowKey); await speicher().loeschen('nachrichtstand', kid); }
+      else if (d.schritt === 'antworten') {
+        const text = nachrichtText(d.text); if (!text) return { ok: false, message: 'Die Antwort ist leer.' };
+        const zeit = await nachrichtAblegen(kid, '', 'betreiber', { text }); await nachrichtStand(kid, { team: zeit });
+        await betreiberMelden('Antwort an Konto ' + kid.slice(0, 12) + ' geschickt', log);   // wer den Schluessel stiehlt, kann nicht unbemerkt in unserem Namen schreiben
+      } else return { ok: false, message: 'Unbekannter Schritt.' };
+      return betreiberNachrichten({}, log);
+    }
+    const st = {}; (await speicher().partition('nachrichtstand')).forEach((e) => { try { st[e.rowKey] = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} });
+    const name = {}, notiz = {}; testerListe(await speicher().partition('tester')).forEach((x) => { if (x.konto) name[x.konto] = x.name; }); (await speicher().partition('notiz')).forEach((e) => { notiz[e.rowKey.slice(0, 12)] = e.text || ''; });
+    const g = new Map(); alle.forEach((e) => { if (!g.has(e.ref)) g.set(e.ref, []); g.get(e.ref).push(e); });
+    const liste = [...g].map(([kid, l]) => { const s = st[kid] || {}, k = kid.slice(0, 12); return { kennung: k, name: name[k] || '', notiz: notiz[k] || '', erledigt: !!s.erledigt, neu: l.filter((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || '')).length, zuletzt: l[l.length - 1].zeit, gesehen: l.some((e) => e.status === 'betreiber') && !l.some((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')), nachrichten: l.slice(-100).map(nachrichtLesen) }; })
+      .sort((a, b) => (b.neu > 0) - (a.neu > 0) || a.erledigt - b.erledigt || String(b.zuletzt).localeCompare(String(a.zuletzt)));
+    return { ok: true, liste };
+  }
   async function betreiberTesterLoeschen(d) {
     const ps = String(d.ps || ''); if (!/^[0-9a-f]{8}$/.test(ps)) return { ok: false, message: 'Unbekannter Code.' };
     await speicher().loeschen('tester', ps);
@@ -2982,6 +3087,7 @@ function erstelleKern(deps) {
       'Nutzung (je Konto)': { widerspruch: z.widerspruch || '', letzter_kontakt: z.zeit || '', tage_je_monat: (() => { try { return JSON.parse(z.tage || '{}'); } catch (_) { return {}; } })(), version: z.version || '', geraet: z.geraet || '' },
       'Brief-Statistik': alle.filter((e) => e.partitionKey === 'briefstat' && eigene(e)).map((e) => Object.assign({ tag: String(e.rowKey).slice(0, 10), seiten: e.seiten }, lies(e))),
       'Freischaltcode': { kuerzel: ps, installation: inst ? Object.assign({ tage: inst.betrag }, lies(inst)) : null, notiz_des_betreibers: cn ? cn.text || '' : '' },
+      'Rückmeldungen': nachrichtSort(alle.filter((e) => e.partitionKey === 'nachricht' && e.ref === kid)).map((e) => { const x = nachrichtLesen(e); return { zeit: x.zeit, von: x.von === 'team' ? 'DienstDoc' : 'dir', art: x.art, text: x.text, technik: x.info }; }),
       'Betatester': t ? lies(t) : 'keine Einwilligung', 'Gerät': g ? { gebunden_seit: g.zeit || '' } : null, 'Gerätewechsel': alle.filter((e) => e.partitionKey === 'geraetwechsel' && e.ref === kid).map((e) => e.zeit),
       'Sperre': sp ? { seit: sp.zeit, grund: sp.grund || '' } : 'keine', 'Notiz des Betreibers zum Konto': n ? n.text || '' : '', 'Kartenabfragen je Monat': alle.filter((e) => e.partitionKey === 'geozaehler' && e.ref === kid).map((e) => ({ monat: e.monat, zweck: e.zweck, suche: e.suche || 0, route: e.route || 0 })),
       'Zahlungsmittel (nur Prüfsummen, gegen Betrug)': alle.filter((e) => e.partitionKey === 'zm' && zmKonten(e).includes(kid)).length,
@@ -3003,8 +3109,8 @@ function erstelleKern(deps) {
     const selbst = !!ps && (await codesTabelle()).some((x) => x.charge === REG_CHARGE && sha('code|' + x.code).slice(0, 8) === ps);   // selbst angelegtes Konto: auch der Zugang verschwindet
     try { if (a && a.pm) await stripeAnfrage('/v1/payment_methods/' + encodeURIComponent(a.pm) + '/detach', 'POST', {}); if (a && a.vault) await paypalAnfrage('/v3/vault/payment-tokens/' + encodeURIComponent(a.vault), 'DELETE'); } catch (_) {}
     for (const e of await speicher().alle()) {
-      if (['sicherkontakt', 'kontaktcode', 'auto', 'pro', 'geraetbindung', 'notiz', 'loeschwunsch', 'kontocode'].includes(e.partitionKey) && e.rowKey === kid) await weg(e.partitionKey, e.rowKey);
-      else if (['geraetwechsel', 'werbecode'].includes(e.partitionKey) && e.ref === kid) await weg(e.partitionKey, e.rowKey);
+      if (['sicherkontakt', 'kontaktcode', 'auto', 'pro', 'geraetbindung', 'notiz', 'loeschwunsch', 'kontocode', 'nachrichtstand'].includes(e.partitionKey) && e.rowKey === kid) await weg(e.partitionKey, e.rowKey);
+      else if (['geraetwechsel', 'werbecode', 'nachricht'].includes(e.partitionKey) && e.ref === kid) await weg(e.partitionKey, e.rowKey);
       else if (e.partitionKey === 'geozaehler' && e.ref === kid) await weg(e.partitionKey, e.rowKey);
       else if (e.partitionKey === 'aboverlauf' && e.konto === kid) await weg(e.partitionKey, e.rowKey);
       else if (e.partitionKey === 'tester' && ps && e.rowKey === ps) await weg('tester', ps);
@@ -3647,7 +3753,7 @@ function erstelleKern(deps) {
     { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
       for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (e.partitionKey === 'mailzaehler' && String(e.zeit) < alt(2))) await weg(e);
       // Speicherfristen (24.12.2026): Alarme 12 Monate, Gerätewechsel und SEPA-Zählung nur, solange die Prüfung sie braucht
-      for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['geraetwechsel', 'sepa'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
+      for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['nachricht', 'nachrichtstand'].includes(e.partitionKey) && String(e.zeit) < alt(NACHRICHT_TAGE)) || (['geraetwechsel', 'sepa', 'testarchiv'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
     try { await loeschwuensche(log); } catch (x) { log('Löschwunsch: ' + ((x && x.message) || x)); }
     // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
     const ps = {};
@@ -3688,7 +3794,8 @@ function erstelleKern(deps) {
     return { geloescht };
   }
   const mitProtokoll = (bereich, fn) => async (request, context) => {
-    const r = await fn(request, context);
+    const bereit = request.method === 'OPTIONS' || bereich === 'umfrage' || await betriebPruefen(logVon(context));   // Umstellung auf echte Zahlungen zuerst
+    const r = bereit ? await fn(request, context) : json(503, corsKopf(request.headers.get('origin') || ''), { status: 503, message: 'Der Server stellt gerade um. Bitte in ein paar Minuten noch einmal versuchen.' });
     if (request.method !== 'OPTIONS') await zugriffMerken(request, bereich, r && r.status || 200);
     return r;
   };
@@ -3753,7 +3860,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '4d1a01940180' };
+module.exports = { code: '2eb8170720cd' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

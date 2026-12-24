@@ -492,6 +492,7 @@
   // Alpha: alle haben Pro -- die Karte erscheint nur, wenn das Konto in der Statistik testweise auf Basis gestellt ist (pro_kurz = '0')
   function proDemoZeigen(){ try{ return localStorage.getItem('pro_kurz') === '0'; }catch(_){ return false; } }
   function proDemoLos(){ try{ sessionStorage.setItem('demo_modus', '1'); sessionStorage.setItem('demo_frei', '1'); sessionStorage.removeItem('reload_ansicht'); window.__keinMerken = true; }catch(_){ return; } location.reload(); }
+  let fingerGestartet = false;
   async function sperre(fehler){
     let pk = [], pkGeht = false;
     try{ pkGeht = await Tresor.passkeyUnterstuetzt(); if(pkGeht) pk = await Tresor.passkeys(); }catch(_){}
@@ -505,17 +506,19 @@
       // 22.12.2026: Hinweis ueber dem Passwortfeld (klebte vorher ohne Abstand unter der Pro-Karte)
       (proNachEntsperren() ? '<div class="ts-ms-vorher ok" id="tsProDanach">Nach dem Entsperren öffnet sich die Pro-Seite zum Testen oder Abschließen.</div>' : '') +
       '<div class="ts-fehler" id="tsFehler" role="alert">' + esc(fehler || '') + '</div>' +
-      (pk.length ? '<button type="button" class="ts-finger" id="tsPasskey" aria-label="Mit Fingerabdruck oder Face ID entsperren"><span class="ts-finger-kreis">' + FINGER_SVG + '</span><span>Zum Entsperren antippen</span></button>' : '') +
       '<form id="tsForm" autocomplete="on"><input type="text" name="username" value="' + APP_NAME + ' (privat)" autocomplete="username" hidden>' +
       '<label class="ts-feld"><span>Passwort</span><input type="password" id="tsPw" autocomplete="current-password"></label>' +
       (pkAngebot ? '<label class="ts-check"><input type="checkbox" id="tsPkWunsch"> Danach Fingerabdruck / Face ID einrichten</label>' : '') +
       '<button type="submit" class="btn-primaer ts-voll" id="tsAuf">Entsperren</button></form>' +
       '<button type="button" class="ts-link" id="tsCodeWeg">Passwort vergessen? Mit Wiederherstellungsschlüssel</button>' +
       // Wunsch 11.12.2026: Blickfang -- Pro in der Demo ausprobieren (Alpha: nur bei testweise auf Basis gestelltem Konto)
-      (proDemoZeigen() ? '<div class="ts-pro-demo" id="tsProDemo"><b><span class="ts-pro-marke">PRO</span>Alle Pro-Funktionen ausprobieren</b>' +
+      (proDemoZeigen() ? (pk.length ? '<details class="ts-pro-demo ts-pro-kurz" id="tsProDemo"><summary><span class="ts-pro-marke">PRO</span>Funktionen ausprobieren</summary>' : '<div class="ts-pro-demo" id="tsProDemo"><b><span class="ts-pro-marke">PRO</span>Alle Pro-Funktionen ausprobieren</b>') +
         '<span>Live-Dienst mit Uhr, Fahrtenbuch, Erinnerungen an offene Rechnungen und Quartalsstatistik – in der Demo mit Beispieldaten. Deine eigenen Daten bleiben dabei gesperrt.</span>' +
         '<button type="button" class="btn-sekundaer ts-voll" id="tsProDemoKn">Pro-Demo starten</button>' +
-        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button></div>' : ''), 'sperre');
+        '<button type="button" class="ts-link" id="tsProInfo">Was ist in Pro enthalten?</button>' + (pk.length ? '</details>' : '</div>') : '') +
+      // Wunsch 24.12.2026: Symbol dort, wo beim Galaxy S23 der Sensor unter dem Display liegt; der Finger bleibt nach dem Antippen einfach liegen
+      (pk.length ? '<button type="button" class="ts-finger" id="tsPasskey" aria-label="Mit Fingerabdruck oder Face ID entsperren"><span class="ts-finger-kreis">' + FINGER_SVG + '</span><span>Zum Entsperren antippen</span></button>' : ''), 'sperre');
+    if(pk.length) document.querySelector('#tresorSeite .ts-karte').classList.add('ts-mit-finger');
     { const k = $('tsProDemoKn'); if(k) k.onclick = ()=> proDemoLos(); }
     { const k = $('tsProInfo'); if(k) k.onclick = ()=> proInfoSeite(fehler); }
     if($('tsMsAn')) $('tsMsAn').onclick = ()=>{ $('tsMsAn').disabled = true; msVorherAnmelden().finally(()=>{ const b = $('tsMsAn'); if(b) b.disabled = false; }); };
@@ -562,6 +565,9 @@
         pkKn.disabled = false;
         const f = $('tsFehler'); if(f) f.textContent = r === 'abbruch' ? '' : String(r);
       };
+      // Wunsch 24.12.2026: auf Wunsch (Einstellungen › Sicherheit) geht das Fenster beim Öffnen von selbst auf, einmal je Start
+      let sofort = false; try{ sofort = localStorage.getItem('finger_sofort') === '1'; }catch(_){}
+      if(sofort && !fehler && !msVorher && !fingerGestartet && !document.hidden){ fingerGestartet = true; setTimeout(()=>{ if(pkKn.isConnected && !pkKn.disabled) pkKn.click(); }, 350); }
     } else setTimeout(()=>{ const p = $('tsPw'); if(p) p.focus(); }, 50);
   }
   function neuesPasswortSeite(altGeheim, mitCode, hinweis, pkWunsch){

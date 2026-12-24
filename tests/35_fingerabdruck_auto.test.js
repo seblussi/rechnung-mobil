@@ -9,13 +9,17 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Ausgangslage: Fingerabdruck eingerichtet', ein.n === 1, ein);
 
   // Wunsch 23.12.2026: startet nicht von selbst (dunkelte den Bildschirm ab), sondern durch Antippen des Symbols
+  await p.setViewportSize({ width: 360, height: 712 });
   await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(4000);
-  const z0 = await p.evaluate(()=>{ const b = document.getElementById('tsPasskey').getBoundingClientRect(), k = document.querySelector('.ts-finger-kreis').getBoundingClientRect(), f = document.getElementById('tsPw').getBoundingClientRect(); return { n: window.__pkAufrufe, offen: Tresor.offen(), kreis: Math.round(k.width), hoch: Math.round(b.height), mitte: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2, ueber: b.bottom <= f.top, name: document.getElementById('tsPasskey').getAttribute('aria-label') }; });
-  pr('Fingerabdruck startet nicht von selbst; Symbol groß und mittig über dem Passwortfeld', z0.n === 0 && !z0.offen && z0.kreis >= 72 && z0.hoch <= 112 && z0.mitte && z0.ueber && /Fingerabdruck/.test(z0.name), z0);
+  const z0 = await p.evaluate(()=>{ const b = document.getElementById('tsPasskey').getBoundingClientRect(), k = document.querySelector('.ts-finger-kreis').getBoundingClientRect(), f = document.getElementById('tsPw').getBoundingClientRect(); return { n: window.__pkAufrufe, offen: Tresor.offen(), kreis: Math.round(k.width), hoch: Math.round(b.height), mitte: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2, unter: b.top >= f.bottom, hoehe: Math.round((k.top + k.height / 2) / innerHeight * 100), pw: innerHeight, name: document.getElementById('tsPasskey').getAttribute('aria-label') }; });
+  pr('Fingerabdruck startet nicht von selbst; Symbol groß, mittig und auf Höhe des Sensors unter dem Display', z0.n === 0 && !z0.offen && z0.kreis >= 72 && z0.hoch <= 126 && z0.mitte && z0.unter && z0.hoehe >= 80 && z0.hoehe <= 84 && /Fingerabdruck/.test(z0.name), z0);
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + '/finger_hell.png' }); await p.evaluate(()=> document.documentElement.classList.add('frueh-dunkel')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + '/finger_dunkel.png' }); }
   await p.evaluate(()=> document.getElementById('tsPasskey').click());
   let ok = await laeuft().then(()=> true, ()=> false);
   pr('Antippen entsperrt die App', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
+  // Schalter „Beim Öffnen sofort nach dem Finger fragen“ (Wunsch 24.12.2026)
+  await p.evaluate(()=> localStorage.setItem('finger_sofort', '1')); await p.reload(); ok = await laeuft().then(()=> true, ()=> false);
+  pr('Schalter an: Fenster geht beim Öffnen von selbst auf', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1); await p.evaluate(()=> localStorage.removeItem('finger_sofort'));
   // Abbruch am Sensor
   await p.sensor.cdp.send('WebAuthn.setUserVerified', { authenticatorId: p.sensor.id, isUserVerified: false });
   await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(800); await p.evaluate(()=> document.getElementById('tsPasskey').click()); await p.waitForTimeout(3000);
