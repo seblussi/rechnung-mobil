@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="10bbc55ed8df"
+CODE_STAND="876de149b0f2"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -530,6 +530,9 @@ function geheimListe(s) { return /@Microsoft\.KeyVault\(/i.test(String(s || ''))
 function liste(s) { return String(s || '').split(',').map((x) => x.trim()).filter(Boolean); }
 function ganz(s, std) { const n = parseInt(s, 10); return Number.isFinite(n) && n >= 0 ? n : std; }
 function sha(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
+// Statistik-Schluessel (Wunsch 25.12.2026): Er entschluesselt die Nachrichten, aber nur in der Konsole. Damit der Server ihn nicht kennt, meldet sich
+// die Konsole mit einer Pruefsumme an, und das Einrichtungsskript hinterlegt nur diese. Klartext wird weiter angenommen und hier umgerechnet.
+function zugangswert(s) { const x = String(s || ''); return !x || /^z1\.[0-9a-f]{64}$/.test(x) ? x : 'z1.' + sha('dienstdoc-zugang|' + x); }
 // Zahlungsnummern von Stripe/PayPal nur als Pruefsumme speichern (Wunsch 29.11.2026): Doppelbuchungen werden weiter
 // erkannt, aber aus der Tabelle bzw. einer Sicherung allein laesst sich keine Zahlung (und damit keine Person) zuordnen.
 function zahlRef(id) { return sha('zahlung|' + id).slice(0, 40); }
@@ -825,7 +828,7 @@ function erstelleKern(deps) {
     const text = await request.text();
     let daten = null;
     try { daten = JSON.parse(text); } catch (e) { daten = null; }
-    const gueltig = geheimListe;
+    const gueltig = geheimFeld === 'schluessel' ? geheimListe.map(zugangswert) : geheimListe;
     if (!gueltig.length) return { antwort: json(503, cors, { status: 503, message: geheimFeld === 'schluessel' && env.STATISTIK_SCHLUESSEL ? 'Der Server startet gerade neu. Bitte in ein paar Minuten noch einmal versuchen.' : 'Die Weiterleitung hat keinen Zugangscode – bitte das Einrichtungsskript erneut ausführen.' }) };
     const t = jetzt(), id = absender(request);
     aufraeumen(t);
@@ -834,7 +837,8 @@ function erstelleKern(deps) {
     const c = String((daten && typeof daten === 'object' && daten[geheimFeld]) || '');
     // Selbsttest der App schickt absichtlich einen falschen Code mit diesem Praefix: nicht als Fehlversuch zaehlen.
     if (c.startsWith('pruefung-falsch-') && !gueltig.some((x) => gleich(x, c))) return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) };
-    if (!c || !gueltig.some((x) => gleich(x, c))) { await fehlversuch(id, t, logVon(context)); return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) }; }
+    const cw = geheimFeld === 'schluessel' ? zugangswert(c) : c;
+    if (!c || !gueltig.some((x) => gleich(x, cw))) { await fehlversuch(id, t, logVon(context)); return { antwort: json(403, cors, { status: 403, message: 'Zugangscode fehlt oder ist falsch.' }) }; }
     FEHL.delete(id);
     delete daten[geheimFeld];
     const ps = sha('code|' + c).slice(0, 8);
@@ -1363,7 +1367,7 @@ function erstelleKern(deps) {
       if (aktion === 'einspielen') return json(200, cors, await betreiberEinspielen(daten || {}, log));
       if (aktion === 'bibliothek') return json(200, cors, await betreiberBibliothek(daten || {}, log));
       if (aktion === 'karten-beleg') return json(200, cors, await betreiberKartenBeleg(log));
-      if (aktion === 'kontrolle') return json(200, cors, await betreiberKontrolle(daten || {}, log));
+      if (aktion === 'kontrolle') return json(200, cors, Object.assign({ zugang: 'z1' }, await betreiberKontrolle(daten || {}, log)));   // zugang: Die Konsole darf sich ab jetzt mit der Pruefsumme anmelden
       if (aktion === 'erstatten') return json(200, cors, await betreiberErstatten(daten || {}, log));
       if (aktion === 'aktion-loeschen') return json(200, cors, await betreiberAktionLoeschen(daten || {}, log));
       if (aktion === 'code-notiz') return json(200, cors, await betreiberCodeNotiz(daten || {}));
@@ -2899,7 +2903,8 @@ function erstelleKern(deps) {
   const nachrichtText = (t) => String(t || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, NACHRICHT_LANG).trim();
   const nachrichtLesen = (e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { id: e.rowKey, zeit: e.zeit, von: e.status === 'betreiber' ? 'team' : 'ich', art: x.art || '', text: x.text || '', info: x.info || '', s: x.s && typeof x.s === 'object' ? x.s : null }; };
   // Seit 25.12.2026 Ende-zu-Ende verschluesselt: Hier liegen nur Pakete { Kurzform des Schluessels: Paket }, eins je Geraet des Nutzers und eins
-  // fuer die Konsole. Die privaten Teile bleiben in der App bzw. in der Konsole; die Reserve der Konsole ist mit dem Notfallschluessel versiegelt.
+  // fuer die Konsole. Der private Teil der App bleibt in der App; der der Konsole liegt hier nur verschlossen: s = mit dem Statistik-Schluessel (den
+  // der Server nicht kennt), n = Reserve mit dem Notfallschluessel, falls der Statistik-Schluessel verloren geht. Geoeffnet wird nur in der Konsole.
   const NACHRICHT_GERAETE = 3, nachrichtPub = (o) => /^B[A-Za-z0-9_-]{86}$/.test(String(o || '')), nachrichtKurz = (o) => String(o).slice(-16);
   function nachrichtSiegel(s) {
     const l = s && typeof s === 'object' && !Array.isArray(s) ? Object.entries(s) : [];
@@ -2978,13 +2983,12 @@ function erstelleKern(deps) {
   }
   async function betreiberNachrichten(d, log) {
     const konsole = await nachrichtKonsole();
-    if (d.schritt === 'schluessel') {   // Schluessel der Konsole hinterlegen. Austauschen geht nur mit Nachweis des Notfallschluessels: ein gestohlener Statistik-Schluessel reicht nicht
-      if (!notfallKey()) return { ok: false, message: 'Zuerst den Notfallschlüssel einrichten.' };
-      const o = String(d.o || ''), n = String(d.n || ''); if (!nachrichtPub(o) || !/^n1(\.[A-Za-z0-9_-]{16,400}){3}$/.test(n)) return { ok: false, message: 'Der Schlüssel ist beschädigt.' };
-      if (konsole && konsole.o !== o && !await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
-      const alt = konsole ? (konsole.o === o ? konsole.alt || [] : [{ o: konsole.o, n: konsole.n }].concat(konsole.alt || []).slice(0, 5)) : [];
-      await speicher().ersetzen({ partitionKey: 'nachrichtkey', rowKey: 'aktuell', art: 'nachrichtkey', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ o, n, am: heute(), alt }) });
-      if (!konsole || konsole.o !== o) await betreiberMelden(konsole ? 'Schlüssel für Nachrichten erneuert' : 'Schlüssel für Nachrichten eingerichtet', log);
+    if (d.schritt === 'schluessel') {   // anlegen, oder nach neuem Statistik-Schluessel neu verschliessen (gleiches o). Ein anderes o nur mit Nachweis, sobald es eine Reserve gibt
+      const o = String(d.o || ''), s = String(d.s || ''), n = String(d.n || (konsole && konsole.o === o && konsole.n) || '');
+      if (!nachrichtPub(o) || !/^[A-Za-z0-9+/=]{16}\.[A-Za-z0-9+/=]{20,400}$/.test(s) || (n && !/^n1(\.[A-Za-z0-9_-]{16,400}){3}$/.test(n))) return { ok: false, message: 'Der Schlüssel ist beschädigt.' };
+      const anders = !konsole || konsole.o !== o; if (konsole && anders && konsole.n && !await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
+      await speicher().ersetzen({ partitionKey: 'nachrichtkey', rowKey: 'aktuell', art: 'nachrichtkey', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ o, s, n, am: anders ? heute() : konsole.am || heute() }) });
+      if (konsole && anders) await betreiberMelden('Nachrichten neu begonnen (alte sind nicht mehr lesbar)', log);
       return betreiberNachrichten({}, log);
     }
     const alle = nachrichtSort(await speicher().partition('nachricht')), kennung = String(d.kennung || '').toLowerCase();
@@ -3006,9 +3010,9 @@ function erstelleKern(deps) {
     }
     const st = {}; (await speicher().partition('nachrichtstand')).forEach((e) => { try { st[e.rowKey] = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} });
     const name = {}, notiz = {}; testerListe(await speicher().partition('tester')).forEach((x) => { if (x.konto) name[x.konto] = x.name; }); (await speicher().partition('notiz')).forEach((e) => { notiz[e.rowKey.slice(0, 12)] = e.text || ''; });
-    const eigene = konsole ? [konsole].concat(konsole.alt || []).map((x) => nachrichtKurz(x.o)) : [];
+    const eigen = konsole ? nachrichtKurz(konsole.o) : '';
     const g = new Map(); alle.forEach((e) => { if (!g.has(e.ref)) g.set(e.ref, []); g.get(e.ref).push(e); });
-    const liste = [...g].map(([kid, l]) => { const s = st[kid] || {}, k = kid.slice(0, 12); return { kennung: k, name: name[k] || '', notiz: notiz[k] || '', pubs: s.pubs || [], erledigt: !!s.erledigt, neu: l.filter((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || '')).length, zuletzt: l[l.length - 1].zeit, gesehen: l.some((e) => e.status === 'betreiber') && !l.some((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')), nachrichten: l.slice(-100).map(nachrichtLesen).map(({ s: x, ...m }) => { if (!x) return m; const kk = eigene.find((y) => x[y]) || ''; return Object.assign(m, { s: x[kk] || '', kk, zu: true }); }) }; })
+    const liste = [...g].map(([kid, l]) => { const s = st[kid] || {}, k = kid.slice(0, 12); return { kennung: k, name: name[k] || '', notiz: notiz[k] || '', pubs: s.pubs || [], erledigt: !!s.erledigt, neu: l.filter((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || '')).length, zuletzt: l[l.length - 1].zeit, gesehen: l.some((e) => e.status === 'betreiber') && !l.some((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')), nachrichten: l.slice(-100).map(nachrichtLesen).map(({ s: x, ...m }) => { if (!x) return m; return Object.assign(m, { s: x[eigen] || '', zu: true }); }) }; })
       .sort((a, b) => (b.neu > 0) - (a.neu > 0) || a.erledigt - b.erledigt || String(b.zuletzt).localeCompare(String(a.zuletzt)));
     return { ok: true, schluessel: konsole, notfall: notfallKey(), liste };
   }
@@ -4099,7 +4103,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '10bbc55ed8df' };
+module.exports = { code: '876de149b0f2' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -4361,7 +4365,27 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   STAT_ROH="$(printf '%s' "$STAT_ROH" | tr -d '\r')"
   if { [ "$STAT_DA" = "1" ] && [ -z "$STAT_ROH" ]; } || [ "$STAT_ERNEUERN" = "1" ]; then
     STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
-    [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der App neu eingeben (5x auf die App-Version tippen)."
+    [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der Konsole neu eingeben."
+  fi
+  # Wunsch 25.12.2026: Der Schluessel oeffnet die Nachrichten, aber nur in der Konsole. Deshalb liegt am Server nur eine Pruefsumme zum
+  # Anmelden. Steht noch der Klartext dort, wird er hier ersetzt, ein letztes Mal angezeigt und die alten Fassungen im Key Vault gesperrt.
+  STAT_KLAR="${STAT_NEU:-$(einst STATISTIK_SCHLUESSEL)}"
+  if [ -n "$STAT_KLAR" ] && [ "${STAT_KLAR#@Microsoft}" = "$STAT_KLAR" ]; then
+    STAT_SUMME=""; STAT_NOCH=0
+    for k in $(printf '%s' "$STAT_KLAR" | tr ',' ' '); do
+      case "$k" in z1.*) w="$k";; *) w="z1.$(printf 'dienstdoc-zugang|%s' "$k" | openssl dgst -sha256 -r | cut -c1-64)"; STAT_NOCH=1; [ -n "$STAT_NEU" ] || STAT_NEU="$k";; esac
+      STAT_SUMME="$STAT_SUMME${STAT_SUMME:+,}$w"
+    done
+    if [ "$STAT_NOCH" = "1" ] && printf '%s' "$STAT_SUMME" | grep -Eq '^z1\.[0-9a-f]{64}(,z1\.[0-9a-f]{64})*$'; then
+      setzen STATISTIK_SCHLUESSEL "$STAT_SUMME"
+      if [ -n "$KV" ]; then
+        STAT_JETZT="$(az keyvault secret show --vault-name "$KV" -n STATISTIK-SCHLUESSEL --query id -o tsv 2>/dev/null | tr -d '\r' || true)"
+        for v in $(az keyvault secret list-versions --vault-name "$KV" -n STATISTIK-SCHLUESSEL --query "[?attributes.enabled].id" -o tsv 2>/dev/null | tr -d '\r'); do
+          [ -n "$STAT_JETZT" ] && [ "$v" != "$STAT_JETZT" ] && az keyvault secret set-attributes --id "$v" --enabled false -o none 2>/dev/null || true
+        done
+      fi
+      echo "   Statistik-Schluessel: Am Server liegt jetzt nur noch eine Pruefsumme."
+    fi
   fi
   # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault -- abgefragt am Anfang
   if [ -n "$GH_VORAB" ]; then setzen GITHUB_TOKEN "$GH_VORAB"; echo "   GitHub-Token gespeichert$( [ -n "$KV" ] && echo " (Key Vault)" || echo " (Einstellungen der Funktion)")."; fi
@@ -4567,12 +4591,13 @@ echo
 echo "   $URL#$CODE_ZEILE"
 echo
 # Wunsch: den Statistik-Schluessel jedes Mal mit ausgeben (fuer die Betreiber-Statistik in der App)
-if [ -z "$STAT_NEU" ] && type einst >/dev/null 2>&1; then STAT_NEU="$(einst STATISTIK_SCHLUESSEL | cut -d, -f1)"; fi   # Key Vault aufloesen
-STAT_ZEIGEN="${STAT_NEU:-$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null | tr -d '\r' | cut -d, -f1 || true)}"
-if [ -n "$STAT_ZEIGEN" ]; then
+# Seit 25.12.2026 nur noch, wenn er neu ist oder gerade umgestellt wurde: Danach kennt ihn der Server selbst nicht mehr
+STAT_ZEIGEN="${STAT_NEU:-}"
+if [ -z "$STAT_ZEIGEN" ]; then echo " Statistik-Schluessel: unveraendert, der Server kennt nur seine Pruefsumme. Verloren? Skript neu starten und bei"; echo " „Schluessel aendern“ einen neuen erzeugen."; echo
+else
   echo " Statistik-Schluessel fuer die Betreiber-Konsole (nur fuer dich, gut aufheben):"
   echo "   $STAT_ZEIGEN"
-  echo "   Einzugeben beim ersten Oeffnen der Konsole."
+  echo "   Einzugeben beim ersten Oeffnen der Konsole. Bitte jetzt sicher aufheben: Er wird nicht noch einmal angezeigt."
   echo
 fi
 echo " Weitere Freischaltcodes: in der Konsole unter Codes erzeugen."
