@@ -41,12 +41,18 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('App: leerer Text wird nicht gesendet', /kurz schreiben/.test(await p.textContent('#meldeInfo'))); await bild(p, 'neu');
   aus = true; await p.click('[data-melde="Fehler"]'); await p.fill('#meldeText', 'Der Knopf „Fertig“ reagiert erst beim zweiten Tippen.'); await knopf(p, 'Senden'); await p.waitForSelector('#meldeErsatz:not([hidden])'); await bild(p, 'fehler');
   pr('Ohne Netz: Text bleibt stehen, E-Mail als Ersatz', /Nicht gesendet/.test(await p.textContent('#meldeInfo')) && /zweiten Tippen/.test(await p.inputValue('#meldeText')) && await p.isVisible('#meldeMail'));
-  aus = false; zeit += 60000; await knopf(p, 'Senden'); await p.waitForSelector('.mc.ich'); await bild(p, 'gesendet');
+  aus = false; zeit += 60000; await knopf(p, 'Senden'); await p.waitForFunction(()=> /nicht eingerichtet/.test(document.getElementById('meldeInfo').textContent));
+  pr('Ohne Schlüssel der Konsole geht nichts unverschlüsselt raus', ![...tab.values()].some((e)=> e.partitionKey === 'nachricht' && /zweiten Tippen/.test(e.inhalt)) && /zweiten Tippen/.test(await p.inputValue('#meldeText')));
+  // Schlüsselpaar der Konsole (verpackt wird es dort, hier genügt ein Platzhalter)
+  const team = await p.evaluate(()=> Krypto.siegelPaar()); await k({ schritt: 'schluessel', o: team.o, s: 'A'.repeat(16) + '.' + 'A'.repeat(40) });
+  zeit += 60000; await knopf(p, 'Senden'); await p.waitForSelector('.mc.ich'); await bild(p, 'gesendet');
   const g = await p.evaluate(()=> ({ n: document.querySelectorAll('.mc').length, feld: document.getElementById('meldeText').value, info: document.getElementById('meldeInfo').textContent, breit: document.documentElement.scrollWidth <= innerWidth })); pr('Gesendet: steht im Verlauf, Feld leer', g.n === 1 && !g.feld && /Gesendet/.test(g.info) && g.breit, g);
-  const roh = [...tab.values()].filter((e)=> e.partitionKey === 'nachricht').pop(); pr('Mitgeschickt: Version, Gerät, Bereich', /^v\d+ · .+ · Browser · 360×712/.test(JSON.parse(roh.inhalt).info), roh.inhalt);
+  const roh = [...tab.values()].filter((e)=> e.partitionKey === 'nachricht').pop(); pr('Auf dem Server steht nur Geheimtext', !/Tippen|360×712|Fehler/.test(roh.inhalt), roh.inhalt.slice(0, 200));
   await knopf(p, 'Schließen');
   // Antwort aus der Konsole (die Konsole selbst prüft das Launch-Repo)
-  zeit += 60000; const kn = (await k()).liste.find((x)=> x.neu).kennung; await k({ schritt: 'antworten', kennung: kn, text: 'Danke! Das ist in der nächsten Version behoben.' });
+  zeit += 60000; const unt = (await k()).liste.find((x)=> x.neu), kn = unt.kennung, paket = unt.nachrichten.pop();
+  const auf = await p.evaluate(async ([s, t])=> JSON.parse((await Krypto.siegelAuf(s, t)).text), [paket.s, team]); pr('Die Konsole kann sie öffnen: Text, Art, Version, Gerät, Bereich', /zweiten Tippen/.test(auf.text) && auf.art === 'Fehler' && /^v\d+ · .+ · Browser · 360×712/.test(auf.info), auf);
+  const antw = await k({ schritt: 'antworten', kennung: kn, siegel: await p.evaluate(async ([t, pubs])=> Krypto.siegelFuer({ text: 'Danke! Das ist in der nächsten Version behoben.' }, [t.o].concat(pubs), t), [team, unt.pubs]) }); pr('Verschlüsselte Antwort angenommen', antw.ok, antw);
   // ---- zurück in der App ----
   await p.evaluate(()=>{ meldeGeprueft = 0; return meldeAntwortPruefen(); }); await p.waitForSelector('#btnMelden.neu'); await p.waitForTimeout(300); await bild(p, 'punkt'); await p.click('#btnMelden'); await p.waitForSelector('.mc.team'); await p.waitForTimeout(300); await bild(p, 'antwort');
   pr('App: Punkt an der Sprechblase, Antwort im Verlauf, danach ist der Punkt weg', /nächsten Version/.test(await p.textContent('.mc.team')) && !(await p.$('#btnMelden.neu')));
