@@ -2707,7 +2707,7 @@ function erstelleKern(deps) {
     const avv = {}; (await speicher().partition('avv')).forEach((e) => { avv[e.rowKey] = { fassung: e.fassung, am: e.zeit }; });
     const liste = (await speicher().partition('sicherkontakt')).map((e) => ({ k: e.rowKey.slice(0, 12), am: e.zeit, ok: true, fp: e.fp || '', s: e.inhalt || '', avv: avv[e.rowKey] || null })), da = new Set(liste.map((x) => x.k));
     (await speicher().partition('kontaktcode')).forEach((e) => { const k = e.rowKey.slice(0, 12); if (da.has(k)) return; let i = {}; try { i = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} if (i.s) liste.push({ k, am: e.zeit, ok: false, fp: e.fp || '', s: i.s, avv: avv[e.rowKey] || null }); });
-    return { ok: true, ablage: await ablageLesen(), schluessel: notfallKey(), fp: notfallFp(), mail: mailBereit(), absender: String(env.MAIL_ABSENDER || ''), probe: KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')), firma: { name: firma().name, anschrift: firma().anschrift }, stand: heute(), liste };
+    return { ok: true, ablage: await ablageLesen(), schluessel: notfallKey(), fp: notfallFp(), mail: mailBereit(), absender: String(env.MAIL_ABSENDER || ''), probe: KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')), probeMail: await probeLesen(true), firma: { name: firma().name, anschrift: firma().anschrift }, stand: heute(), liste };
   }
   // Meldung an alle: Der Statistik-Schluessel allein reicht nicht (sonst koennte ein Dieb in unserem Namen Mails verschicken). Die Konsole
   // muss zuerst eine versiegelte Zufallszahl oeffnen, das geht nur mit dem privaten Notfallschluessel.
@@ -2757,7 +2757,7 @@ function erstelleKern(deps) {
     return { ok: false, message: 'Unbekannter Schritt.' };
   }
   async function standBauen() {
-    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'skriptlog', 'ghlauf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
+    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'skriptlog', 'ghlauf', 'probemail', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
     const s = versiegeln(require('zlib').gzipSync(Buffer.from(JSON.stringify({ stand: heute(), zeilen: zeilen.map(zeileRein) }), 'utf8')).toString('base64'));
     return { stand: heute(), zeilen: zeilen.length, s };
   }
@@ -2819,14 +2819,33 @@ function erstelleKern(deps) {
     if (n) await betreiberMelden(n + ' Adressen auf den neuen Notfallschlüssel übertragen', log);
     return { ok: true, n };
   }
+  // Probe-Mail mit Bestaetigung (Wunsch 25.12.2026): erst wenn der Betreiber die Ankunft bestaetigt, gilt der Versand als geprueft --
+  // je Absender neu, damit nach einem Wechsel (eigene Domain) wieder geprueft wird. Gespeichert wird nur die Pruefsumme des Codes.
+  async function probeLesen(kurz) {
+    const e = (await speicher().partition('probemail')).find((x) => x.rowKey === 'letzte'); let i = null; try { i = JSON.parse((e && e.inhalt) || 'null'); } catch (_) {}
+    if (!i || i.von !== String(env.MAIL_ABSENDER || '')) return null;
+    return kurz ? { am: i.am, bestaetigt: i.ok || '' } : i;
+  }
+  const probeSchreiben = (i) => speicher().ersetzen({ partitionKey: 'probemail', rowKey: 'letzte', art: 'probemail', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(i) });
+  const PROBE_ZEICHEN = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   async function betreiberNotfallMail(d, log) {
+    if (d.schritt === 'probe-ok') {
+      const i = await probeLesen(), code = String(d.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!i) return { ok: false, message: 'Es wartet keine Probe-Mail auf Bestätigung.' };
+      if (!gleich(sha('probe|' + code), i.h)) return { ok: false, message: 'Der Code gehört nicht zur letzten Probe-Mail. Bitte die neueste Mail nehmen.' };
+      if (!i.ok) { i.ok = heute(); await probeSchreiben(i); }
+      return { ok: true, probeMail: { am: i.am, bestaetigt: i.ok } };
+    }
     if (!mailBereit()) return { ok: false, message: 'Der Mailversand über Azure ist nicht eingerichtet. Bitte das Einrichtungsskript einmal laufen lassen.' };
     const betreiber = KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')) ? String(env.ALARM_EMAIL) : '';
     const betreff = einzeilig(d.betreff, 150), text = String(d.text || '').replace(/\r/g, '').slice(0, 20000);
     if (d.schritt === 'probe') {   // nur an die im Skript hinterlegte Adresse des Betreibers
       if (!betreiber) return { ok: false, message: 'Im Einrichtungsskript ist keine E-Mail-Adresse für Warnungen hinterlegt.' };
-      const r = await mailSenden({ an: [betreiber], betreff: 'Probe: ' + (betreff || 'Notfall-Mail'), text: 'Das ist eine Probe. Es ist nichts passiert.\n\n' + text }, log);
+      const code = Array.from({ length: 8 }, () => PROBE_ZEICHEN[crypto.randomInt(PROBE_ZEICHEN.length)]).join('');
+      let link = ''; try { const u = new URL(String(d.adresse || '')); if (herkunftListe().includes(u.origin)) link = u.origin + u.pathname + '#probe=' + code; } catch (_) {}
+      const r = await mailSenden({ an: [betreiber], betreff: 'Probe: ' + (betreff || 'Notfall-Mail'), text: 'Das ist eine Probe. Es ist nichts passiert.\n\n' + text + '\n\n' + (link ? 'Ankunft bestätigen (öffnet die Konsole):\n' + link + '\n\nGeht der Link nicht, in der Konsole unter Notfall › Mailversand diesen Code eingeben: ' : 'Ankunft bestätigen: in der Konsole unter Notfall › Mailversand diesen Code eingeben: ') + code.slice(0, 4) + '-' + code.slice(4) }, log);
       if (!r.ok) return { ok: false, message: 'Nicht verschickt: ' + r.grund + '.' };
+      await probeSchreiben({ h: sha('probe|' + code), am: heute(), von: String(env.MAIL_ABSENDER || ''), ok: '' });
       const e = await mailErgebnis(r.id, log);
       return e.stand === 'fehler' ? { ok: false, message: 'Azure konnte die Mail an ' + mailMaske(betreiber) + ' nicht verschicken: ' + e.grund } : { ok: true, an: mailMaske(betreiber), stand: e.stand };
     }
