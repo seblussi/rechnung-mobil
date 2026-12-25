@@ -23,6 +23,7 @@ function lxpGuthaben(inhalt) {
 const kern = erstelleKern({
   env: process.env,
   speicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungen') : null,
+  probeSpeicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungenprobe') : null,   // nur fuer die Notfalluebung
   zugriffe: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'zugriffe') : null,
   lxpGuthaben
 });
@@ -48,6 +49,7 @@ app.timer('sicherung', {
     try { await kern.abosGesperrterStoppen((t) => context.log(t)); } catch (e) { context.log('Abo: Stoppen gesperrter Konten fehlgeschlagen'); }
     try { await kern.sperrfristErinnern((t) => context.log(t)); } catch (e) { context.log('Sperrfrist: Erinnerung fehlgeschlagen'); }
     try { await kern.kontrolleErinnern((t) => context.log(t)); } catch (e) { context.log('Sicherheitskontrolle: Erinnerung fehlgeschlagen'); }
+    try { await kern.naechtlicheKopie((t) => context.log(t)); } catch (e) { context.log('Naechtliche Kopie fehlgeschlagen'); }
     try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {
       const sp = require('../speicher');

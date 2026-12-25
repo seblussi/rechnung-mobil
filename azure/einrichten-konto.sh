@@ -253,7 +253,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="a16d11041c59"
+CODE_STAND="2ccbf1032e60"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -445,6 +445,7 @@ function lxpGuthaben(inhalt) {
 const kern = erstelleKern({
   env: process.env,
   speicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungen') : null,
+  probeSpeicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungenprobe') : null,   // nur fuer die Notfalluebung
   zugriffe: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'zugriffe') : null,
   lxpGuthaben
 });
@@ -470,6 +471,7 @@ app.timer('sicherung', {
     try { await kern.abosGesperrterStoppen((t) => context.log(t)); } catch (e) { context.log('Abo: Stoppen gesperrter Konten fehlgeschlagen'); }
     try { await kern.sperrfristErinnern((t) => context.log(t)); } catch (e) { context.log('Sperrfrist: Erinnerung fehlgeschlagen'); }
     try { await kern.kontrolleErinnern((t) => context.log(t)); } catch (e) { context.log('Sicherheitskontrolle: Erinnerung fehlgeschlagen'); }
+    try { await kern.naechtlicheKopie((t) => context.log(t)); } catch (e) { context.log('Naechtliche Kopie fehlgeschlagen'); }
     try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {
       const sp = require('../speicher');
@@ -1329,7 +1331,7 @@ function erstelleKern(deps) {
     const aktion = String((request.params && request.params.aktion) || '');
     if (aktion === 'nachricht-ruf') return nachrichtRuf(request, context);
     if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten' || aktion === 'ruecksicherung' || aktion === 'ablage';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' || aktion === 'nachricht' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1344,6 +1346,8 @@ function erstelleKern(deps) {
       if (aktion === 'umfrage-schluessel') return json(200, cors, await betreiberUmfrageSchluessel(log));
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
       if (aktion === 'kontakte') return json(200, cors, daten && daten.schritt === 'umziehen' ? await kontakteUmziehen(daten, log) : daten && daten.schritt === 'serverstand' ? await serverstand(log) : await betreiberKontakte());
+      if (aktion === 'ablage') return json(200, cors, await ablage(daten || {}, log));
+      if (aktion === 'ruecksicherung') return json(200, cors, await ruecksicherung(daten || {}, log));
       if (aktion === 'nachrichten') return json(200, cors, await betreiberNachrichten(daten || {}, log));
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
@@ -3174,7 +3178,7 @@ function erstelleKern(deps) {
     const avv = {}; (await speicher().partition('avv')).forEach((e) => { avv[e.rowKey] = { fassung: e.fassung, am: e.zeit }; });
     const liste = (await speicher().partition('sicherkontakt')).map((e) => ({ k: e.rowKey.slice(0, 12), am: e.zeit, ok: true, fp: e.fp || '', s: e.inhalt || '', avv: avv[e.rowKey] || null })), da = new Set(liste.map((x) => x.k));
     (await speicher().partition('kontaktcode')).forEach((e) => { const k = e.rowKey.slice(0, 12); if (da.has(k)) return; let i = {}; try { i = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} if (i.s) liste.push({ k, am: e.zeit, ok: false, fp: e.fp || '', s: i.s, avv: avv[e.rowKey] || null }); });
-    return { ok: true, schluessel: notfallKey(), fp: notfallFp(), mail: mailBereit(), absender: String(env.MAIL_ABSENDER || ''), probe: KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')), firma: { name: firma().name, anschrift: firma().anschrift }, stand: heute(), liste };
+    return { ok: true, ablage: await ablageLesen(), schluessel: notfallKey(), fp: notfallFp(), mail: mailBereit(), absender: String(env.MAIL_ABSENDER || ''), probe: KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')), firma: { name: firma().name, anschrift: firma().anschrift }, stand: heute(), liste };
   }
   // Meldung an alle: Der Statistik-Schluessel allein reicht nicht (sonst koennte ein Dieb in unserem Namen Mails verschicken). Die Konsole
   // muss zuerst eine versiegelte Zufallszahl oeffnen, das geht nur mit dem privaten Notfallschluessel.
@@ -3186,12 +3190,89 @@ function erstelleKern(deps) {
   }
   // Serverstand fuers Notfallpaket (25.12.2026): Guthaben, Abos, Zugaenge usw. gepackt und mit dem Notfallschluessel versiegelt. So ueberlebt er
   // auch den Verlust des ganzen Azure-Kontos; wer nur den Statistik-Schluessel hat, bekommt eine verschlossene Datei.
+  const zeileRein = ({ etag, timestamp, ...e }) => e;
+  // ---------- Serverstand zurueckspielen (25.12.2026) ----------
+  // probe: true  -> Notfalluebung: schreibt alles in eine eigene Tabelle, liest es zurueck, vergleicht und loescht sie wieder; echte Daten unberuehrt
+  // probe: false -> Wiederaufbau: nur auf einem leeren Server (noch keine Aufladung, kein Brief). Beides nur mit Nachweis des Notfallschluessels.
+  // Ablauf: 'beginn' -> mehrere 'teil' -> 'ende' mit Zahl und Pruefsumme der Konsole.
+  const RUECK_MIN = 20, RUECK_TEIL = 300, kidForm = /^[0-9a-f]{64}$/;
+  const rueckSumme = (zeilen) => { const l = zeilen.map((e) => e.partitionKey + '|' + e.rowKey + '|' + (+e.betrag || 0)).sort(); return { n: l.length, h: sha(l.join('\n')), guthaben: zeilen.filter((e) => kidForm.test(e.partitionKey)).reduce((s, e) => s + (+e.betrag || 0), 0), konten: new Set(zeilen.filter((e) => kidForm.test(e.partitionKey)).map((e) => e.partitionKey)).size }; };
+  async function rueckLeeren(sp) { for (const e of await sp.alle()) await sp.loeschen(e.partitionKey, e.rowKey); }
+  async function ruecksicherung(d, log) {
+    const probeSp = typeof deps.probeSpeicher === 'function' ? deps.probeSpeicher() : deps.probeSpeicher || null;
+    if (d.schritt === 'beginn') {
+      if (!notfallKey() || !await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
+      const probe = d.probe !== false; if (probe && !probeSp) return { ok: false, message: 'Die Übungstabelle fehlt. Bitte den neuen Server-Code einspielen.' };
+      if (!probe && (await speicher().alle()).some((e) => kidForm.test(e.partitionKey) && ['aufladung', 'brief'].includes(e.art))) return { ok: false, message: 'Auf diesem Server gibt es schon Buchungen. Zurückspielen geht nur auf einem leeren Server, sonst gingen sie verloren.', belegt: true };
+      if (probe) await rueckLeeren(probeSp);
+      const id = crypto.randomBytes(12).toString('hex');
+      await speicher().ersetzen({ partitionKey: 'ruecklauf', rowKey: 'aktuell', art: 'ruecklauf', betrag: 0, zeit: heute(), seiten: 0, ref: probe ? 'probe' : 'echt', status: 'ok', test: false, inhalt: JSON.stringify({ id, bis: jetzt() + RUECK_MIN * 60000, am: jetzt() }) });
+      return { ok: true, id, teil: RUECK_TEIL };
+    }
+    const z = (await speicher().partition('ruecklauf')).find((e) => e.rowKey === 'aktuell'); let l = {}; try { l = JSON.parse((z && z.inhalt) || '{}') || {}; } catch (_) {}
+    if (!l.id || jetzt() > l.bis || !gleich(String(d.id || ''), l.id)) return { ok: false, message: 'Das Zurückspielen ist abgelaufen. Bitte neu beginnen.' };
+    const probe = z.ref !== 'echt', ziel = probe ? probeSp : speicher();
+    if (d.schritt === 'teil') {
+      const zeilen = (Array.isArray(d.zeilen) ? d.zeilen : []).slice(0, RUECK_TEIL).filter((e) => e && typeof e === 'object' && typeof e.partitionKey === 'string' && typeof e.rowKey === 'string' && e.partitionKey && e.rowKey && e.partitionKey !== 'ruecklauf').map(zeileRein);
+      for (let i = 0; i < zeilen.length; i += 20) await Promise.all(zeilen.slice(i, i + 20).map((e) => ziel.ersetzen(e)));
+      return { ok: true, n: zeilen.length };
+    }
+    if (d.schritt === 'ende') {
+      const soll = new Set((Array.isArray(d.kennzeichen) ? d.kennzeichen : []).map(String)), da = (await ziel.alle()).map(zeileRein), s = rueckSumme(probe ? da : da.filter((e) => soll.has(sha(e.partitionKey + '|' + e.rowKey).slice(0, 16))));
+      const stimmt = s.n === +d.n && s.h === String(d.h || ''), dauer = Math.max(1, Math.round((jetzt() - l.am) / 1000));
+      if (probe) await rueckLeeren(probeSp); else { freiCache.t = 0; betriebGeprueft = ''; }
+      await speicher().loeschen('ruecklauf', 'aktuell');
+      await betreiberMelden((probe ? 'Rücksicherung geübt: ' : 'Serverstand zurückgespielt: ') + s.n + ' Einträge, ' + s.konten + ' Konten' + (stimmt ? ', alles stimmt' : ', ABWEICHUNG'), log);
+      return { ok: true, probe, stimmt, n: s.n, konten: s.konten, guthaben: s.guthaben, dauer };
+    }
+    return { ok: false, message: 'Unbekannter Schritt.' };
+  }
+  async function standBauen() {
+    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
+    const s = versiegeln(require('zlib').gzipSync(Buffer.from(JSON.stringify({ stand: heute(), zeilen: zeilen.map(zeileRein) }), 'utf8')).toString('base64'));
+    return { stand: heute(), zeilen: zeilen.length, s };
+  }
   async function serverstand(log) {
     if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
-    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
-    const s = versiegeln(require('zlib').gzipSync(Buffer.from(JSON.stringify({ stand: heute(), zeilen }), 'utf8')).toString('base64'));
-    await betreiberMelden('Serverstand fürs Notfallpaket verschlüsselt abgerufen', log);
-    return { ok: true, stand: heute(), zeilen: zeilen.length, s };
+    const x = await standBauen(); await betreiberMelden('Serverstand fürs Notfallpaket verschlüsselt abgerufen', log); return Object.assign({ ok: true }, x);
+  }
+  // ---------- Naechtliche Kopie ausserhalb von Azure (Wunsch 25.12.2026) ----------
+  // Derselbe versiegelte Serverstand geht jede Nacht an den Cloudflare-Worker „dienstdoc-ablage“ (Ordner ablage/). Der Server darf dort nur ablegen.
+  // Er unterschreibt mit einem eigenen Schluessel (Partition 'vapid', Zeile 'ablage'); den ersten merkt sich die Ablage. Adresse in 'ablage'/'konf'.
+  const ABLAGE_ADRESSE = /^https:\/\/dienstdoc-ablage\.[a-z0-9-]{1,63}\.workers\.dev$/;
+  const ablageLesen = async () => { const z = (await speicher().partition('ablage')).find((e) => e.rowKey === 'konf'); try { return JSON.parse((z && z.inhalt) || '{}') || {}; } catch (_) { return {}; } };
+  const ablageSchreiben = (k) => speicher().ersetzen({ partitionKey: 'ablage', rowKey: 'konf', art: 'ablage', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(k) });
+  async function ablageSchluessel() {
+    const alt = (await speicher().partition('vapid')).find((e) => e.rowKey === 'ablage'); if (alt && alt.ref) return JSON.parse(alt.ref);
+    await speicher().anlegen({ partitionKey: 'vapid', rowKey: 'ablage', art: 'vapid', betrag: 0, zeit: heute(), seiten: 0, ref: JSON.stringify(crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' })), status: 'ok', test: false });
+    return ablageSchluessel();
+  }
+  async function kopieSenden(url) {
+    try {
+      const x = await standBauen(), inhalt = JSON.stringify({ v: 1, stand: x.stand, zeilen: x.zeilen, s: x.s }), jwk = await ablageSchluessel(), zeit = String(jetzt()), summe = crypto.createHash('sha256').update(inhalt).digest('hex');
+      const sig = crypto.sign('sha256', Buffer.from('dienstdoc-ablage|1|' + zeit + '|' + summe), { key: crypto.createPrivateKey({ key: jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
+      const r = await holeFetch()(url + '/stand', { method: 'POST', body: inhalt, redirect: 'manual', headers: { 'Content-Type': 'application/json', 'X-Schluessel': b64u(Buffer.concat([Buffer.from([4]), b64uLesen(jwk.x), b64uLesen(jwk.y)])), 'X-Zeit': zeit, 'X-Summe': summe, 'X-Unterschrift': b64u(sig) } });
+      const j = await r.json().catch(() => null); if (r.status !== 200 || !j || !j.ok) return { ok: false, grund: (j && j.message) || 'Antwort ' + r.status };
+      return { ok: true, stand: x.stand, zeilen: x.zeilen, groesse: inhalt.length };
+    } catch (e) { return { ok: false, grund: 'nicht erreichbar' }; }
+  }
+  // Zeitgeber 03:30 UTC. Fehler merken; Push, sobald seit zwei Tagen nichts mehr angekommen ist (danach taeglich)
+  async function naechtlicheKopie(log) {
+    const k = await ablageLesen(); if (!k.url || !notfallKey()) return false;
+    const r = await kopieSenden(k.url); if (r.ok) Object.assign(k, { zuletzt: r.stand, zeilen: r.zeilen, fehler: '' }); else k.fehler = r.grund;
+    await ablageSchreiben(k); log('Naechtliche Kopie: ' + (r.ok ? r.zeilen + ' Eintraege' : r.grund));
+    if (!r.ok && (!k.zuletzt || jetzt() - Date.parse(k.zuletzt) > 44 * 36e5)) try { await pushAnAlle('DienstDoc: nächtliche Kopie fehlt', 'Seit zwei Tagen kam keine Kopie bei Cloudflare an (' + r.grund + ').', log); } catch (_) {}
+    return r.ok;
+  }
+  async function ablage(d, log) {
+    if (!notfallKey()) return { ok: false, message: 'Erst den Notfallschlüssel einrichten.' };
+    const k = await ablageLesen();
+    if (d.schritt === 'aus') { await speicher().loeschen('ablage', 'konf'); await betreiberMelden('Nächtliche Kopie ausgeschaltet', log); return { ok: true, ablage: {} }; }
+    if (d.schritt === 'einrichten') { const url = String(d.url || '').trim().replace(/\/+$/, '').toLowerCase(); if (!ABLAGE_ADRESSE.test(url)) return { ok: false, message: 'Die Adresse sieht so aus: https://dienstdoc-ablage.….workers.dev' }; if (url !== k.url) { k.url = url; k.zuletzt = ''; } }
+    if (!k.url) return { ok: false, message: 'Noch keine Adresse eingetragen.' };
+    const r = await kopieSenden(k.url); if (!r.ok) { if (d.schritt !== 'einrichten') { k.fehler = r.grund; await ablageSchreiben(k); } return { ok: false, message: 'Die Kopie kam nicht an: ' + r.grund + (/\.$/.test(r.grund) ? '' : '.') }; }
+    Object.assign(k, { zuletzt: r.stand, zeilen: r.zeilen, fehler: '' }); await ablageSchreiben(k); if (d.schritt === 'einrichten') await betreiberMelden('Nächtliche Kopie eingerichtet: ' + k.url.slice(8), log);
+    return { ok: true, ablage: k };
   }
   // Wunsch 24.12.2026: Nach einem Wechsel gilt nur noch der neueste Notfallschluessel. Die Konsole oeffnet die Adressen mit dem alten,
   // versiegelt sie neu und schickt sie zurueck; der Server nimmt sie nur mit Nachweis des neuen Schluessels und nur fuer alte Zeilen.
@@ -3468,6 +3549,7 @@ function erstelleKern(deps) {
     { id: 'google', titel: 'Google: Geräte', text: 'Geräte mit Kontozugriff prüfen, alte abmelden.', url: 'https://myaccount.google.com/device-activity' },
     { id: 'zahlung', titel: 'Stripe und PayPal: Sitzungen', text: 'Bei Stripe unter Profil, bei PayPal unter Sicherheit angemeldete Geräte prüfen.', url: 'https://dashboard.stripe.com/settings/user' },
     { id: 'notfall', titel: 'Notfall üben', text: 'Reiter Notfall: Probe-Mail schicken, Notfallpaket neu sichern, Links der Meldestellen antippen.', url: '' },
+    { id: 'ruecksicherung', titel: 'Rücksicherung üben', text: 'Notfallpaket probeweise zurückspielen. Läuft in einer eigenen Tabelle, echte Daten bleiben unberührt.', url: '' },
     { id: 'ausgelagert', titel: 'Ausgelagerter Schlüssel', text: 'Seit der letzten Kontrolle ein neues Konto angelegt? Dann dort auch den ausgelagerten Schlüssel eintragen.', url: '' }
   ];
   async function kontrolleLesen() {
@@ -3877,7 +3959,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, sperrfristErinnern, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, sperrfristErinnern, naechtlicheKopie, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
@@ -3937,7 +4019,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'a16d11041c59' };
+module.exports = { code: '2ccbf1032e60' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
