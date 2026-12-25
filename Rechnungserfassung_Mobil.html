@@ -935,6 +935,8 @@ try{
     display:flex; align-items:center; justify-content:space-between;
     position:sticky; top:0; z-index:10;
   }
+  /* Android-App (Fehler 26.12.2026): Die Leiste lag unter der Statusleiste des Handys. Als Rand statt Abstand, damit Titel und Knöpfe im sichtbaren Teil mittig bleiben */
+  header{border-top:env(safe-area-inset-top, 0px) solid transparent;} body.demo-an header{border-top-width:0;}
   header h1{font-size:17px; margin:0; font-weight:600;}
   /* Ueberschrift immer genau mittig (Wunsch 25.11.2026) -- unabhaengig von den Knoepfen links/rechts */
   header{position:sticky;} header > #titel{position:absolute; left:50%; top:50%; transform:translate(-50%, -50%); max-width:calc(100% - 190px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; pointer-events:none;}
@@ -998,7 +1000,7 @@ try{
   /* Rechnungspositionen als eigene Ansicht (hochkant); im Querformat Liste rechts wie bisher */
   body:not(.quer) .gkv-pos-panel:not(.offen){display:none;}
   body:not(.quer) .gkv-pos-panel .gkv-leist-titel{display:none;}
-  body:not(.quer) .gkv-pos-panel.offen{position:fixed; inset:0; z-index:1000; padding-top:env(safe-area-inset-top); overflow-y:auto; background:var(--bg); padding:0 14px 90px; -webkit-overflow-scrolling:touch;}
+  body:not(.quer) .gkv-pos-panel.offen{position:fixed; inset:0; z-index:1000; overflow-y:auto; background:var(--bg); padding:env(safe-area-inset-top, 0px) 14px 90px; -webkit-overflow-scrolling:touch;}
   .gkv-pos-kopf{position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; background:var(--bg); padding:12px 0 8px; font-size:17px;}
   .gkv-pos-fuss{position:fixed; left:0; right:0; bottom:0; z-index:3; display:flex; gap:10px; align-items:center; background:var(--bg); border-top:1px solid var(--rand); padding:10px 14px calc(10px + env(safe-area-inset-bottom));}
   .gkv-pos-fuss #gkvPosSumme{flex:1; font-size:16px;} .gkv-pos-fuss .btn-primaer{width:auto; margin:0; padding:11px 16px;}
@@ -3335,7 +3337,7 @@ try{
   .sl-kopf{display:flex; flex-direction:column; align-items:flex-start; width:100%; margin:0; padding:0 0 8px; border:0; background:none; color:var(--text); text-align:left; cursor:pointer;} .sl-kopf:disabled{opacity:1; cursor:default;}
   .sl-titel{font-size:28px; line-height:32px; font-weight:800; letter-spacing:-.01em;} .sl-unter{font-size:15px; line-height:20px; color:var(--text-schwach);}
   body.sl-body-strahl header{pointer-events:none;} body.sl-body-strahl header button{pointer-events:auto;}
-  body.sl-body-strahl main{margin-top:-62px;} .sl-strahl .sl-kopf{position:relative; z-index:11; width:calc(100% - 104px); min-height:62px; justify-content:center; padding:0;}
+  body.sl-body-strahl main{margin-top:-62px;} .sl-strahl .sl-kopf{position:relative; z-index:11; width:calc(100% - 138px); min-height:62px; justify-content:center; padding:0;}
   .sl-strahl{display:flex; flex-direction:column;} .sl-strahl > *{flex:none;}
   .sl-strahl > .sl-achse{flex:1 1 0; min-height:150px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none;} .sl-achse::-webkit-scrollbar{display:none;}
   .sl-innen{position:relative; display:flex; flex-direction:column; min-height:100%; box-sizing:border-box; padding:12px 0;} .sl-innen > :first-child{margin-top:auto;} .sl-innen::before{content:''; position:absolute; left:73px; top:0; bottom:0; width:4px; background:var(--rand);} .sl-dienst .sl-innen::before{background:var(--sl-orange);}
