@@ -25,6 +25,16 @@
   const APP_NAME = 'Rechnungserfassung';
   let cfg = null, gestartet = false;
 
+  // Höhe des Fingersymbols: Vorgabe für das Galaxy S23; gedrückt halten und schieben passt sie an jeden Sensor an, gemerkt je Gerät (Wunsch 25.12.2026)
+  function fingerHoehe(k){
+    const wurzel = document.documentElement, setzen = (v)=> wurzel.style.setProperty('--fh', String(v)); let zeit = 0, schiebt = false, y0 = 0, wert = 0;
+    try{ const v = +localStorage.getItem('finger_hoehe'); if(v >= 50 && v <= 94) setzen(v); }catch(_){}
+    const text = k.lastChild, alt = text.textContent, ende = ()=>{ clearTimeout(zeit); if(!schiebt) return; schiebt = false; k.classList.remove('schiebt'); text.textContent = alt; k._geschoben = Date.now(); if(wert) try{ localStorage.setItem('finger_hoehe', wert.toFixed(1)); }catch(_){} };
+    k.addEventListener('pointerdown', (e)=>{ y0 = e.clientY; wert = 0; zeit = setTimeout(()=>{ schiebt = true; k.classList.add('schiebt'); text.textContent = 'Auf den Sensor schieben, dann loslassen'; try{ k.setPointerCapture(e.pointerId); }catch(_){} try{ navigator.vibrate && navigator.vibrate(30); }catch(_){} }, 600); });
+    k.addEventListener('pointermove', (e)=>{ if(!schiebt){ if(Math.abs(e.clientY - y0) > 12) clearTimeout(zeit); return; } wert = Math.min(94, Math.max(50, e.clientY / innerHeight * 100)); setzen(wert); });
+    k.addEventListener('pointerup', ende); k.addEventListener('pointercancel', ende); k.addEventListener('contextmenu', (e)=> e.preventDefault());
+    k.addEventListener('click', (e)=>{ if(Date.now() - (k._geschoben || 0) < 600){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  }
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c=> ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function huelle(){
     let el = document.getElementById('tresorSeite');
@@ -562,7 +572,7 @@
     };
     if(warteRest() > 0) warteStarten();
     $('tsCodeWeg').onclick = ()=> mitCode();
-    const pkKn = $('tsPasskey');
+    const pkKn = $('tsPasskey'); if(pkKn) fingerHoehe(pkKn);
     if(pkKn){
       pkKn.onclick = async ()=>{
         pkKn.disabled = true;

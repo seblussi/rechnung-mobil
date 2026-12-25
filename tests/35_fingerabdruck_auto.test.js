@@ -12,9 +12,14 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.setViewportSize({ width: 360, height: 712 });
   await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(4000);
   const z0 = await p.evaluate(()=>{ const b = document.getElementById('tsPasskey').getBoundingClientRect(), k = document.querySelector('.ts-finger-kreis').getBoundingClientRect(), f = document.getElementById('tsPw').getBoundingClientRect(); return { n: window.__pkAufrufe, offen: Tresor.offen(), kreis: Math.round(k.width), hoch: Math.round(b.height), mitte: Math.abs(b.left + b.width / 2 - innerWidth / 2) < 2, unter: b.top >= f.bottom, hoehe: Math.round((k.top + k.height / 2) / innerHeight * 100), pw: innerHeight, name: document.getElementById('tsPasskey').getAttribute('aria-label') }; });
-  pr('Fingerabdruck startet nicht von selbst; Symbol groß, mittig und auf Höhe des Sensors unter dem Display', z0.n === 0 && !z0.offen && z0.kreis >= 72 && z0.hoch <= 126 && z0.mitte && z0.unter && z0.hoehe >= 80 && z0.hoehe <= 84 && /Fingerabdruck/.test(z0.name), z0);
+  pr('Fingerabdruck startet nicht von selbst; Symbol groß, mittig und auf Höhe des Sensors unter dem Display', z0.n === 0 && !z0.offen && z0.kreis >= 72 && z0.hoch <= 126 && z0.mitte && z0.unter && z0.hoehe >= 75 && z0.hoehe <= 79 && /Fingerabdruck/.test(z0.name), z0);
   if(process.env.ZIEL){ await p.screenshot({ path: process.env.ZIEL + '/finger_hell.png' }); await p.evaluate(()=> document.documentElement.classList.add('frueh-dunkel')); await p.waitForTimeout(300); await p.screenshot({ path: process.env.ZIEL + '/finger_dunkel.png' }); }
-  await p.evaluate(()=> document.getElementById('tsPasskey').click());
+  // 25.12.2026: gedrückt halten und schieben; Loslassen entsperrt nicht, die Höhe bleibt nach dem Neuladen
+  const ort = ()=> p.evaluate(()=>{ const k = document.querySelector('.ts-finger-kreis').getBoundingClientRect(); return { x: k.left + k.width / 2, y: k.top + k.height / 2, h: innerHeight }; }), o0 = await ort();
+  await p.mouse.move(o0.x, o0.y); await p.mouse.down(); await p.waitForTimeout(800); await p.mouse.move(o0.x, o0.h * .86, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(300); const o1 = await ort(), offenO = await p.evaluate(()=> [Tresor.offen(), window.__pkAufrufe]);
+  await p.reload(); await p.waitForSelector('#tsPasskey', { timeout: 30000 }); await p.waitForTimeout(1500); const o2 = await ort();
+  pr('Symbol gedrückt halten und schieben: neue Höhe bleibt, entsperrt dabei nicht', Math.abs(o1.y / o1.h - .86) < .015 && Math.abs(o2.y - o1.y) < 3 && !offenO[0] && !offenO[1], { o0, o1, o2, offenO });
+  await p.waitForTimeout(700); await p.evaluate(()=> document.getElementById('tsPasskey').click());
   let ok = await laeuft().then(()=> true, ()=> false);
   pr('Antippen entsperrt die App', ok && (await p.evaluate(()=> window.__pkAufrufe)) === 1);
   // Schalter „Beim Öffnen sofort nach dem Finger fragen“ (Wunsch 24.12.2026)
