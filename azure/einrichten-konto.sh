@@ -4364,8 +4364,7 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
   STAT_ROH="$(az functionapp config appsettings list -g "$RG" -n "$APP" --query "[?name=='STATISTIK_SCHLUESSEL'].value | [0]" -o tsv 2>/dev/null)" && STAT_DA=1 || STAT_DA=0
   STAT_ROH="$(printf '%s' "$STAT_ROH" | tr -d '\r')"
   if { [ "$STAT_DA" = "1" ] && [ -z "$STAT_ROH" ]; } || [ "$STAT_ERNEUERN" = "1" ]; then
-    STAT_NEU="s$(openssl rand -hex 12)"; setzen STATISTIK_SCHLUESSEL "$STAT_NEU"
-    [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der Konsole neu eingeben."
+    STAT_NEU="s$(openssl rand -hex 12)"   # geht nie im Klartext nach Azure, unten wird nur die Pruefsumme gespeichert
   fi
   # Wunsch 25.12.2026: Der Schluessel oeffnet die Nachrichten, aber nur in der Konsole. Deshalb liegt am Server nur eine Pruefsumme zum
   # Anmelden. Steht noch der Klartext dort, wird er hier ersetzt, ein letztes Mal angezeigt und die alten Fassungen im Key Vault gesperrt.
@@ -4384,7 +4383,10 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
           [ -n "$STAT_JETZT" ] && [ "$v" != "$STAT_JETZT" ] && az keyvault secret set-attributes --id "$v" --enabled false -o none 2>/dev/null || true
         done
       fi
+      [ "$STAT_ERNEUERN" = "1" ] && echo "   Statistik-Schluessel erneuert - in der Konsole neu eingeben."
       echo "   Statistik-Schluessel: Am Server liegt jetzt nur noch eine Pruefsumme."
+    elif [ "$STAT_NOCH" = "1" ]; then
+      STAT_NEU=""; echo "   FEHLER: Die Pruefsumme liess sich nicht berechnen. Am Statistik-Schluessel wurde nichts geaendert."
     fi
   fi
   # Dependabot in der Statistik (Wunsch 19.12.2026): schreibgeschuetztes GitHub-Token, liegt im Key Vault -- abgefragt am Anfang

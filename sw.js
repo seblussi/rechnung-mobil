@@ -25,7 +25,7 @@ const PFLICHT_GRUND = '';
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': '2kvcqPN9cHQ3jLyiQSxzKNw3AZaHDHHnDtNb4CnVwJY=',
+  './Rechnungserfassung_Mobil.html': 'm4C2Dc8MqRN2UD74WmecR6WisRafpmuQKL38FcjvXMw=',
   './manifest.json': 'BPNPQP0FXzE4+9UcV9mVOIHt5tfMUk0V/mxMTU0TNDI=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
