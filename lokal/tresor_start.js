@@ -25,13 +25,13 @@
   const APP_NAME = 'Rechnungserfassung';
   let cfg = null, gestartet = false;
 
-  // Höhe des Fingersymbols: Vorgabe für das Galaxy S23; gedrückt halten und schieben passt sie an jeden Sensor an, gemerkt je Gerät (Wunsch 25.12.2026)
+  // Höhe des Fingersymbols, gemessen zwischen den Leisten des Handys: Vorgabe vom Galaxy S23 des Betreibers (76,8 %, 25.12.2026); gedrückt halten und schieben passt sie an jeden Sensor an, gemerkt je Gerät (Wunsch 25.12.2026)
   function fingerHoehe(k){
-    const wurzel = document.documentElement, setzen = (v)=> wurzel.style.setProperty('--fh', String(v)); let zeit = 0, schiebt = false, y0 = 0, wert = 0;
+    const wurzel = document.documentElement, setzen = (v)=> wurzel.style.setProperty('--fh', String(v)); let zeit = 0, schiebt = false, y0 = 0, wert = 0, oben = 0, unten = 0;
     try{ const v = +localStorage.getItem('finger_hoehe'); if(v >= 50 && v <= 94) setzen(v); }catch(_){}
     const text = k.lastChild, alt = text.textContent, ende = ()=>{ clearTimeout(zeit); if(!schiebt) return; schiebt = false; k.classList.remove('schiebt'); text.textContent = alt; k._geschoben = Date.now(); if(wert) try{ localStorage.setItem('finger_hoehe', wert.toFixed(1)); }catch(_){} };
-    k.addEventListener('pointerdown', (e)=>{ y0 = e.clientY; wert = 0; zeit = setTimeout(()=>{ schiebt = true; k.classList.add('schiebt'); text.textContent = 'Auf den Sensor schieben, dann loslassen'; try{ k.setPointerCapture(e.pointerId); }catch(_){} try{ navigator.vibrate && navigator.vibrate(30); }catch(_){} }, 600); });
-    k.addEventListener('pointermove', (e)=>{ if(!schiebt){ if(Math.abs(e.clientY - y0) > 12) clearTimeout(zeit); return; } wert = Math.min(94, Math.max(50, e.clientY / innerHeight * 100)); setzen(wert); });
+    k.addEventListener('pointerdown', (e)=>{ y0 = e.clientY; wert = 0; zeit = setTimeout(()=>{ schiebt = true; const m = document.createElement('div'); m.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)'; document.body.append(m); const c = getComputedStyle(m); oben = parseFloat(c.paddingTop) || 0; unten = parseFloat(c.paddingBottom) || 0; m.remove(); k.classList.add('schiebt'); text.textContent = 'Auf den Sensor schieben, dann loslassen'; try{ k.setPointerCapture(e.pointerId); }catch(_){} try{ navigator.vibrate && navigator.vibrate(30); }catch(_){} }, 600); });
+    k.addEventListener('pointermove', (e)=>{ if(!schiebt){ if(Math.abs(e.clientY - y0) > 12) clearTimeout(zeit); return; } wert = Math.min(94, Math.max(50, (e.clientY - oben) / (innerHeight - oben - unten) * 100)); setzen(wert); });
     k.addEventListener('pointerup', ende); k.addEventListener('pointercancel', ende); k.addEventListener('contextmenu', (e)=> e.preventDefault());
     k.addEventListener('click', (e)=>{ if(Date.now() - (k._geschoben || 0) < 600){ e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
