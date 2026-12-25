@@ -868,7 +868,7 @@ function erstelleKern(deps) {
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
       if (aktion === 'codes') return json(200, cors, await betreiberCodes());
       if (aktion === 'codes-neu') return json(200, cors, await betreiberCodesNeu(daten || {}, log));
-      if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog());
+      if (aktion === 'skriptlog') return json(200, cors, await betreiberSkriptlog(daten || {}));
       if (aktion === 'code-entziehen') return json(200, cors, await betreiberCodeEntziehen(daten || {}, log));
       if (aktion === 'charge-aendern') return json(200, cors, await betreiberChargeAendern(daten || {}, log));
       if (aktion === 'aktion-neu') return json(200, cors, await betreiberAktionNeu(daten || {}, log));
@@ -2744,7 +2744,7 @@ function erstelleKern(deps) {
     return { ok: false, message: 'Unbekannter Schritt.' };
   }
   async function standBauen() {
-    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
+    const zeilen = (await speicher().alle()).filter((e) => !['testarchiv', 'mailzaehler', 'notfallfrage', 'kontaktcode', 'vapid', 'umfragekonf', 'skriptlog', 'ghlauf', 'push', 'nutzerpush', 'nachrichtruf'].includes(e.partitionKey));
     const s = versiegeln(require('zlib').gzipSync(Buffer.from(JSON.stringify({ stand: heute(), zeilen: zeilen.map(zeileRein) }), 'utf8')).toString('base64'));
     return { stand: heute(), zeilen: zeilen.length, s };
   }
@@ -2960,10 +2960,20 @@ function erstelleKern(deps) {
     return { ok: true, ps, entzogen: !auf };
   }
   // Wunsch 20.12.2026: das Einrichtungsskript legt sein (bereinigtes) Log hier ab -- Statistik > Wartung
-  async function betreiberSkriptlog() {
-    let e = null; try { e = (await speicher().partition('skriptlog')).find((x) => x.rowKey === 'letzter') || null; } catch (_) {}
-    if (!e) return { ok: true, log: null };
-    return { ok: true, log: { zeit: String(e.zeit || ''), rc: Number(e.rc) || 0, stand: String(e.stand || ''), text: String(e.text || '') } };
+  // 25.12.2026: dazu der Verlauf -- die letzten Skriptlaeufe und die Laeufe per Knopf (GitHub) in einer Liste; Text je Lauf erst auf Abruf (id)
+  const LAEUFE_SKRIPT = 10, LAEUFE_KNOPF = 10;
+  async function betreiberSkriptlog(d) {
+    let l = []; try { l = await speicher().partition('skriptlog'); } catch (_) {}
+    const e = l.find((x) => x.rowKey === 'letzter') || null, eins = (x) => ({ zeit: String(x.zeit || ''), rc: Number(x.rc) || 0, stand: String(x.stand || ''), text: String(x.text || '') });
+    const id = String((d && d.id) || '');
+    if (/^g\d{1,20}$/.test(id)) return env.GITHUB_TOKEN ? ghLog(REPO_ALPHA, 'weiterleitung.yml', id.slice(1)) : { ok: false, message: 'Kein GitHub-Token hinterlegt.' };
+    if (id) { const x = l.find((y) => 's' + y.rowKey === id); return x ? { ok: true, log: eins(x) } : { ok: false, message: 'Dieses Protokoll gibt es nicht mehr.' }; }
+    // „letzter“ steht zusaetzlich mit seiner Zeit in der Liste (neueres Skript); aeltere Skripte legen nur „letzter“ ab
+    const fest = l.filter((x) => x.rowKey !== 'letzter'), alle = e && !fest.some((x) => x.zeit === e.zeit) ? fest.concat([e]) : fest;
+    const skript = alle.sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(0, LAEUFE_SKRIPT).map((x) => ({ id: 's' + x.rowKey, art: 'skript', zeit: String(x.zeit || ''), stand: String(x.stand || ''), status: 'completed', gut: !(Number(x.rc) || 0), rc: Number(x.rc) || 0 }));
+    const g = env.GITHUB_TOKEN ? await ghLaeufe(REPO_ALPHA, 'weiterleitung.yml', LAEUFE_KNOPF) : { laeufe: [] };
+    const knopf = g.laeufe.map((x) => ({ id: 'g' + x.id, art: 'knopf', zeit: x.zeit, ende: x.ende, stand: (/\b[0-9a-f]{12}\b/.exec(x.titel) || [''])[0], status: x.status, gut: x.ergebnis === 'success', url: x.url }));
+    return { ok: true, log: e ? eins(e) : null, verlauf: skript.concat(knopf).sort((a, b) => Date.parse(b.zeit) - Date.parse(a.zeit)), hinweis: g.fehler || '' };
   }
   // ---------- Ablaeufe bei GitHub auf Knopfdruck (Wunsch 20.12.2026) ----------
   // Die Weiterleitung kann sich nicht selbst aendern; sie startet nur den Ablauf bei GitHub. Dort wird geprueft und
@@ -2988,7 +2998,7 @@ function erstelleKern(deps) {
   async function ghLaeufe(repo, ablauf, n) {
     const r = await ghRuf('GET', '/repos/' + repo + '/actions/workflows/' + ablauf + '/runs?per_page=' + (n || 1) + '&event=workflow_dispatch');
     if (!r.ok) return { fehler: ghFehler(r, repo), laeufe: [] };
-    return { laeufe: ((r.j && r.j.workflow_runs) || []).slice(0, n || 1).map((x) => ({ titel: String(x.display_title || '').slice(0, 120), status: String(x.status || ''), ergebnis: String(x.conclusion || ''), zeit: x.created_at || '', url: String(x.html_url || '').slice(0, 200) })) };
+    return { laeufe: ((r.j && r.j.workflow_runs) || []).slice(0, n || 1).map((x) => ({ titel: String(x.display_title || '').slice(0, 120), status: String(x.status || ''), ergebnis: String(x.conclusion || ''), id: Number(x.id) || 0, zeit: x.created_at || '', ende: x.status === 'completed' ? x.updated_at || '' : '', url: String(x.html_url || '').slice(0, 200) })) };
   }
   // Wunsch 23.12.2026: Protokoll des letzten Einspielens fuer die Konsole (ansehen, exportieren, kopieren) -- nur Ergebniszeilen, ohne
   // Befehlstexte; Azure-Kennungen blendet schon der Ablauf aus, uebrige werden hier zusaetzlich ersetzt.
@@ -3000,10 +3010,11 @@ function erstelleKern(deps) {
       .filter((z) => z.trim() && !/^\d\d:\d\d:\d\d (\x1b\[36;1m|##\[(group|endgroup)\]|\[command\]|shell: |env:$|with:$|  )/.test(z) && !/^\d\d:\d\d:\d\d\s*$/.test(z) && !GH_RAUSCHEN.test(z))
       .map((z) => z.replace(/\x1b\[[0-9;]*m/g, '').replace(/##\[(\w+)\]/g, (_, w) => w.toUpperCase() + ': ').replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '***').slice(0, 400)).join('\n');
   }
-  async function ghLog(repo, ablauf) {
-    const l = await ghRuf('GET', '/repos/' + repo + '/actions/workflows/' + ablauf + '/runs?per_page=1&event=workflow_dispatch');
-    if (!l.ok) return { ok: false, message: ghFehler(l, repo) };
-    const x = ((l.j && l.j.workflow_runs) || [])[0]; if (!x) return { ok: true, log: null };
+  async function ghLog(repo, ablauf, id) {
+    const l = await ghRuf('GET', '/repos/' + repo + '/actions/' + (id ? 'runs/' + id : 'workflows/' + ablauf + '/runs?per_page=1&event=workflow_dispatch'));
+    if (!l.ok) return { ok: false, message: l.status === 404 && id ? 'Dieses Protokoll gibt es bei GitHub nicht mehr.' : ghFehler(l, repo) };
+    const x = id ? l.j : ((l.j && l.j.workflow_runs) || [])[0]; if (!x) return { ok: true, log: null };
+    if (id && !String(x.path || '').endsWith('/' + ablauf)) return { ok: false, message: 'Das ist kein Lauf des Server-Codes.' };
     const kopf = String(x.display_title || '') + ' · ' + (x.status === 'completed' ? (x.conclusion === 'success' ? 'erfolgreich' : 'Ergebnis: ' + x.conclusion) : 'läuft noch') + '\nGestartet: ' + String(x.created_at || '') + ' (Uhrzeiten in UTC)';
     const js = await ghRuf('GET', '/repos/' + repo + '/actions/runs/' + Number(x.id) + '/jobs?per_page=20'); if (!js.ok) return { ok: false, message: ghFehler(js, repo) };
     let text = kopf;
@@ -3428,6 +3439,7 @@ function erstelleKern(deps) {
     { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
       for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (e.partitionKey === 'mailzaehler' && String(e.zeit) < alt(2))) await weg(e);
       // Speicherfristen (24.12.2026): Alarme 12 Monate, Gerätewechsel und SEPA-Zählung nur, solange die Prüfung sie braucht
+      for (const e of alle.filter((x) => x.partitionKey === 'skriptlog' && x.rowKey !== 'letzter').sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(LAEUFE_SKRIPT)) await speicher().loeschen('skriptlog', e.rowKey);
       for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['nachricht', 'nachrichtstand', 'nachrichtruf', 'nutzerpush'].includes(e.partitionKey) && String(e.zeit) < alt(NACHRICHT_TAGE)) || (['geraetwechsel', 'sepa', 'testarchiv'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }
     try { await loeschwuensche(log); } catch (x) { log('Löschwunsch: ' + ((x && x.message) || x)); }
     // 2) Brief-Statistik je Pseudonym: letzter Brief vor der Grenze -> in Monatssummen je Art, dann loeschen
