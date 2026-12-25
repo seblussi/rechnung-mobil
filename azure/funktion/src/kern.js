@@ -2409,7 +2409,18 @@ function erstelleKern(deps) {
   // ref = Konto), 'nachrichtstand' (je Konto: bis wohin gelesen, erledigt). Kein Titel, kein Patientenname; nach 12 Monaten weg.
   const NACHRICHT_TAGE = 365, NACHRICHT_LANG = 1500, NACHRICHT_JE_TAG = 20, NACHRICHT_ALLE_TAG = 500, NACHRICHT_ARTEN = ['Fehler', 'Idee', 'Kritik', 'Lob'];
   const nachrichtText = (t) => String(t || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, NACHRICHT_LANG).trim();
-  const nachrichtLesen = (e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { id: e.rowKey, zeit: e.zeit, von: e.status === 'betreiber' ? 'team' : 'ich', art: x.art || '', text: x.text || '', info: x.info || '' }; };
+  const nachrichtLesen = (e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { id: e.rowKey, zeit: e.zeit, von: e.status === 'betreiber' ? 'team' : 'ich', art: x.art || '', text: x.text || '', info: x.info || '', s: x.s && typeof x.s === 'object' ? x.s : null }; };
+  // Seit 25.12.2026 Ende-zu-Ende verschluesselt: Hier liegen nur Pakete { Kurzform des Schluessels: Paket }, eins je Geraet des Nutzers und eins
+  // fuer die Konsole. Die privaten Teile bleiben in der App bzw. in der Konsole; die Reserve der Konsole ist mit dem Notfallschluessel versiegelt.
+  const NACHRICHT_GERAETE = 3, nachrichtPub = (o) => /^B[A-Za-z0-9_-]{86}$/.test(String(o || '')), nachrichtKurz = (o) => String(o).slice(-16);
+  function nachrichtSiegel(s) {
+    const l = s && typeof s === 'object' && !Array.isArray(s) ? Object.entries(s) : [];
+    if (!l.length || l.length > NACHRICHT_GERAETE + 2 || JSON.stringify(s).length > 30000) return null;
+    return l.every(([k, v]) => /^[A-Za-z0-9_-]{16}$/.test(k) && /^m1(\.[A-Za-z0-9_-]{16,12000}){4}$/.test(String(v))) ? Object.fromEntries(l) : null;
+  }
+  async function nachrichtKonsole() { const z = (await speicher().partition('nachrichtkey')).find((e) => e.rowKey === 'aktuell'); let x = {}; try { x = JSON.parse((z && z.inhalt) || '{}') || {}; } catch (_) {} return nachrichtPub(x.o) ? x : null; }
+  const NACHRICHT_ALTE_APP = 'Verschlüsselt. Bitte die App aktualisieren, dann ist die Nachricht lesbar.';
+  const nachrichtFuer = (pub) => (e) => { const { info, s, ...x } = nachrichtLesen(e); return s ? Object.assign(x, pub ? { s: s[nachrichtKurz(pub)] || '', zu: true } : { text: NACHRICHT_ALTE_APP }) : x; };
   const nachrichtSort = (l) => l.sort((a, b) => String(a.rowKey).localeCompare(String(b.rowKey)));
   async function nachrichtStand(kid, neu) {
     const z = (await speicher().partition('nachrichtstand')).find((x) => x.rowKey === kid); let s = {}; try { s = JSON.parse((z && z.inhalt) || '{}') || {}; } catch (_) {}
@@ -2455,24 +2466,39 @@ function erstelleKern(deps) {
   }
   async function nachricht(kid, ps, d, log) {
     if (d.schritt === 'push') return nachrichtPush(kid, d);
+    const konsole = await nachrichtKonsole(), pub = nachrichtPub(d.pub) ? String(d.pub) : '';
+    if (pub) { const p = (await nachrichtStand(kid)).pubs || []; if (!p.includes(pub)) await nachrichtStand(kid, { pubs: p.concat(pub).slice(-NACHRICHT_GERAETE) }); }
+    if (d.schritt === 'schluessel') return { ok: true, team: konsole ? konsole.o : '' };
     const alle = nachrichtSort(await speicher().partition('nachricht')), meine = alle.filter((e) => e.ref === kid);
     if (d.schritt === 'senden') {
-      const text = nachrichtText(d.text); if (text.length < 2) return { ok: false, message: 'Bitte kurz schreiben, worum es geht.' };
+      const siegel = d.siegel ? nachrichtSiegel(d.siegel) : null; if (d.siegel && !siegel) return { ok: false, message: 'Die Nachricht ist beschädigt angekommen.' };
+      if (siegel && (!konsole || !siegel[nachrichtKurz(konsole.o)])) return { ok: false, grund: 'schluessel', team: konsole ? konsole.o : '', message: 'Der Schlüssel hat sich geändert. Bitte noch einmal senden.' };
+      const text = siegel ? '' : nachrichtText(d.text); if (!siegel && text.length < 2) return { ok: false, message: 'Bitte kurz schreiben, worum es geht.' };
       const tag = new Date(jetzt() - 864e5).toISOString(), frisch = alle.filter((e) => e.status === 'nutzer' && String(e.zeit) > tag);
       if (frisch.filter((e) => e.ref === kid || (ps && e.kuerzel === ps)).length >= NACHRICHT_JE_TAG) return { ok: false, message: 'Heute sind schon ' + NACHRICHT_JE_TAG + ' Nachrichten angekommen. Bitte morgen weiterschreiben oder eine E-Mail schicken.' };
       if (frisch.length >= NACHRICHT_ALLE_TAG) return { ok: false, message: 'Gerade kommen zu viele Nachrichten an. Bitte schick eine E-Mail.' };
-      const art = NACHRICHT_ARTEN.includes(d.art) ? d.art : '', s = await nachrichtStand(kid), offen = meine.some((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || ''));
-      const zeit = await nachrichtAblegen(kid, ps, 'nutzer', { art, text, info: einzeilig(d.info, 120) });
+      const art = !siegel && NACHRICHT_ARTEN.includes(d.art) ? d.art : '', s = await nachrichtStand(kid), offen = meine.some((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || ''));
+      const zeit = await nachrichtAblegen(kid, ps, 'nutzer', siegel ? { s: siegel } : { art, text, info: einzeilig(d.info, 120) });
       await nachrichtStand(kid, { erledigt: false, ich: zeit });
       if (!offen) try { await pushAnAlle('DienstDoc: neue Nachricht', (art || 'Rückmeldung') + ' von Konto ' + kid.slice(0, 12) + '. Lesen: Konsole, Reiter Nachrichten.', log); } catch (_) {}   // nie der Text; keine Push-Flut bei mehreren hintereinander
-      return { ok: true, liste: meine.map(nachrichtLesen).concat([{ zeit, von: 'ich', art, text }]).slice(-100) };
+      return { ok: true, team: konsole ? konsole.o : '', liste: meine.map(nachrichtFuer(pub)).concat([siegel ? { zeit, von: 'ich', art: '', text: '', s: siegel[nachrichtKurz(pub)] || '', zu: true } : { zeit, von: 'ich', art, text }]).slice(-100) };
     }
     const s = await nachrichtStand(kid), neu = meine.filter((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')).length;
     if (d.schritt === 'zahl') return { ok: true, neu };
     if (neu) await nachrichtStand(kid, { ich: String(meine[meine.length - 1].zeit) });
-    return { ok: true, neu, liste: meine.slice(-100).map(nachrichtLesen).map(({ info, ...x }) => x) };
+    return { ok: true, neu, team: konsole ? konsole.o : '', liste: meine.slice(-100).map(nachrichtFuer(pub)) };
   }
   async function betreiberNachrichten(d, log) {
+    const konsole = await nachrichtKonsole();
+    if (d.schritt === 'schluessel') {   // Schluessel der Konsole hinterlegen. Austauschen geht nur mit Nachweis des Notfallschluessels: ein gestohlener Statistik-Schluessel reicht nicht
+      if (!notfallKey()) return { ok: false, message: 'Zuerst den Notfallschlüssel einrichten.' };
+      const o = String(d.o || ''), n = String(d.n || ''); if (!nachrichtPub(o) || !/^n1(\.[A-Za-z0-9_-]{16,400}){3}$/.test(n)) return { ok: false, message: 'Der Schlüssel ist beschädigt.' };
+      if (konsole && konsole.o !== o && !await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
+      const alt = konsole ? (konsole.o === o ? konsole.alt || [] : [{ o: konsole.o, n: konsole.n }].concat(konsole.alt || []).slice(0, 5)) : [];
+      await speicher().ersetzen({ partitionKey: 'nachrichtkey', rowKey: 'aktuell', art: 'nachrichtkey', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ o, n, am: heute(), alt }) });
+      if (!konsole || konsole.o !== o) await betreiberMelden(konsole ? 'Schlüssel für Nachrichten erneuert' : 'Schlüssel für Nachrichten eingerichtet', log);
+      return betreiberNachrichten({}, log);
+    }
     const alle = nachrichtSort(await speicher().partition('nachricht')), kennung = String(d.kennung || '').toLowerCase();
     if (d.schritt) {
       const kids = /^[0-9a-f]{12}$/.test(kennung) ? [...new Set(alle.map((e) => e.ref).filter((r) => String(r).startsWith(kennung)))] : [];
@@ -2482,18 +2508,21 @@ function erstelleKern(deps) {
       else if (d.schritt === 'erledigt') await nachrichtStand(kid, { erledigt: d.an !== false, team: String(ihre[ihre.length - 1].zeit) });
       else if (d.schritt === 'loeschen') { for (const e of ihre) await speicher().loeschen('nachricht', e.rowKey); await speicher().loeschen('nachrichtstand', kid); }
       else if (d.schritt === 'antworten') {
-        const text = nachrichtText(d.text); if (!text) return { ok: false, message: 'Die Antwort ist leer.' };
-        const zeit = await nachrichtAblegen(kid, '', 'betreiber', { text }); await nachrichtStand(kid, { team: zeit });
+        const siegel = d.siegel ? nachrichtSiegel(d.siegel) : null, text = siegel ? '' : nachrichtText(d.text), pubs = (await nachrichtStand(kid)).pubs || []; if (!siegel && !text) return { ok: false, message: 'Die Antwort ist leer.' };
+        if (pubs.length && !siegel) return { ok: false, message: 'Bitte die Konsole neu laden: Antworten gehen nur noch verschlüsselt.' };
+        if (siegel && !pubs.every((o) => siegel[nachrichtKurz(o)])) return { ok: false, message: 'Ein Gerät ist dazugekommen. Bitte noch einmal senden.' };
+        const zeit = await nachrichtAblegen(kid, '', 'betreiber', siegel ? { s: siegel } : { text }); await nachrichtStand(kid, { team: zeit });
         await nachrichtMelden(kid, log); await betreiberMelden('Antwort an Konto ' + kid.slice(0, 12) + ' geschickt', log);   // wer den Schluessel stiehlt, kann nicht unbemerkt in unserem Namen schreiben
       } else return { ok: false, message: 'Unbekannter Schritt.' };
       return betreiberNachrichten({}, log);
     }
     const st = {}; (await speicher().partition('nachrichtstand')).forEach((e) => { try { st[e.rowKey] = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} });
     const name = {}, notiz = {}; testerListe(await speicher().partition('tester')).forEach((x) => { if (x.konto) name[x.konto] = x.name; }); (await speicher().partition('notiz')).forEach((e) => { notiz[e.rowKey.slice(0, 12)] = e.text || ''; });
+    const eigene = konsole ? [konsole].concat(konsole.alt || []).map((x) => nachrichtKurz(x.o)) : [];
     const g = new Map(); alle.forEach((e) => { if (!g.has(e.ref)) g.set(e.ref, []); g.get(e.ref).push(e); });
-    const liste = [...g].map(([kid, l]) => { const s = st[kid] || {}, k = kid.slice(0, 12); return { kennung: k, name: name[k] || '', notiz: notiz[k] || '', erledigt: !!s.erledigt, neu: l.filter((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || '')).length, zuletzt: l[l.length - 1].zeit, gesehen: l.some((e) => e.status === 'betreiber') && !l.some((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')), nachrichten: l.slice(-100).map(nachrichtLesen) }; })
+    const liste = [...g].map(([kid, l]) => { const s = st[kid] || {}, k = kid.slice(0, 12); return { kennung: k, name: name[k] || '', notiz: notiz[k] || '', pubs: s.pubs || [], erledigt: !!s.erledigt, neu: l.filter((e) => e.status === 'nutzer' && String(e.zeit) > String(s.team || '')).length, zuletzt: l[l.length - 1].zeit, gesehen: l.some((e) => e.status === 'betreiber') && !l.some((e) => e.status === 'betreiber' && String(e.zeit) > String(s.ich || '')), nachrichten: l.slice(-100).map(nachrichtLesen).map(({ s: x, ...m }) => { if (!x) return m; const kk = eigene.find((y) => x[y]) || ''; return Object.assign(m, { s: x[kk] || '', kk, zu: true }); }) }; })
       .sort((a, b) => (b.neu > 0) - (a.neu > 0) || a.erledigt - b.erledigt || String(b.zuletzt).localeCompare(String(a.zuletzt)));
-    return { ok: true, liste };
+    return { ok: true, schluessel: konsole, notfall: notfallKey(), liste };
   }
   async function betreiberTesterLoeschen(d) {
     const ps = String(d.ps || ''); if (!/^[0-9a-f]{8}$/.test(ps)) return { ok: false, message: 'Unbekannter Code.' };
@@ -2666,7 +2695,7 @@ function erstelleKern(deps) {
       'Nutzung (je Konto)': { widerspruch: z.widerspruch || '', letzter_kontakt: z.zeit || '', tage_je_monat: (() => { try { return JSON.parse(z.tage || '{}'); } catch (_) { return {}; } })(), version: z.version || '', geraet: z.geraet || '' },
       'Brief-Statistik': alle.filter((e) => e.partitionKey === 'briefstat' && eigene(e)).map((e) => Object.assign({ tag: String(e.rowKey).slice(0, 10), seiten: e.seiten }, lies(e))),
       'Freischaltcode': { kuerzel: ps, installation: inst ? Object.assign({ tage: inst.betrag }, lies(inst)) : null, notiz_des_betreibers: cn ? cn.text || '' : '' },
-      'Rückmeldungen': nachrichtSort(alle.filter((e) => e.partitionKey === 'nachricht' && e.ref === kid)).map((e) => { const x = nachrichtLesen(e); return { zeit: x.zeit, von: x.von === 'team' ? 'DienstDoc' : 'dir', art: x.art, text: x.text, technik: x.info }; }),
+      'Rückmeldungen': nachrichtSort(alle.filter((e) => e.partitionKey === 'nachricht' && e.ref === kid)).map((e) => { const x = nachrichtLesen(e), wer = { zeit: x.zeit, von: x.von === 'team' ? 'DienstDoc' : 'dir' }; return x.s ? Object.assign(wer, { verschluesselt: x.s }) : Object.assign(wer, { art: x.art, text: x.text, technik: x.info }); }),
       'Benachrichtigung bei Antwort': alle.filter((e) => (e.partitionKey === 'nutzerpush' && e.konto === kid) || (e.partitionKey === 'nachrichtruf' && e.ref === kid)).map((e) => ({ seit: e.zeit, art: e.partitionKey === 'nutzerpush' ? 'Push im Browser' : 'Android-App fragt nach' })),
       'Betatester': t ? lies(t) : 'keine Einwilligung', 'Gerät': g ? { gebunden_seit: g.zeit || '' } : null, 'Gerätewechsel': alle.filter((e) => e.partitionKey === 'geraetwechsel' && e.ref === kid).map((e) => e.zeit),
       'Sperre': sp ? { seit: sp.zeit, grund: sp.grund || '' } : 'keine', 'Notiz des Betreibers zum Konto': n ? n.text || '' : '', 'Kartenabfragen je Monat': alle.filter((e) => e.partitionKey === 'geozaehler' && e.ref === kid).map((e) => ({ monat: e.monat, zweck: e.zweck, suche: e.suche || 0, route: e.route || 0 })),
@@ -2836,6 +2865,12 @@ function erstelleKern(deps) {
       if (!i.ok) { i.ok = heute(); await probeSchreiben(i); }
       return { ok: true, probeMail: { am: i.am, bestaetigt: i.ok } };
     }
+    if (d.schritt === 'frage') {   // braucht keinen Mailversand: Auch der Schluessel fuer Nachrichten haengt an diesem Nachweis
+      if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
+      const z = b64u(crypto.randomBytes(32));
+      await speicher().ersetzen({ partitionKey: 'notfallfrage', rowKey: 'aktuell', art: 'notfallfrage', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ h: sha('frage|' + z), bis: jetzt() + 20 * 60000 }) });
+      return { ok: true, frage: versiegeln(z) };
+    }
     if (!mailBereit()) return { ok: false, message: 'Der Mailversand über Azure ist nicht eingerichtet. Bitte das Einrichtungsskript einmal laufen lassen.' };
     const betreiber = KONTAKT_MAIL.test(String(env.ALARM_EMAIL || '')) ? String(env.ALARM_EMAIL) : '';
     const betreff = einzeilig(d.betreff, 150), text = String(d.text || '').replace(/\r/g, '').slice(0, 20000);
@@ -2850,11 +2885,6 @@ function erstelleKern(deps) {
       return e.stand === 'fehler' ? { ok: false, message: 'Azure konnte die Mail an ' + mailMaske(betreiber) + ' nicht verschicken: ' + e.grund } : { ok: true, an: mailMaske(betreiber), stand: e.stand };
     }
     if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
-    if (d.schritt === 'frage') {
-      const z = b64u(crypto.randomBytes(32));
-      await speicher().ersetzen({ partitionKey: 'notfallfrage', rowKey: 'aktuell', art: 'notfallfrage', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify({ h: sha('frage|' + z), bis: jetzt() + 20 * 60000 }) });
-      return { ok: true, frage: versiegeln(z) };
-    }
     if (d.schritt !== 'senden') return { ok: false, message: 'Unbekannter Schritt.' };
     if (!await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
     const an = [...new Set((Array.isArray(d.an) ? d.an : []).map((x) => einzeilig(x, 120).toLowerCase()).filter((x) => KONTAKT_MAIL.test(x)))].slice(0, NOTFALL_MAX);

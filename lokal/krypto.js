@@ -149,7 +149,36 @@
     return Array.from(h, x=> x.toString(16).padStart(2, '0')).join('');
   }
 
+  // ---------- Nachrichten zwischen App und Konsole (Wunsch 25.12.2026): Ende-zu-Ende verschluesselt ----------
+  // ECDH P-256 (laeuft auch in aelteren WebViews) + HKDF-SHA-256 + AES-256-GCM, Einmalschluessel je Nachricht. Das feste Paar des
+  // Absenders geht mit ein: Der Server kann weder mitlesen noch eine Antwort im Namen des anderen erfinden.
+  // Format: m1.<Absender>.<Einmalschluessel>.<IV>.<Geheimtext>, alles base64url. Paar: { o: oeffentlich, p: privat }
+  const EC = { name: 'ECDH', namedCurve: 'P-256' }, b64u = (x)=> b64(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), ausB64u = (t)=> ausB64(String(t).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - String(t).length % 4) % 4));
+  const siegelPub = (o)=> /^B[A-Za-z0-9_-]{86}$/.test(String(o || '')), siegelKurz = (o)=> String(o).slice(-16);
+  const pubLaden = (o)=>{ if(!siegelPub(o)) throw new Error('Ungültiger Schlüssel'); return subtle.importKey('raw', ausB64u(o), EC, false, []); };
+  const privLaden = (paar)=>{ const x = ausB64u(paar.o); return subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: b64u(x.slice(1, 33)), y: b64u(x.slice(33)), d: paar.p, ext: true }, EC, false, ['deriveBits']); };
+  async function siegelPaar(){ const k = await subtle.generateKey(EC, true, ['deriveBits']); return { o: b64u(await subtle.exportKey('raw', k.publicKey)), p: (await subtle.exportKey('jwk', k.privateKey)).d }; }
+  async function siegelKey(a, b, einmal, an, nutzen){
+    const g = async ([priv, pub])=> new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: pub }, priv, 256)), x = await g(a), y = await g(b), ikm = new Uint8Array(64), salz = new Uint8Array(130);
+    ikm.set(x); ikm.set(y, 32); salz.set(ausB64u(einmal)); salz.set(ausB64u(an), 65);
+    try{ return await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: salz, info: enc.encode('dienstdoc-nachricht-v1') }, await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, [nutzen]); } finally{ ikm.fill(0); }
+  }
+  async function siegelZu(text, an, paar){
+    const e = await subtle.generateKey(EC, true, ['deriveBits']), einmal = b64u(await subtle.exportKey('raw', e.publicKey)), pub = await pubLaden(an), iv = zufall(12);
+    const k = await siegelKey([e.privateKey, pub], [await privLaden(paar), pub], einmal, an, 'encrypt');
+    return ['m1', paar.o, einmal, b64u(iv), b64u(await subtle.encrypt({ name: 'AES-GCM', iv }, k, enc.encode(text)))].join('.');
+  }
+  async function siegelAuf(blob, paar){
+    const [v, von, einmal, iv, ct] = String(blob).split('.'); if(v !== 'm1') throw new Error('Unbekanntes Format');
+    const priv = await privLaden(paar), k = await siegelKey([priv, await pubLaden(einmal)], [priv, await pubLaden(von)], einmal, paar.o, 'decrypt');
+    return { von, text: dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv: ausB64u(iv) }, k, ausB64u(ct))) };
+  }
+  // Fuer mehrere Empfaenger je ein eigenes Paket: { <Kurzform des Schluessels>: Paket }
+  async function siegelFuer(inhalt, an, paar){ const s = {}, t = JSON.stringify(inhalt); for(const o of [...new Set(an)]) s[siegelKurz(o)] = await siegelZu(t, o, paar); return s; }
+  // Entschluesselten Text saeubern wie frueher der Server: keine Steuer- und Richtungszeichen, begrenzte Laenge
+  const siegelText = (t, n)=> String(t || '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ').slice(0, n || 1500).trim();
+
   global.Krypto = { verfuegbar: !!subtle, zufall, b64, ausB64, verschluesseln, entschluesseln, jsonVer, jsonEnt,
-    neuerCode, codeNormal, hauptschluesselNeu, einwickeln, auswickeln, technischerFehler: ()=> technFehler, passwortNeu, codeHuelleNeu, veraltet, argonDa, nichtExportierbar, sha256Hex, prfSchluessel,
+    neuerCode, codeNormal, hauptschluesselNeu, einwickeln, auswickeln, technischerFehler: ()=> technFehler, passwortNeu, codeHuelleNeu, veraltet, argonDa, nichtExportierbar, sha256Hex, prfSchluessel, siegelPaar, siegelPub, siegelKurz, siegelZu, siegelAuf, siegelFuer, siegelText,
     text: (b)=> dec.decode(b), bytes: alsBytes };
 })(typeof window !== 'undefined' ? window : globalThis);
