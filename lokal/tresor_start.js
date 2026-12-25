@@ -118,7 +118,14 @@
     return '<div class="ts-hero' + (art === 'sperre' ? ' ts-hero-klein' : '') + '">' +
       '<div class="ts-marke">' + APP_NAME + '</div><p class="ts-claim">' + CLAIM + '</p></div>';
   }
-  function seite(html, art){ const el = huelle(); el.innerHTML = '<div class="ts-karte' + (art ? ' ts-mit-hero' : '') + '">' + kopf(art) + html + '</div>'; const h = el.querySelector('.ts-hero'); if(h) briefAnimation(h); el.scrollTop = 0; return el; }
+  // Wunsch 25.12.2026: Unterseiten mit „Zurück“ ganz unten haben den Pfeil auch oben links, er bleibt beim Scrollen stehen
+  function pfeilOben(el){
+    const z = el.querySelector('#tsZurueck, #tsProZurueck'); if(!z) return;
+    const b = document.createElement('div'); b.className = 'ts-oben';
+    b.innerHTML = '<button type="button" id="tsPfeil" title="Zurück" aria-label="Zurück"><svg class="pfeil-zurueck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M10.5 5.5L4 12l6.5 6.5"/></svg></button>';
+    b.firstChild.onclick = ()=> z.click(); el.prepend(b);
+  }
+  function seite(html, art){ const el = huelle(); el.innerHTML = '<div class="ts-karte' + (art ? ' ts-mit-hero' : '') + '">' + kopf(art) + html + '</div>'; const h = el.querySelector('.ts-hero'); if(h) briefAnimation(h); pfeilOben(el); el.scrollTop = 0; return el; }
   const $ = (id)=> document.getElementById(id);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
   function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(_){} }
@@ -552,7 +559,7 @@
   const PRO_LISTE = [['LS/PT-Rechnungen und GKV-Dokumentation', 1], ['Briefversand über Guthaben', 1], ['Fahrtenbuch', 0], ['Live-Dienstansicht mit Uhr', 0],
     ['Karten, auch offline', 0], ['Quartalsabrechnungen an vertretene Ärzte', 0], ['Kontoauszug einlesen', 0], ['Erinnerungen an noch nicht bezahlte Rechnungen', 0],
     ['Quartalsübersicht und Dienststatistik', 0], ['Export als Excel/CSV', 0], ['Fotodokumentation je Fall (z.\u00a0B. Abrechnungsschein, Arztbrief, EKG)', 0]];
-  const PRO_CLIPS_S = [['dienst', 'Live-Dienstansicht mit Uhr'], ['fahrtenbuch', 'Fahrtenbuch'], ['verwaltung', 'Erinnerungen an offene Rechnungen'], ['statistik', 'Quartalsübersicht & Abrechnung']];
+  const PRO_CLIPS_S = [['dienst', 'Live-Dienstansicht mit Uhr'], ['verwaltung', 'Erinnerungen an offene Rechnungen'], ['fahrtenbuch', 'Fahrtenbuch'], ['statistik', 'Quartalsübersicht & Abrechnung']];
   function proNachEntsperren(){ try{ return sessionStorage.getItem('nach_entsperren_pro') === '1'; }catch(_){ return false; } }
   function proInfoSeite(fehler){
     const z = (a)=> a ? '<i class="ts-pro-ok">✓</i>' : '<i class="ts-pro-no">–</i>';
