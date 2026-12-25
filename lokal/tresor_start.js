@@ -49,12 +49,76 @@
   const SVG_BLATT = '<svg class="ts-blatt" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#1f4e79"/><g class="ts-bl"><rect x="50" y="32" width="100" height="132" rx="15" fill="#fff"/>' +
     '<path d="M70 56h60M70 74h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M68.500 92h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M94 109a13 13 0 1 0 0 18M70 115h17M70 121.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/></g>' +
     '<g class="ts-st"><circle cx="128" cy="132" r="28" fill="#1f8a4c"/><path d="M114 133l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
+  // Startanimation (Wunsch 25.12.2026, vorerst): Blatt aus dem Logo -> Umschlag -> Siegel -> fliegt weg, dann kehrt das Symbol zurueck.
+  // Alles wird aus der Zeit t (Sekunden) berechnet. Nullpunkt = Mitte des App-Symbols, 1 Einheit = 1 Pixel auf der Sperrseite.
+  // Laeuft einmal je Start und haelt nichts auf; danach und bei „weniger Bewegung“ steht gleich das Schlussbild.
+  let briefGespielt = false;
+  function briefAnimation(held){
+    const NS = 'http://www.w3.org/2000/svg', el = (tag, a, in_)=>{ const e = document.createElementNS(NS, tag); for(const k in a) e.setAttribute(k, a[k]); if(in_) in_.append(e); return e; };
+    const svg = el('svg', { 'class': 'ts-brief', 'aria-hidden': 'true' }); held.prepend(svg);
+    svg.innerHTML = '<defs><clipPath id="tsBriefFeld"><rect x="-100" y="-100" width="200" height="200" rx="50"/></clipPath><linearGradient id="tsBriefGlanz" x1="0" y1="0" x2="1" y2=".45"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+    const striche = [[-22, 60], [0, 92], [20, 44]].map(([y, l])=> [y, l, el('path', { stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg)]);
+    const kachel = el('g', {}, svg), hinten = el('g', {}, svg), blatt = el('g', {}, svg), vorn = el('g', {}, svg), lasche = el('path', { 'stroke-linejoin': 'round', 'stroke-width': 1.5 }), siegel = el('g', {}, svg), glanz = el('g', { 'clip-path': 'url(#tsBriefFeld)' }, svg);
+    kachel.innerHTML = '<rect x="-108" y="-108" width="216" height="216" rx="57" fill="#fff" fill-opacity=".14"/><rect x="-100" y="-100" width="200" height="200" rx="50" fill="#1f4e79"/>';
+    hinten.innerHTML = '<rect x="-75" y="-50" width="150" height="100" rx="7" fill="#a9bbcf"/>';
+    blatt.innerHTML = '<rect x="-50" y="-68" width="100" height="132" rx="15" fill="#fff"/><path d="M-30-44h60M-30-26h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M-31.500-8h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M-6 9a13 13 0 1 0 0 18M-30 15h17M-30 21.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/>';
+    vorn.innerHTML = '<path d="M-75-43 L0 14 75-43V43a7 7 0 0 1-7 7H-68a7 7 0 0 1-7-7z" fill="#f3f7fb"/><path d="M-72 47 L-15 3M72 47 L15 3" stroke="#c3d0de" stroke-width="2.500" stroke-linecap="round" fill="none"/>';
+    siegel.innerHTML = '<circle r="28" fill="#1f8a4c"/><path d="M-14 1l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
+    glanz.innerHTML = '<rect x="-160" y="-100" width="320" height="200" fill="url(#tsBriefGlanz)"/>';
+    const gl = glanz.firstChild, marke = held.querySelector('.ts-marke'), claim = held.querySelector('.ts-claim');
+    const k01 = (x)=> x < 0 ? 0 : x > 1 ? 1 : x, p = (t, a, b)=> k01((t - a) / (b - a)), mix = (a, b, x)=> a + (b - a) * x;
+    const weich = (x)=> x * x * (3 - 2 * x), raus = (x)=> 1 - Math.pow(1 - x, 3), rein = (x)=> x * x * x;
+    const feder = (x)=> x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2);
+    const setz = (g, x, y, r, sx, sy, o)=>{ g.setAttribute('transform', 'translate(' + x.toFixed(2) + ' ' + y.toFixed(2) + ') rotate(' + (r || 0).toFixed(2) + ') scale(' + sx.toFixed(4) + ' ' + (sy == null ? sx : sy).toFixed(4) + ')'); g.setAttribute('opacity', o == null ? 1 : o.toFixed(3)); };
+    const zeigen = (g, ja)=> g.setAttribute('visibility', ja ? 'visible' : 'hidden');
+    const stempelMass = (x)=> x < .62 ? mix(2.7, .9, rein(x / .62)) : x < .78 ? mix(.9, 1.07, (x - .62) / .16) : mix(1.07, 1, (x - .78) / .22);
+    // Zeitplan und Masse: Lasche zu und Siegel, Abflug, weg, fertig; MY Buehnenmitte, G gross, K Endsymbol, U Umschlag auf Hoehe UY
+    const SIEGEL = 3, AB = 3.6, WEG = 4.5, ENDE = 5.6, MY = 40, G = .576, K = .36, U = .7, UY = 62, SX = 28;
+    function zeige(t){
+      const text = (x, a)=>{ const q = raus(p(t, WEG + a, WEG + a + .5)); x.style.opacity = q; x.style.transform = q < 1 ? 'translateY(' + (10 * (1 - q)).toFixed(1) + 'px)' : ''; };
+      text(marke, .1); text(claim, .25);
+      const amEnde = t >= WEG, gx = p(t, amEnde ? WEG + .45 : 1.05, amEnde ? WEG + 1.05 : 1.45);
+      gl.setAttribute('transform', 'translate(' + mix(-260, 260, gx) + ' 0)');
+      if(amEnde){   // Symbol kehrt klein zurueck, Name und Satz steigen auf
+        const e = p(t, WEG, WEG + .5), m = K * mix(.5, 1, feder(e)), o = k01(e * 3);
+        [hinten, vorn, lasche].concat(striche.map((s)=> s[2])).forEach((g)=> zeigen(g, false)); [kachel, blatt, siegel, glanz].forEach((g)=> zeigen(g, true));
+        setz(kachel, 0, 0, 0, m, m, o); setz(blatt, 0, 0, 0, m, m, o); setz(siegel, SX * m, 32 * m, 0, m, m, o); setz(glanz, 0, 0, 0, m);
+        return t < ENDE;
+      }
+      // Logo gross, Stempel
+      const ein = p(t, 0, .6), m = G * mix(.6, 1, feder(ein)), dreh = mix(-8, 0, raus(ein)), o = k01(ein * 2.5), los = weich(p(t, 1.45, 1.8)), st = p(t, .55, 1.17), druck = Math.sin(Math.PI * p(t, .9, 1.2)) * .03;
+      zeigen(kachel, t < 1.8); setz(kachel, 0, MY, dreh, m * mix(1, 1.12, los), null, o * (1 - los)); setz(glanz, 0, MY, 0, m); zeigen(glanz, t < 1.45);
+      // Umschlag kommt von unten, Blatt hoch und hinein, Lasche zu, Siegel drauf
+      const hoch = weich(p(t, 1.55, 2)), hinein = weich(p(t, 2.1, 2.62)), zu = weich(p(t, SIEGEL - .35, SIEGEL)), laschY = mix(-1, 1, zu), s2 = p(t, SIEGEL, SIEGEL + .5), knall = Math.sin(Math.PI * p(t, SIEGEL + .3, SIEGEL + .55));
+      zeigen(blatt, t < 2.95); setz(blatt, 0, mix(mix(MY, -8, hoch), UY + 4, hinein), dreh, mix(m * (1 - druck), .47, hoch), null, o);
+      let ux = 0, uy = mix(210, UY, feder(p(t, 1.6, 2.1))) + 5 * Math.sin(Math.PI * p(t, 2.5, 2.75)) + 3 * knall, ur = 0, usx = U * (1 - .03 * knall), usy = usx;
+      // Abflug: kurz ausholen, dann nach rechts oben davon
+      const w = weich(p(t, AB, AB + .28)), f = rein(p(t, AB + .24, WEG - .08));
+      ux = -26 * w + 360 * f; uy += 4 * w - 96 * f; ur = -7 * w - 9 * k01(f * 4); usx *= 1 - .05 * w + .14 * k01(f * 3); usy *= 1 + .03 * w - .08 * k01(f * 3);
+      striche.forEach(([y, l, s])=>{ const z = k01(f * 9) * l; zeigen(s, f > .002); s.setAttribute('d', 'M' + (ux - 62 - z).toFixed(1) + ' ' + (uy + y + z * .3 + 10).toFixed(1) + 'L' + (ux - 62).toFixed(1) + ' ' + (uy + y + 10).toFixed(1)); s.setAttribute('opacity', (.55 * k01(f * 9)).toFixed(2)); });
+      const da = t > 1.6; [hinten, vorn, lasche].forEach((g)=>{ zeigen(g, da); setz(g, ux, uy, ur, usx, usy); });
+      if(zu < .5) hinten.after(lasche); else vorn.after(lasche);   // offene Lasche liegt hinter dem Blatt, geschlossene davor
+      lasche.setAttribute('d', 'M-73-46Q-73-49-70-49H70Q73-49 73-46L7 ' + (-49 + 66 * laschY).toFixed(2) + 'Q0 ' + (-49 + 71 * laschY).toFixed(2) + '-7 ' + (-49 + 66 * laschY).toFixed(2) + 'Z');
+      lasche.setAttribute('fill', zu < .5 ? '#c3d1e0' : '#dde7f1'); lasche.setAttribute('stroke', zu < .5 ? '#c3d1e0' : '#b9c8d8');
+      // Siegel: erst Stempel im Logo, dann loest es sich, wartet oben rechts und versiegelt den Umschlag
+      zeigen(siegel, t >= .55);
+      if(t < 1.45) setz(siegel, SX * m, MY + 32 * m, mix(-22, 0, k01(st / .62)), m * stempelMass(st), null, k01(st * 4));
+      else if(t < SIEGEL){ const q = weich(p(t, 1.5, 2)); setz(siegel, mix(SX * G, 76, q), mix(MY + 32 * G, -18, q) + Math.sin((t - 2) * 5) * 2 * q, mix(0, 10, q), G); }
+      else { const q = weich(k01(s2 / .5)), sm = s2 < .5 ? mix(G, 1.05, Math.sin(q * Math.PI / 2)) : mix(1.05, .6, rein((s2 - .5) / .5)), a = ur * Math.PI / 180, d = 14 * usy; setz(siegel, mix(76, 0, q) + ux - Math.sin(a) * d, mix(-18, uy + d, q), ur + mix(10, 0, q), s2 < 1 ? sm : .6 * (usx / U)); }
+      return true;
+    }
+    let ruhig = briefGespielt; try{ ruhig = ruhig || matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
+    briefGespielt = true; if(ruhig){ zeige(ENDE); return; }
+    let t0 = 0; zeige(0);
+    const schritt = (jetzt)=>{ if(!svg.isConnected) return; if(!t0) t0 = jetzt; if(zeige((jetzt - t0) / 1000)) requestAnimationFrame(schritt); };
+    requestAnimationFrame(schritt);
+  }
   function kopf(art){
     if(!art) return '<div class="ts-logo"><span class="ts-logo-klein">' + SVG_BLATT + '</span></div>';
-    return '<div class="ts-hero' + (art === 'sperre' ? ' ts-hero-klein' : '') + '"><div class="ts-hero-symbol">' + SVG_BLATT + '<i class="ts-glanz" aria-hidden="true"></i></div>' +
+    return '<div class="ts-hero' + (art === 'sperre' ? ' ts-hero-klein' : '') + '">' +
       '<div class="ts-marke">' + APP_NAME + '</div><p class="ts-claim">' + CLAIM + '</p></div>';
   }
-  function seite(html, art){ const el = huelle(); el.innerHTML = '<div class="ts-karte' + (art ? ' ts-mit-hero' : '') + '">' + kopf(art) + html + '</div>'; el.scrollTop = 0; return el; }
+  function seite(html, art){ const el = huelle(); el.innerHTML = '<div class="ts-karte' + (art ? ' ts-mit-hero' : '') + '">' + kopf(art) + html + '</div>'; const h = el.querySelector('.ts-hero'); if(h) briefAnimation(h); el.scrollTop = 0; return el; }
   const $ = (id)=> document.getElementById(id);
   function lsGet(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }
   function lsSet(k, v){ try{ if(v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }catch(_){} }
