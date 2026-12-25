@@ -2551,7 +2551,7 @@ function erstelleKern(deps) {
     const an = !!notfallKey() && mailBereit(); if (!an) return { an: false, ok: false, am: '' };
     const z = await kontaktZeile('sicherkontakt', kid); return { an, alt: !!z && z.fp !== notfallFp(), ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
   }
-  const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 15, KONTAKT_VERSUCHE = 5;
+  const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 60, KONTAKT_VERSUCHE = 5;   // 60 Minuten (25.12.2026, vorher 15): Manche Anbieter halten Mails unbekannter Absender laenger zurueck
   async function kontakt(kid, d, log) {
     if (d.schritt === 'loeschen') { await speicher().loeschen('sicherkontakt', kid); await speicher().loeschen('kontaktcode', kid); return { ok: true, kontakt: await kontaktStand(kid) }; }
     if (!notfallKey() || !mailBereit()) return { ok: false, message: 'Die Bestätigung per E-Mail ist gerade nicht eingerichtet.', mailFehler: true };

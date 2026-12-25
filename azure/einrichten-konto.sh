@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="a6b9f3e534e2"
+CODE_STAND="ec23693781a9"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -3039,7 +3039,7 @@ function erstelleKern(deps) {
     const an = !!notfallKey() && mailBereit(); if (!an) return { an: false, ok: false, am: '' };
     const z = await kontaktZeile('sicherkontakt', kid); return { an, alt: !!z && z.fp !== notfallFp(), ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
   }
-  const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 15, KONTAKT_VERSUCHE = 5;
+  const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 60, KONTAKT_VERSUCHE = 5;   // 60 Minuten (25.12.2026, vorher 15): Manche Anbieter halten Mails unbekannter Absender laenger zurueck
   async function kontakt(kid, d, log) {
     if (d.schritt === 'loeschen') { await speicher().loeschen('sicherkontakt', kid); await speicher().loeschen('kontaktcode', kid); return { ok: true, kontakt: await kontaktStand(kid) }; }
     if (!notfallKey() || !mailBereit()) return { ok: false, message: 'Die Bestätigung per E-Mail ist gerade nicht eingerichtet.', mailFehler: true };
@@ -4069,7 +4069,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'a6b9f3e534e2' };
+module.exports = { code: 'ec23693781a9' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
