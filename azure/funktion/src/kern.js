@@ -2523,13 +2523,26 @@ function erstelleKern(deps) {
     if (!mailBereit()) return { ok: false, grund: 'nicht eingerichtet' };
     try {
       const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { ok: false, grund: 'keine Anmeldung bei Azure' };
-      const adr = (l) => (l || []).map((x) => ({ address: x }));
-      const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': crypto.randomUUID() },
+      const adr = (l) => (l || []).map((x) => ({ address: x })), vorgang = crypto.randomUUID();
+      const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': vorgang },
         body: JSON.stringify(Object.assign({ senderAddress: env.MAIL_ABSENDER, content: { subject: m.betreff, plainText: m.text }, recipients: { to: adr(m.an), bcc: adr(m.bcc) }, userEngagementTrackingDisabled: true }, m.antwort ? { replyTo: adr([m.antwort]) } : {})) });
-      if (r.status === 202 || r.status === 200) return { ok: true };
+      if (r.status === 202 || r.status === 200) { const j = await r.json().catch(() => null), id = String((j && j.id) || vorgang); return { ok: true, id: /^[\w-]{8,64}$/.test(id) ? id : vorgang }; }
       const warten = ganz(r.headers && r.headers.get && r.headers.get('retry-after'), 0), j = await r.json().catch(() => null);
       log('Mail: HTTP ' + r.status); return { ok: false, status: r.status, warten, grund: r.status === 429 ? 'Mengengrenze erreicht' : r.status === 401 || r.status === 403 ? 'Azure erlaubt den Versand noch nicht (Rolle fehlt)' : einzeilig((j && j.error && j.error.message) || 'HTTP ' + r.status, 160) };
     } catch (x) { log('Mail: ' + ((x && x.message) || x)); return { ok: false, grund: 'Azure-Mail nicht erreichbar' }; }
+  }
+  // 25.12.2026: „angenommen“ heisst nur, dass Azure die Mail in die Warteschlange legt. Hier das Ergebnis: raus | fehler | laeuft
+  async function mailErgebnis(id, log) {
+    for (let i = 0; i < 6; i++) {
+      await schlafen(i ? 3000 : 1500);
+      try {
+        const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { stand: 'laeuft' };
+        const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails/operations/' + encodeURIComponent(id) + '?api-version=2023-03-31', { headers: { Authorization: 'Bearer ' + token } }), j = await r.json().catch(() => null), s = String((j && j.status) || '');
+        if (s === 'Succeeded') return { stand: 'raus' };
+        if (s === 'Failed' || s === 'Canceled') { const e = (j && j.error) || {}; log('Mail: Vorgang ' + s + ' ' + einzeilig(e.code, 60)); return { stand: 'fehler', grund: einzeilig([e.code, e.message].filter(Boolean).join(': ').replace(/[\w.+-]+@[\w.-]+/g, '…'), 220) || s }; }
+      } catch (x) { log('Mail-Status: ' + ((x && x.message) || x)); }
+    }
+    return { stand: 'laeuft' };
   }
   const mailMaske = (m) => { const [a, b] = String(m).split('@'); return a.slice(0, 1) + '…@' + b; };
   async function kontaktZeile(p, kid) { return (await speicher().partition(p)).find((x) => x.rowKey === kid) || null; }
@@ -2813,7 +2826,9 @@ function erstelleKern(deps) {
     if (d.schritt === 'probe') {   // nur an die im Skript hinterlegte Adresse des Betreibers
       if (!betreiber) return { ok: false, message: 'Im Einrichtungsskript ist keine E-Mail-Adresse für Warnungen hinterlegt.' };
       const r = await mailSenden({ an: [betreiber], betreff: 'Probe: ' + (betreff || 'Notfall-Mail'), text: 'Das ist eine Probe. Es ist nichts passiert.\n\n' + text }, log);
-      return r.ok ? { ok: true, an: mailMaske(betreiber) } : { ok: false, message: 'Nicht verschickt: ' + r.grund + '.' };
+      if (!r.ok) return { ok: false, message: 'Nicht verschickt: ' + r.grund + '.' };
+      const e = await mailErgebnis(r.id, log);
+      return e.stand === 'fehler' ? { ok: false, message: 'Azure konnte die Mail an ' + mailMaske(betreiber) + ' nicht verschicken: ' + e.grund } : { ok: true, an: mailMaske(betreiber), stand: e.stand };
     }
     if (!notfallKey()) return { ok: false, message: 'Kein Notfallschlüssel eingerichtet.' };
     if (d.schritt === 'frage') {
