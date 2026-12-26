@@ -14,11 +14,12 @@ module.exports = async ({ browser, basis, pr })=>{
     anfragen = []; plan = (q)=> antwort(200, /\d+[a-z]?,/.test(q) ? [] : treffer); o.ohneNr = await gkvLuftlinie('Teststraße 5a, 77652 Offenburg'); o.fragen = anfragen.slice(-1)[0];
     plan = (q)=> antwort(200, /Teststra/.test(q) ? [] : treffer); o.nurOrt = await gkvLuftlinie('Teststraße 5, 77652 Offenburg');
     window.geocodeOffline = async ()=> ({ lat: 48.4, lon: 7.9, ort: 'Offenburg', genau: 'strasse' }); plan = ()=> antwort(503, { message: 'x' }); o.offline = await gkvLuftlinie('Teststraße 5, 77652 Offenburg');
+    window.geocodeOffline = async ()=> ({ lat: 48.4, lon: 7.9, ort: 'Offenburg', genau: 'ort' }); o.offOrt = await gkvLuftlinie('Teststraße 5, 77652 Offenburg');
     let n = 0; plan = ()=> ++n === 1 ? antwort(429, {}) : antwort(200, treffer); o.zweiter = await gkvLuftlinie('Teststraße 5, 77652 Offenburg'); window.geocodeOffline = offen;
     return o; });
   pr('Störung der Adresssuche: eigener Hinweis mit Grund statt „nicht gefunden“', /gerade gestört \(Azure Maps antwortet nicht \(401\)\)/.test(r.stoerung.fehler) && !/nicht gefunden/.test(r.stoerung.fehler) && r.ort === null, r);
   pr('Wirklich kein Treffer: „Adresse nicht gefunden“ bleibt', /^Adresse nicht gefunden/.test(r.nichts.fehler), r.nichts);
-  pr('Hausnummer oder Straße unbekannt: rechnet ab Straße bzw. Ortsmitte und sagt es', /ab der Straße/.test(r.ohneNr.ziel.hinweis) && r.fragen === 'Teststraße, 77652 Offenburg' && /Ortsmitte/.test(r.nurOrt.ziel.hinweis), r);
+  pr('Hausnummer unbekannt: rechnet ab der Straße und sagt es; Straße unbekannt: nie ab der Ortsmitte', /ab der Straße/.test(r.ohneNr.ziel.hinweis) && r.fragen === 'Teststraße, 77652 Offenburg' && /^Adresse nicht gefunden/.test(r.nurOrt.fehler) && /gestört/.test(r.offOrt.fehler), r);
   pr('Kartendienst aus: Schätzung aus der Offline-Karte; kurzer Aussetzer wird wiederholt', /Offline-Karte geschätzt/.test(r.offline.ziel.hinweis) && r.zweiter.ziel && !r.zweiter.ziel.hinweis, r);
   // Drehrad
   await p.evaluate(()=>{ window.zeitRadPassend = ()=> true; LS.set('live_dienst', null); ansichtGkv(); }); await p.waitForTimeout(900);
