@@ -850,6 +850,7 @@ function erstelleKern(deps) {
     const log = logVon(context);
     const aktion = String((request.params && request.params.aktion) || '');
     if (aktion === 'nachricht-ruf') return nachrichtRuf(request, context);
+    if (aktion === 'loeschen-web') return loeschenWeb(request, context);   // Konto löschen ohne App (dienstdoc.de), mit eigenen Grenzen
     if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
     const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten' || aktion === 'ruecksicherung' || aktion === 'ablage';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' || aktion === 'nachricht' });
@@ -928,7 +929,7 @@ function erstelleKern(deps) {
         return json(200, cors, await meineDaten(kid, e.codePseudonym));
       }
       if (aktion === 'nachricht') return json(200, cors, await nachricht(kid, e.codePseudonym, (daten && daten.nachricht) || {}, log));
-      if (aktion === 'kontakt') return json(200, cors, await kontakt(kid, (daten && daten.kontakt) || {}, log));
+      if (aktion === 'kontakt') return json(200, cors, await kontakt(kid, (daten && daten.kontakt) || {}, log, !alpha));
       const offen = await zahlartenFuer(kid), selbst = offen.length < zahlarten().length;
       if (selbst && ['aufladen', 'auto-einrichten', 'abo-start'].includes(aktion) && !offen.includes(daten.zahlart === 'paypal' ? 'paypal' : 'stripe')) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
       if (aktion === 'stand') {
@@ -2585,7 +2586,14 @@ function erstelleKern(deps) {
     const z = await kontaktZeile('sicherkontakt', kid); return { an, alt: !!z && z.fp !== notfallFp(), ok: !!z && z.fp === notfallFp(), am: (z && z.zeit) || '' };
   }
   const KONTAKT_JE_TAG = 5, KONTAKT_MIN = 60, KONTAKT_VERSUCHE = 5;   // 60 Minuten (25.12.2026, vorher 15): Manche Anbieter halten Mails unbekannter Absender laenger zurueck
-  async function kontakt(kid, d, log) {
+  // Konto löschen ohne App (Wunsch 26.12.2026): Die Adresse selbst liegt nur versiegelt da, der Server kann sie nicht lesen. Damit er das Konto zu einer
+  // eingetippten Adresse trotzdem findet, merkt er sich eine Prüfsumme (scrypt mit zufälligem Zusatz, bewusst langsam). Nur Launch, nicht Alpha.
+  async function mailMarke(mail) {
+    const lies = async () => (await speicher().partition('pfeffer')).find((x) => x.rowKey === 'mail'); let z = await lies();
+    if (!z) { await speicher().anlegen({ partitionKey: 'pfeffer', rowKey: 'mail', art: 'pfeffer', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: crypto.randomBytes(32).toString('hex') }); z = await lies(); }
+    return new Promise((ja, nein) => crypto.scrypt(String(mail).toLowerCase(), String(z.inhalt), 24, (f, k) => (f ? nein(f) : ja(k.toString('hex')))));
+  }
+  async function kontakt(kid, d, log, web) {
     if (d.schritt === 'loeschen') { await speicher().loeschen('sicherkontakt', kid); await speicher().loeschen('kontaktcode', kid); return { ok: true, kontakt: await kontaktStand(kid) }; }
     if (!notfallKey() || !mailBereit()) return { ok: false, message: 'Die Bestätigung per E-Mail ist gerade nicht eingerichtet.', mailFehler: true };
     const alt = await kontaktZeile('kontaktcode', kid); let a = {}; try { a = JSON.parse((alt && alt.inhalt) || '{}') || {}; } catch (_) {}
@@ -2602,7 +2610,7 @@ function erstelleKern(deps) {
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), salz = crypto.randomBytes(12).toString('hex');
       await speicher().ersetzen({ partitionKey: 'mailzaehler', rowKey: rk, art: 'mailzaehler', betrag: bisher + 1, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
       await speicher().ersetzen({ partitionKey: 'kontaktcode', rowKey: kid, art: 'kontaktcode', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'offen', test: false, fp: notfallFp(),
-        inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + KONTAKT_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1, s: versiegeln(JSON.stringify({ name, mail })) }) });
+        inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + KONTAKT_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1, s: versiegeln(JSON.stringify({ name, mail })), mh: web ? await mailMarke(mail) : '' }) });
       const r = await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Bestätigungscode', text: 'Hallo ' + name + ',\n\ndein Code für DienstDoc: ' + code + '\n\nEr gilt ' + KONTAKT_MIN + ' Minuten. An diese Adresse kommen nur Meldungen zur Sicherheit und zum Datenschutz, keine Werbung.\n\nDu hast das nicht angefordert? Dann ignoriere diese Mail. DienstDoc fragt nie nach deinem Passwort.\n' }, log);
       if (!r.ok) return { ok: false, message: 'Der Code konnte nicht verschickt werden (' + r.grund + '). Bitte später noch einmal versuchen.', mailFehler: true };
       return { ok: true, gesendet: mailMaske(mail), minuten: KONTAKT_MIN };
@@ -2611,7 +2619,7 @@ function erstelleKern(deps) {
       if (!alt || !a.h || jetzt() > a.bis || alt.fp !== notfallFp()) return { ok: false, message: 'Der Code ist abgelaufen. Bitte einen neuen anfordern.', neu: true };
       if (a.v >= KONTAKT_VERSUCHE) return { ok: false, message: 'Zu viele falsche Versuche. Bitte einen neuen Code anfordern.', neu: true };
       if (!gleich(sha(a.salz + '|' + String(d.code || '').replace(/\D/g, '')), a.h)) { a.v++; await speicher().aendern({ partitionKey: 'kontaktcode', rowKey: kid, inhalt: JSON.stringify(a) }); return { ok: false, message: 'Der Code stimmt nicht.' }; }
-      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: a.s });
+      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: a.s, mh: a.mh || '' });
       await speicher().loeschen('kontaktcode', kid);
       return { ok: true, kontakt: await kontaktStand(kid) };
     }
@@ -2620,7 +2628,7 @@ function erstelleKern(deps) {
     if (d.schritt === 'neu-versiegeln') {
       const z = await kontaktZeile('sicherkontakt', kid), name = einzeilig(d.name, 80), mail = einzeilig(d.mail, 120).toLowerCase();
       if (!z || z.fp === notfallFp() || name.length < 2 || !KONTAKT_MAIL.test(mail)) return { ok: false, message: 'Nicht nötig.' };
-      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: z.zeit, seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: versiegeln(JSON.stringify({ name, mail })) });
+      await speicher().ersetzen({ partitionKey: 'sicherkontakt', rowKey: kid, art: 'sicherkontakt', betrag: 0, zeit: z.zeit, seiten: 0, ref: '', status: 'ok', test: false, fp: notfallFp(), inhalt: versiegeln(JSON.stringify({ name, mail })), mh: web ? await mailMarke(mail) : '' });
       return { ok: true, kontakt: await kontaktStand(kid) };
     }
     if (d.schritt === 'zustimmung') {   // AVV-Nachweis zum pseudonymen Konto (Art. 28 Abs. 9): nur Fassung und Zeitpunkt
@@ -2665,7 +2673,7 @@ function erstelleKern(deps) {
         if (mehr(id + '|' + tag) > 12) return json(200, cors, { ok: false, message: 'Von diesem Anschluss kamen heute schon viele Anmeldungen. Bitte morgen noch einmal versuchen.', mailFehler: true });
         if ((await codesTabelle()).filter((x) => x.charge === REG_CHARGE && x.zeit.slice(0, 10) === tag).length >= ganz(env.KONTEN_JE_TAG, 60)) return json(200, cors, { ok: false, message: 'Heute wurden schon sehr viele Konten angelegt. Bitte morgen noch einmal versuchen.', mailFehler: true });
         if (!notfallKey() || !mailBereit()) return json(200, cors, { ok: false, nichtBereit: true, message: 'Konto anlegen ist gerade nicht möglich.' });
-        return json(200, cors, await kontakt(kid, k, log));
+        return json(200, cors, await kontakt(kid, k, log, !istAlpha(request)));
       }
       if (k.schritt === 'bestaetigen') {
         const r = await kontakt(kid, k, log); if (!r.ok) return json(200, cors, r);
@@ -2691,7 +2699,7 @@ function erstelleKern(deps) {
     const z = eins(kid, 'k-zuletzt') || {}, t = eins('tester', ps), inst = eins('installation', ps), k = eins('sicherkontakt', kid), v = eins('avv', kid), n = eins('notiz', kid), cn = eins('codenotiz', ps), sp = eins('sperre', kid), g = eins('geraetbindung', kid), b = await buchungen(kid), p = await proLesen(kid), auto = await autoLesen(kid);
     const eigene = (e) => { const q = String(e.rowKey).split('-')[3] || ''; return q && (kid.startsWith(q) || q === ps); };
     return { ok: true, stand: heute(), kundennummer: kid.slice(0, 12), daten: {
-      'Kontakt für Sicherheitsmeldungen': k ? { hinterlegt_am: k.zeit, hinweis: 'Name und E-Mail liegen verschlüsselt; der Server kann sie nicht lesen. Deine eigene Kopie steht in der App.' } : 'keiner',
+      'Kontakt für Sicherheitsmeldungen': k ? { hinterlegt_am: k.zeit, hinweis: 'Name und E-Mail liegen verschlüsselt; der Server kann sie nicht lesen. Deine eigene Kopie steht in der App.' + (k.mh ? ' Dazu eine Prüfsumme der E-Mail-Adresse, damit du das Konto auch ohne App löschen kannst.' : '') } : 'keiner',
       'Zustimmung zu Bedingungen und AVV': v ? { fassung: v.fassung, am: v.zeit } : 'keine Meldung',
       'Guthaben und Buchungen': { guthaben_cent: saldo(b), buchungen: b.map((x) => ({ zeit: x.zeit, art: x.art, betrag_cent: x.betrag, seiten: x.seiten || 0, status: x.status, auftrag: x.ref || '' })) },
       'Pro und Abo': { stufe: p.stufe || '', test_bis: p.testBis || '', abo: p.aboTakt || '', abo_bis: p.aboBis || '', verlauf: alle.filter((e) => e.partitionKey === 'aboverlauf' && e.konto === kid).map((e) => ({ zeit: e.zeit, was: e.was })) },
@@ -2715,6 +2723,48 @@ function erstelleKern(deps) {
       return { ok: true, vorgemerkt: true, guthaben: g };
     }
     return { ok: true, geloescht: await kontoDatenLoeschen(kid, ps, log) };
+  }
+  // ---------- Konto löschen ohne App (Wunsch 26.12.2026): E-Mail -> Code -> weg. Nur von dienstdoc.de und der App-Adresse ----------
+  // Verrät nie, ob es zu einer Adresse ein Konto gibt: gleiche Antwort, gleiche Wartezeit. Der Code geht nur an die eingetippte Adresse.
+  const WEB_HERKUNFT = ['https://dienstdoc.de', 'https://www.dienstdoc.de'], LOESCH_MIN = 60, LOESCH_JE_TAG = 3, LOESCH_VERSUCHE = 5;
+  async function loeschenWeb(request, context) {
+    const log = logVon(context), herkunft = request.headers.get('origin') || '', web = WEB_HERKUNFT.includes(herkunft), cors = Object.assign(corsKopf(herkunft), web ? { 'Access-Control-Allow-Origin': herkunft } : {});
+    if (!web && !herkunftListe().includes(herkunft)) return { status: 403, headers: cors, body: 'Nicht erlaubt' };
+    if (request.method === 'OPTIONS') return { status: 204, headers: cors };
+    const id = absender(request), t = jetzt(), min = gesperrt(id, t); if (min) return json(429, cors, { ok: false, message: 'Zu viele Fehlversuche. Bitte in ' + min + ' Minuten noch einmal versuchen.' });
+    let d = null; try { d = JSON.parse(await request.text()); } catch (_) {} d = d && typeof d === 'object' ? d : {};
+    const mail = einzeilig(d.mail, 120).toLowerCase(); if (!KONTAKT_MAIL.test(mail)) return json(200, cors, { ok: false, message: 'Bitte eine gültige E-Mail-Adresse eintragen.' });
+    if (!speicherAn() || !notfallKey() || !mailBereit()) return json(200, cors, { ok: false, message: 'Das Löschen ohne App geht gerade nicht. Bitte schreib uns.' });
+    try {
+      const marke = await mailMarke(mail), meine = async () => (await speicher().partition('sicherkontakt')).filter((e) => e.mh && e.mh === marke).map((e) => e.rowKey);
+      const alt = await kontaktZeile('loeschcode', marke); let a = {}; try { a = JSON.parse((alt && alt.inhalt) || '{}') || {}; } catch (_) {}
+      if (d.schritt === 'code') {
+        const s = 'l|' + id + '|' + heute().slice(0, 13), nr = (REG_IP.get(s) || 0) + 1; if (REG_IP.size > 5000) REG_IP.clear(); REG_IP.set(s, nr);
+        if (nr > 4) return json(200, cors, { ok: false, message: 'Von diesem Anschluss kamen gerade viele Anfragen. Bitte in einer Stunde noch einmal versuchen.' });
+        const rk = heute().slice(0, 13), zl = await kontaktZeile('mailzaehler', rk), bisher = +(zl && zl.betrag) || 0;
+        if (bisher >= ganz(env.MAIL_JE_STUNDE, 8)) return json(200, cors, { ok: false, message: 'Gerade fragen viele einen Code an. Bitte in einer Stunde noch einmal versuchen.' });
+        const arbeit = async () => {
+          const n = a.tag === heuteTag() ? ganz(a.n, 0) : 0; if (!(await meine()).length || n >= LOESCH_JE_TAG || (a.am && jetzt() - a.am < 45000)) return;
+          const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), salz = crypto.randomBytes(12).toString('hex');
+          await speicher().ersetzen({ partitionKey: 'mailzaehler', rowKey: rk, art: 'mailzaehler', betrag: bisher + 1, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false });
+          await speicher().ersetzen({ partitionKey: 'loeschcode', rowKey: marke, art: 'loeschcode', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'offen', test: false, inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + LOESCH_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1 }) });
+          const r = await mailSenden({ an: [mail], betreff: 'DienstDoc: Code zum Löschen deines Kontos', text: 'Hallo,\n\nmit diesem Code löschst du dein DienstDoc-Konto: ' + code + '\n\nEr gilt ' + LOESCH_MIN + ' Minuten. Das Löschen lässt sich nicht rückgängig machen.\n\nDu hast das nicht angefordert? Dann ignoriere diese Mail. Ohne den Code passiert nichts, gib ihn niemandem weiter.\n' }, log);
+          if (!r.ok) log('Konto löschen (Web): Code nicht verschickt');
+        };
+        await Promise.all([arbeit(), schlafen(2500)]);
+        return json(200, cors, { ok: true, minuten: LOESCH_MIN });
+      }
+      if (d.schritt === 'bestaetigen') {
+        const nein = async () => { await fehlversuch(id, t, log); return json(200, cors, { ok: false, message: 'Der Code stimmt nicht oder ist abgelaufen.' }); };
+        if (!a.h || jetzt() > a.bis || a.v >= LOESCH_VERSUCHE) return nein();
+        if (!gleich(sha(a.salz + '|' + String(d.code || '').replace(/\D/g, '')), a.h)) { a.v++; await speicher().aendern({ partitionKey: 'loeschcode', rowKey: marke, inhalt: JSON.stringify(a) }); return nein(); }
+        await speicher().loeschen('loeschcode', marke); let weg = 0, guthaben = 0, zu = 0;
+        for (const kid of await meine()) { const r = await meinKontoLoeschen(kid, '', log); if (!r.ok) zu++; else if (r.vorgemerkt) guthaben += r.guthaben; else weg++; }
+        if (weg || guthaben) await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Konto', text: 'Hallo,\n\n' + (guthaben ? 'dein DienstDoc-Konto ist zum Löschen vorgemerkt. Zuerst zahlen wir dein Guthaben zurück, danach wird es automatisch gelöscht.' : 'dein DienstDoc-Konto ist gelöscht.') + ' Fälle und Rechnungen liegen nur auf deinem Gerät und bleiben dort.\n' }, log);
+        return json(200, cors, { ok: weg + guthaben > 0, geloescht: weg, guthaben, gesperrt: zu, message: weg || guthaben ? '' : zu ? 'Das Konto ist gesperrt. Bitte schreib uns, wir klären das und löschen danach.' : 'Zu dieser Adresse gibt es kein Konto mehr.' });
+      }
+      return json(400, cors, { ok: false, message: 'Unbekannter Schritt.' });
+    } catch (x) { log('Konto löschen (Web): ' + ((x && x.message) || x)); return json(502, cors, { ok: false, message: 'Gerade nicht erreichbar. Bitte gleich noch einmal versuchen.' }); }
   }
   // Weg: Kontakt, Tester, Zahlungsfreigaben, Pro, Geraet, Statistik, Notizen. Bleibt: Buchungen (Steuerrecht) und der AVV-Nachweis, beide nur unter der Kennung.
   async function kontoDatenLoeschen(kid, ps, log) {
@@ -3505,7 +3555,7 @@ function erstelleKern(deps) {
     { const g = new Date(jetzt() - TESTER_OHNE_KONTAKT_TAGE * 864e5).toISOString(); for (const e of alle) if (e.partitionKey === 'tester' && String(e.zeit) < g) await weg(e); }
     // Kontakt fuer Sicherheitsmeldungen: weg mit dem inaktiven Konto; unbestaetigte nach 30 Tagen, Zaehler nach 2 Tagen
     { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
-      for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (e.partitionKey === 'mailzaehler' && String(e.zeit) < alt(2))) await weg(e);
+      for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (['mailzaehler', 'loeschcode'].includes(e.partitionKey) && String(e.zeit) < alt(2))) await weg(e);
       // Speicherfristen (24.12.2026): Alarme 12 Monate, Gerätewechsel und SEPA-Zählung nur, solange die Prüfung sie braucht
       for (const e of alle.filter((x) => x.partitionKey === 'skriptlog' && x.rowKey !== 'letzter').sort((a, b) => String(b.zeit).localeCompare(String(a.zeit))).slice(LAEUFE_SKRIPT)) await speicher().loeschen('skriptlog', e.rowKey);
       for (const e of alle) if ((e.partitionKey === 'alarm' && String(e.zeit) < alt(365)) || (['nachricht', 'nachrichtstand', 'nachrichtruf', 'nutzerpush'].includes(e.partitionKey) && String(e.zeit) < alt(NACHRICHT_TAGE)) || (['geraetwechsel', 'sepa', 'testarchiv'].includes(e.partitionKey) && String(e.zeit) < alt(90))) await weg(e); }

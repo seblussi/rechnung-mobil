@@ -44,7 +44,7 @@
   function weg(){ const el = document.getElementById('tresorSeite'); if(el) el.remove(); }
   // Wunsch 22.12.2026: Anmeldeseite wie in der Launch (Kopf mit Logo, Stempel-Animation und Titelsatz); der Name bleibt, damit
   // man beide Apps auf demselben Handy auseinanderhaelt
-  const CLAIM = 'Die Rechnung ist fertig, bevor der Dienst endet.';
+  const CLAIM = 'Die Rechnungen sind fertig, bevor der Dienst endet.';
   // App-Symbol als Zeichnung, damit der Haken als Stempel aufs Blatt kommen kann (Wunsch 22.12.2026)
   const SVG_BLATT = '<svg class="ts-blatt" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#1f4e79"/><g class="ts-bl"><rect x="50" y="32" width="100" height="132" rx="15" fill="#fff"/>' +
     '<path d="M70 56h60M70 74h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M68.500 92h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M94 109a13 13 0 1 0 0 18M70 115h17M70 121.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/></g>' +
