@@ -28,8 +28,8 @@ ORT="germanywestcentral"
 HERKUNFT="${1:-https://seblussi.github.io}"; case "$HERKUNFT" in https://*) ;; *) HERKUNFT="https://seblussi.github.io";; esac
 # Wunsch 24.12.2026: „notfall=…“ = oeffentlicher Teil des Notfallschluessels aus der Konsole (kein Geheimnis). Damit versiegelt die
 # Weiterleitung die E-Mail-Adressen fuer Sicherheitsmeldungen; den privaten Teil hat nur der Betreiber, offline.
-NOTFALL_NEU=""
-for ARGU in "$@"; do case "$ARGU" in notfall=*) NOTFALL_NEU="$(printf '%s' "${ARGU#notfall=}" | tr -cd 'A-Za-z0-9_-')"; [ "${#NOTFALL_NEU}" = "43" ] || NOTFALL_NEU="";; esac; done
+NOTFALL_NEU=""; MAILDOM_NEU=""
+for ARGU in "$@"; do case "$ARGU" in mail=*) MAILDOM_NEU="$(printf '%s' "${ARGU#mail=}" | tr -cd 'a-z0-9.-')"; case "$MAILDOM_NEU" in *.*) ;; *) MAILDOM_NEU="";; esac;; notfall=*) NOTFALL_NEU="$(printf '%s' "${ARGU#notfall=}" | tr -cd 'A-Za-z0-9_-')"; [ "${#NOTFALL_NEU}" = "43" ] || NOTFALL_NEU="";; esac; done
 
 echo
 echo "== LetterXpress-Weiterleitung einrichten (Azure, Frankfurt) =="
@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="af33def4ad9c"
+CODE_STAND="da520b43da7d"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -3046,6 +3046,7 @@ function erstelleKern(deps) {
     if (!mailBereit()) return { ok: false, grund: 'nicht eingerichtet' };
     try {
       const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { ok: false, grund: 'keine Anmeldung bei Azure' };
+      if (!m.antwort && /@mail\.dienstdoc\.de$/i.test(env.MAIL_ABSENDER)) m = Object.assign({}, m, { antwort: 'support@dienstdoc.de' });   // Antworten sollen ankommen
       const adr = (l) => (l || []).map((x) => ({ address: x })), vorgang = crypto.randomUUID();
       const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': vorgang },
         body: JSON.stringify(Object.assign({ senderAddress: env.MAIL_ABSENDER, content: { subject: m.betreff, plainText: m.text }, recipients: { to: adr(m.an), bcc: adr(m.bcc) }, userEngagementTrackingDisabled: true }, m.antwort ? { replyTo: adr([m.antwort]) } : {})) });
@@ -3055,8 +3056,8 @@ function erstelleKern(deps) {
     } catch (x) { log('Mail: ' + ((x && x.message) || x)); return { ok: false, grund: 'Azure-Mail nicht erreichbar' }; }
   }
   // 25.12.2026: „angenommen“ heisst nur, dass Azure die Mail in die Warteschlange legt. Hier das Ergebnis: raus | fehler | laeuft
-  async function mailErgebnis(id, log) {
-    for (let i = 0; i < 6; i++) {
+  async function mailErgebnis(id, log, mal = 6) {
+    for (let i = 0; i < mal; i++) {
       await schlafen(i ? 3000 : 1500);
       try {
         const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { stand: 'laeuft' };
@@ -3102,6 +3103,8 @@ function erstelleKern(deps) {
         inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + KONTAKT_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1, s: versiegeln(JSON.stringify({ name, mail })), mh: web ? await mailMarke(mail) : '' }) });
       const r = await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Bestätigungscode', text: 'Hallo ' + name + ',\n\ndein Code für DienstDoc: ' + code + '\n\nEr gilt ' + KONTAKT_MIN + ' Minuten. An diese Adresse kommen nur Meldungen zur Sicherheit und zum Datenschutz, keine Werbung.\n\nDu hast das nicht angefordert? Dann ignoriere diese Mail. DienstDoc fragt nie nach deinem Passwort.\n' }, log);
       if (!r.ok) return { ok: false, message: 'Der Code konnte nicht verschickt werden (' + r.grund + '). Bitte später noch einmal versuchen.', mailFehler: true };
+      // 26.12.2026: Azure nimmt die Mail an und verwirft sie dann, wenn der Anbieter (z. B. Yahoo) vorher abgelehnt hat (Sperrliste, 24 Stunden). Nicht so tun, als wäre der Code unterwegs
+      if ((await mailErgebnis(r.id, log, 3)).stand === 'fehler') return { ok: false, message: 'Der E-Mail-Anbieter dieser Adresse nimmt unsere Mails gerade nicht an. Bitte eine andere Adresse nehmen oder es morgen noch einmal versuchen.', mailFehler: true };
       return { ok: true, gesendet: mailMaske(mail), minuten: KONTAKT_MIN };
     }
     if (d.schritt === 'bestaetigen') {
@@ -4172,7 +4175,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'af33def4ad9c' };
+module.exports = { code: 'da520b43da7d' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
@@ -4578,6 +4581,33 @@ d=json.load(sys.stdin).get("webhooks",[]); print(next((w["id"] for w in d if w.g
       done
       [ -n "$MOK" ] && break; sleep 10
     done
+    # Eigene Absender-Domain (Wunsch 26.12.2026): Mails von azurecomm.net landen bei Yahoo & Co. im Spam oder werden ganz abgelehnt.
+    # Aufruf mit mail=mail.<domain>. Beim ersten Lauf nennt das Skript die DNS-Eintraege, danach prueft es sie und stellt um. Bis dahin bleibt die Azure-Adresse.
+    [ -n "$MAILDOM_NEU" ] && setzen MAIL_DOMAIN "$MAILDOM_NEU"
+    MEIG="$(einst MAIL_DOMAIN)"; [ "$MEIG" = "None" ] && MEIG=""; MAILSTD=""
+    if [ -n "$MEIG" ]; then
+      ED="$MRES/emailServices/$MSRV/domains/$MEIG"
+      [ -n "$(mhol "$ED" name | grep -v '^None$')" ] || mleg "$ED" '{"location":"global","properties":{"domainManagement":"CustomerManaged","userEngagementTracking":"Disabled"}}' || true
+      if [ -n "$(mhol "$ED" name | grep -v '^None$')" ]; then
+        mstand() { mhol "$ED" "properties.verificationStates.$1.status"; }
+        MOFFEN=""; for V in Domain SPF DKIM DKIM2; do [ "$(mstand $V)" = "Verified" ] || MOFFEN="$MOFFEN $V"; done
+        if [ -n "$MOFFEN" ]; then
+          echo "   Eigene Absender-Domain $MEIG: pruefe die DNS-Eintraege (bis zu 3 Minuten) ..."
+          for V in $MOFFEN; do az rest --method post --url "$MBASIS$ED/initiateVerification?api-version=$MV" --body "{\"verificationType\":\"$V\"}" -o none 2>/dev/null || true; done
+          for i in $(seq 1 12); do MREST=""; for V in $MOFFEN; do [ "$(mstand $V)" = "Verified" ] || MREST="$MREST $V"; done; MOFFEN="$MREST"; [ -z "$MOFFEN" ] && break; sleep 15; done
+        fi
+        if [ -z "$MOFFEN" ]; then
+          if mleg "$MRES/communicationServices/$MKOM" "{\"location\":\"global\",\"properties\":{\"dataLocation\":\"$MLAND\",\"linkedDomains\":[\"$MDOM\",\"$ED\"]}}"; then
+            az rest --method put --url "$MBASIS$ED/senderUsernames/donotreply?api-version=$MV" --body '{"properties":{"username":"DoNotReply","displayName":"DienstDoc"}}' -o none 2>/dev/null || true
+            MABS="$MEIG"; MAILSTD=1; echo "   Eigene Absender-Domain $MEIG ist aktiv."
+          else echo "   Hinweis: $MEIG ist geprueft, liess sich aber nicht verbinden - Skript spaeter noch einmal ausfuehren."; fi
+        else
+          echo "   Noch offen:$MOFFEN. Diese Eintraege gehoeren in die DNS-Verwaltung der Domain (bei Cloudflare ohne Proxy, graue Wolke):"
+          for V in Domain SPF DKIM DKIM2; do echo "     $(mhol "$ED" "properties.verificationRecords.$V.type")   $(mhol "$ED" "properties.verificationRecords.$V.name")"; echo "       $(mhol "$ED" "properties.verificationRecords.$V.value")"; done
+          echo "   Danach etwa 30 Minuten warten und dieses Skript noch einmal ausfuehren. Bis dahin verschickt Azure weiter von der alten Adresse."
+        fi
+      else echo "   Hinweis: Domain $MEIG liess sich nicht anlegen: $(printf '%s' "$MFEHL" | grep -v '^WARNING' | head -n 2 | tr '\n' ' ' | cut -c1-240)"; fi
+    fi
     az functionapp config appsettings set -g "$RG" -n "$APP" --settings "MAIL_ENDPUNKT=https://$MHOST" "MAIL_ABSENDER=DoNotReply@$MABS" -o none
     if [ -n "$MOK" ]; then echo "   Mailversand eingerichtet (Datenstandort $MLAND, Absender DoNotReply@$MABS)."
     else echo "   Hinweis: Mailversand angelegt, aber die Funktion bekam das Senderecht nicht - Skript spaeter noch einmal ausfuehren."; fi

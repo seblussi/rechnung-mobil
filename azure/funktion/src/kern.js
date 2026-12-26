@@ -2558,6 +2558,7 @@ function erstelleKern(deps) {
     if (!mailBereit()) return { ok: false, grund: 'nicht eingerichtet' };
     try {
       const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { ok: false, grund: 'keine Anmeldung bei Azure' };
+      if (!m.antwort && /@mail\.dienstdoc\.de$/i.test(env.MAIL_ABSENDER)) m = Object.assign({}, m, { antwort: 'support@dienstdoc.de' });   // Antworten sollen ankommen
       const adr = (l) => (l || []).map((x) => ({ address: x })), vorgang = crypto.randomUUID();
       const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': vorgang },
         body: JSON.stringify(Object.assign({ senderAddress: env.MAIL_ABSENDER, content: { subject: m.betreff, plainText: m.text }, recipients: { to: adr(m.an), bcc: adr(m.bcc) }, userEngagementTrackingDisabled: true }, m.antwort ? { replyTo: adr([m.antwort]) } : {})) });
@@ -2567,8 +2568,8 @@ function erstelleKern(deps) {
     } catch (x) { log('Mail: ' + ((x && x.message) || x)); return { ok: false, grund: 'Azure-Mail nicht erreichbar' }; }
   }
   // 25.12.2026: „angenommen“ heisst nur, dass Azure die Mail in die Warteschlange legt. Hier das Ergebnis: raus | fehler | laeuft
-  async function mailErgebnis(id, log) {
-    for (let i = 0; i < 6; i++) {
+  async function mailErgebnis(id, log, mal = 6) {
+    for (let i = 0; i < mal; i++) {
       await schlafen(i ? 3000 : 1500);
       try {
         const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { stand: 'laeuft' };
@@ -2614,6 +2615,8 @@ function erstelleKern(deps) {
         inhalt: JSON.stringify({ h: sha(salz + '|' + code), salz, am: jetzt(), bis: jetzt() + KONTAKT_MIN * 60000, v: 0, tag: heuteTag(), n: n + 1, s: versiegeln(JSON.stringify({ name, mail })), mh: web ? await mailMarke(mail) : '' }) });
       const r = await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Bestätigungscode', text: 'Hallo ' + name + ',\n\ndein Code für DienstDoc: ' + code + '\n\nEr gilt ' + KONTAKT_MIN + ' Minuten. An diese Adresse kommen nur Meldungen zur Sicherheit und zum Datenschutz, keine Werbung.\n\nDu hast das nicht angefordert? Dann ignoriere diese Mail. DienstDoc fragt nie nach deinem Passwort.\n' }, log);
       if (!r.ok) return { ok: false, message: 'Der Code konnte nicht verschickt werden (' + r.grund + '). Bitte später noch einmal versuchen.', mailFehler: true };
+      // 26.12.2026: Azure nimmt die Mail an und verwirft sie dann, wenn der Anbieter (z. B. Yahoo) vorher abgelehnt hat (Sperrliste, 24 Stunden). Nicht so tun, als wäre der Code unterwegs
+      if ((await mailErgebnis(r.id, log, 3)).stand === 'fehler') return { ok: false, message: 'Der E-Mail-Anbieter dieser Adresse nimmt unsere Mails gerade nicht an. Bitte eine andere Adresse nehmen oder es morgen noch einmal versuchen.', mailFehler: true };
       return { ok: true, gesendet: mailMaske(mail), minuten: KONTAKT_MIN };
     }
     if (d.schritt === 'bestaetigen') {
