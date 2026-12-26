@@ -49,21 +49,39 @@
   const SVG_BLATT = '<svg class="ts-blatt" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#1f4e79"/><g class="ts-bl"><rect x="50" y="32" width="100" height="132" rx="15" fill="#fff"/>' +
     '<path d="M70 56h60M70 74h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M68.500 92h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M94 109a13 13 0 1 0 0 18M70 115h17M70 121.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/></g>' +
     '<g class="ts-st"><circle cx="128" cy="132" r="28" fill="#1f8a4c"/><path d="M114 133l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g></svg>';
-  // Startanimation (Wunsch 25.12.2026, vorerst): Blatt aus dem Logo -> Umschlag -> Siegel -> fliegt weg, dann kehrt das Symbol zurueck.
+  // Startanimation (Wunsch 25./26.12.2026): Papier wird beschrieben -> Stempel -> Umschlag -> Siegel -> fliegt weg, dann kehrt das Symbol zurueck.
+  // Die Websites (werkzeuge/website.js) und die Umfrage nutzen genau diesen Code; NotarztDoc uebergibt dort eine eigene „art“ (EKG statt Stift).
   // Alles wird aus der Zeit t (Sekunden) berechnet. Nullpunkt = Mitte des App-Symbols, 1 Einheit = 1 Pixel auf der Sperrseite.
   // Laeuft einmal je Start und haelt nichts auf; danach und bei „weniger Bewegung“ steht gleich das Schlussbild.
   let briefGespielt = false;
-  function briefAnimation(held){
+  // Was auf dem Papier steht und wie es entsteht. data-s: Anfang und Ende des Strichs in Sekunden; der Stift folgt der Spitze.
+  function briefArt(){
+    const g = '#a7afc0', d = '#1b2433', s = (a, b, farbe, w, weg)=> '<path data-s="' + a + ' ' + b + '" d="' + weg + '" fill="none" stroke="' + farbe + '" stroke-width="' + w + '" stroke-linecap="round"/>';
+    return { farbe: '#1f4e79', sx: 28, dauer: 1.35, siegel: '<circle r="28" fill="#1f8a4c"/><path d="M-14 1l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+      blatt: '<rect x="-50" y="-68" width="100" height="132" rx="15" fill="#fff"/>' + s(.45, .72, g, 8, 'M-30-44h60') + s(.8, .98, g, 8, 'M-30-26h40') + s(1.05, 1.24, d, 7, 'M-31.500-8h43') + s(1.32, 1.54, d, 6, 'M-6 9a13 13 0 1 0 0 18') + s(1.59, 1.66, d, 6, 'M-30 15h17') + s(1.71, 1.78, d, 6, 'M-30 21.500h15') +
+        '<g data-stift><g transform="rotate(32)"><path d="M0 0L-6-17H6z" fill="#f3d9b1"/><path d="M0 0L-2.200-6.200H2.200z" fill="#1b2433"/><path d="M-6-17H6V-62H-6z" fill="#e8912b"/><path d="M-6-62H6V-68a4 4 0 0 0-4-4H-2a4 4 0 0 0-4 4z" fill="#c3d0de"/></g></g>',
+      schreiben: (blatt, p, mix)=>{
+        const stift = blatt.querySelector('[data-stift]'), l = [...blatt.querySelectorAll('[data-s]')].map((x)=>{ const [a, b] = x.dataset.s.split(' ').map(Number), n = x.getTotalLength(); x.setAttribute('stroke-dasharray', n + ' ' + (n + 20)); return { x, a, b, n, von: x.getPointAtLength(0), bis: x.getPointAtLength(n) }; });
+        return (t)=>{
+          let ort = l[0].von;
+          l.forEach((s, i)=>{ const q = p(t, s.a, s.b), v = l[i - 1]; s.x.setAttribute('visibility', q > 0 ? 'inherit' : 'hidden'); s.x.setAttribute('stroke-dashoffset', (s.n * (1 - q)).toFixed(2));
+            if(q > 0) ort = s.x.getPointAtLength(s.n * q); else if(v && t > v.b){ const w = p(t, v.b, s.a); ort = { x: mix(v.bis.x, s.von.x, w), y: mix(v.bis.y, s.von.y, w) - 5 * Math.sin(Math.PI * w) }; } });
+          const o = p(t, .2, .4) * (1 - p(t, 1.78, 1.9)); stift.setAttribute('visibility', o > 0 ? 'inherit' : 'hidden'); stift.setAttribute('opacity', o.toFixed(2)); stift.setAttribute('transform', 'translate(' + ort.x.toFixed(2) + ' ' + ort.y.toFixed(2) + ')');
+        };
+      } };
+  }
+  function briefAnimation(held, art){
+    art = art || briefArt();
     const NS = 'http://www.w3.org/2000/svg', el = (tag, a, in_)=>{ const e = document.createElementNS(NS, tag); for(const k in a) e.setAttribute(k, a[k]); if(in_) in_.append(e); return e; };
     const svg = el('svg', { 'class': 'ts-brief', 'aria-hidden': 'true' }); held.prepend(svg);
     svg.innerHTML = '<defs><clipPath id="tsBriefFeld"><rect x="-100" y="-100" width="200" height="200" rx="50"/></clipPath><linearGradient id="tsBriefGlanz" x1="0" y1="0" x2="1" y2=".45"><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset=".7" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
     const striche = [[-22, 60], [0, 92], [20, 44]].map(([y, l])=> [y, l, el('path', { stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round' }, svg)]);
     const kachel = el('g', {}, svg), hinten = el('g', {}, svg), blatt = el('g', {}, svg), vorn = el('g', {}, svg), lasche = el('path', { 'stroke-linejoin': 'round', 'stroke-width': 1.5 }), siegel = el('g', {}, svg), glanz = el('g', { 'clip-path': 'url(#tsBriefFeld)' }, svg);
-    kachel.innerHTML = '<rect x="-108" y="-108" width="216" height="216" rx="57" fill="#fff" fill-opacity=".14"/><rect x="-100" y="-100" width="200" height="200" rx="50" fill="#1f4e79"/>';
+    kachel.innerHTML = '<rect x="-108" y="-108" width="216" height="216" rx="57" fill="#fff" fill-opacity=".14"/><rect x="-100" y="-100" width="200" height="200" rx="50" fill="' + art.farbe + '"/>';
     hinten.innerHTML = '<rect x="-75" y="-50" width="150" height="100" rx="7" fill="#a9bbcf"/>';
-    blatt.innerHTML = '<rect x="-50" y="-68" width="100" height="132" rx="15" fill="#fff"/><path d="M-30-44h60M-30-26h40" stroke="#a7afc0" stroke-width="8" stroke-linecap="round"/><path d="M-31.500-8h43" stroke="#1b2433" stroke-width="7" stroke-linecap="round"/><path d="M-6 9a13 13 0 1 0 0 18M-30 15h17M-30 21.500h15" fill="none" stroke="#1b2433" stroke-width="6" stroke-linecap="round"/>';
+    blatt.innerHTML = art.blatt;
     vorn.innerHTML = '<path d="M-75-43 L0 14 75-43V43a7 7 0 0 1-7 7H-68a7 7 0 0 1-7-7z" fill="#f3f7fb"/><path d="M-72 47 L-15 3M72 47 L15 3" stroke="#c3d0de" stroke-width="2.500" stroke-linecap="round" fill="none"/>';
-    siegel.innerHTML = '<circle r="28" fill="#1f8a4c"/><path d="M-14 1l10 9.500 18-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>';
+    siegel.innerHTML = art.siegel;
     glanz.innerHTML = '<rect x="-160" y="-100" width="320" height="200" fill="url(#tsBriefGlanz)"/>';
     const gl = glanz.firstChild, marke = held.querySelector('.ts-marke'), claim = held.querySelector('.ts-claim');
     const k01 = (x)=> x < 0 ? 0 : x > 1 ? 1 : x, p = (t, a, b)=> k01((t - a) / (b - a)), mix = (a, b, x)=> a + (b - a) * x;
@@ -73,8 +91,9 @@
     const zeigen = (g, ja)=> g.setAttribute('visibility', ja ? 'visible' : 'hidden');
     const stempelMass = (x)=> x < .62 ? mix(2.7, .9, rein(x / .62)) : x < .78 ? mix(.9, 1.07, (x - .62) / .16) : mix(1.07, 1, (x - .78) / .22);
     // Zeitplan und Masse: Lasche zu und Siegel, Abflug, weg, fertig; MY Buehnenmitte, G gross, K Endsymbol, U Umschlag auf Hoehe UY
-    const SIEGEL = 3, AB = 3.6, WEG = 4.5, ENDE = 5.6, MY = 40, G = .576, K = .36, U = .7, UY = 62, SX = 28;
+    const SIEGEL = 3, AB = 3.6, WEG = 4.5, ENDE = 5.6, MY = 40, G = .576, K = .36, U = .7, UY = 62, SX = art.sx, V = art.dauer, schreibe = art.schreiben(blatt, p, mix);   // V: so lange steht das Papier im Logo und wird beschrieben
     function zeige(t){
+      schreibe(t); t = t < .55 ? t : Math.max(.55, t - V);
       const text = (x, a)=>{ const q = raus(p(t, WEG + a, WEG + a + .5)); x.style.opacity = q; x.style.transform = q < 1 ? 'translateY(' + (10 * (1 - q)).toFixed(1) + 'px)' : ''; };
       text(marke, .1); text(claim, .25);
       const amEnde = t >= WEG, gx = p(t, amEnde ? WEG + .45 : 1.05, amEnde ? WEG + 1.05 : 1.45);
@@ -108,7 +127,7 @@
       return true;
     }
     let ruhig = briefGespielt; try{ ruhig = ruhig || matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(_){}
-    briefGespielt = true; if(ruhig){ zeige(ENDE); return; }
+    briefGespielt = true; if(ruhig){ zeige(ENDE + V); return; }
     let t0 = 0; zeige(0);
     const schritt = (jetzt)=>{ if(!svg.isConnected) return; if(!t0) t0 = jetzt; if(zeige((jetzt - t0) / 1000)) requestAnimationFrame(schritt); };
     requestAnimationFrame(schritt);
