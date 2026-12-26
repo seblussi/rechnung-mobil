@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-QkvjhbgsWXuazTdVqLls+IRzpO4hBcl/CeSxtOdXYEU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-TGyQteM0uLECsXztx9j+YpR9wGJxZ2D2960rFs/9npo=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -17782,7 +17782,7 @@ const GOAE_OHNE_WEGEGELD = ['52'];
 // 801" (Zuschlaege A-D bleiben erlaubt, sie haben keine Nummer)
 const GOAE_NR3_NEBEN = ['5', '6', '7', '8', '800', '801'];
 const nr3Konflikt = (a, b)=> a === '3' && /^\d+$/.test(b) && b !== '3' && !GOAE_NR3_NEBEN.includes(b);
-const istWegegeld = (nr)=> /^(W[TN]\d+|REISE)$/.test(nr);
+const istWegegeld = (nr)=> /^(W[TN]\d+|REISE)$/.test(nr), LS_WEG_ALLE = [...WEGEGELD_TAG, ...WEGEGELD_NACHT].map((z)=> z.ziffer).concat('REISE');
 function betaGoaeKonflikte(p, andere){
   const nr = betaPosNr(p);
   if(!nr) return [];
@@ -17910,7 +17910,7 @@ function ansichtPositionen(art, ausgewaehlteZiffern, betragSchaetzung, weiter, k
     const loeschbar = p.eigene && !p.fest;
     const label = `<label class="position-zeile${/^(W[TN]\d+|REISE)$/.test(p.ziffer)?' weg':''}${istAuto && !aus?' auto-gesperrt':''}${aus?' auto-aus':''}${mitFaktor?' mit-faktor':''}" data-auto-aus="${aus?'1':'0'}">
         <input type="checkbox" data-ziffer="${htmlEsc(p.ziffer)}" data-betrag="${betragVon(p)}" data-auto="${istAuto?'1':'0'}" ${checked} ${gesperrt}>
-        <div class="haupt"><span class="haupt-text"><span class="ziffer">${p.anzeigeZiffer!==undefined ? htmlEsc(p.anzeigeZiffer) : (p.ziffer||'')}</span> <span class="bez-text">${p.eigene ? htmlEsc(mitFaktor ? (p.eigeneBez || p.bez) : (p.fest ? p.eigeneBez : p.bez)) : betaBezMitVariante(p, det)}</span></span><span class="pos-konflikt" data-z="${htmlEsc(p.ziffer)}"></span>${aus ? '<span class="pos-abgewaehlt">automatisch – wegen GOÄ-Ausschluss abgewählt (anklicken = wieder rein)</span>' : ''}${mitFaktor ? `<div class="pos-zusatz" data-z="${htmlEsc(p.ziffer)}"></div>` : ''}</div>
+        <div class="haupt"><span class="haupt-text"><span class="ziffer">${p.anzeigeZiffer!==undefined ? htmlEsc(p.anzeigeZiffer) : (p.ziffer||'')}</span> <span class="bez-text">${p.eigene ? htmlEsc(mitFaktor ? (p.eigeneBez || p.bez) : (p.fest ? p.eigeneBez : p.bez)) : betaBezMitVariante(p, det)}</span></span><span class="pos-konflikt" data-z="${htmlEsc(p.ziffer)}"></span>${aus ? '<span class="pos-abgewaehlt">automatisch – ' + (istWegegeld(p.ziffer) ? 'ohne Wegegeld (NEF)' : 'wegen GOÄ-Ausschluss abgewählt') + ' (anklicken = wieder rein)</span>' : ''}${mitFaktor ? `<div class="pos-zusatz" data-z="${htmlEsc(p.ziffer)}"></div>` : ''}</div>
         <div class="betrag">${betragVon(p).toFixed(2).replace('.',',')} &euro;</div>
       </label>${lsKurzChip(p) && ausgewaehlteZiffern && ausgewaehlteZiffern.has(p.ziffer) ? '<div class="ls-kurz-reihe ls-assi-reihe">' + lsKurzChip(p) + '</div>' : ''}`;
     const innen = loeschbar ? `<div class="wisch-huelle" data-eigene="${htmlEsc(p.ziffer)}"><div class="wisch-hinter">&#128465; Löschen</div>${label}</div>` : label;
@@ -18082,7 +18082,7 @@ function ansichtPositionen(art, ausgewaehlteZiffern, betragSchaetzung, weiter, k
     // bewusst abgewaehlte Automatik-Position wieder angehakt -> wieder automatisch
     if(cb.checked && zeile && zeile.dataset.autoAus === '1'){
       const z = goaeNorm(cb.dataset.ziffer);
-      det.abgewaehlt = det.abgewaehlt.filter(x=> x !== z);
+      det.abgewaehlt = det.abgewaehlt.filter(x=> x !== z && !(istWegegeld(z) && istWegegeld(x)));
       await konfliktPruefen(cb);
       if(!cb.checked && !det.abgewaehlt.includes(z)) det.abgewaehlt.push(z);
       neuZeichnen(); return;
@@ -26868,7 +26868,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v721';
+const APP_VERSION = 'v722';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -33105,7 +33105,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     const lsArt = ausw.has(LS_KEY_100) && !ausw.has('101') ? '100' : '101';
     const key = lsArt === '100' ? LS_KEY_100 : '101';
     const f = betaFaktorLesen((det.faktoren || {})[key]);
-    return { lsArt, key, kurz: !isNaN(f) && Math.abs(f - LS_KURZ_FAKTOR) < 1e-9, z102: ausw.has('102'), auslage: ausw.has(LS_KEY_AUSLAGE) };
+    return { lsArt, key, nef: LS_WEG_ALLE.every(z=> (det.abgewaehlt || []).includes(z)), kurz: !isNaN(f) && Math.abs(f - LS_KURZ_FAKTOR) < 1e-9, z102: ausw.has('102'), auslage: ausw.has(LS_KEY_AUSLAGE) };
   }
   function lsAssiSumme(ausw){
     const alle = allePositionenFlach(POSITIONEN_LS), kmF = ((document.getElementById('txtKmFahrstrecke') || {}).value || '');
@@ -33142,6 +33142,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
       frage('Welche Leichenschau?', knopf('art', '101', 'Eingehend · Nr. 101', st.lsArt === '101') + knopf('art', '100', 'Vorläufig · Nr. 100', st.lsArt === '100')) +
       frage('Dauer der Untersuchung (ohne Aufsuchen)', knopf('dauer', 'voll', info.voll + ' · volle Gebühr', !st.kurz) + knopf('dauer', 'kurz', info.kurz + ' · 60 %', st.kurz)) +
       frage('Leiche mit unbekannter Identität und/oder besonderen Todesumständen (zusätzliche Dauer mindestens 10 Minuten)?', knopf('z102', 'ja', 'Ja · Nr. 102', st.z102) + knopf('z102', 'nein', 'Nein', !st.z102)) +
+      (st.nef || [...ausw].some(istWegegeld) ? frage('Wie bist du hingekommen?', knopf('fahrt', 'selbst', 'Eigenes Auto oder KV-Fahrdienst · mit Wegegeld', !st.nef) + knopf('fahrt', 'nef', 'NEF im Rettungsdienst · ohne Wegegeld', st.nef)) : '') +   // Wunsch 26.12.2026
       frage('Formularkosten (Durchschreibesatz Todesbescheinigung) als Auslage berechnen?', knopf('auslage', 'ja', 'Ja' + (lsAuslageBetrag() ? ' · ' + lsAuslageBetrag().toFixed(2).replace('.', ',') + ' €' : ''), st.auslage) +
         knopf('auslage', 'nein', 'Nein', !st.auslage)) +
       (lsAuslageBetrag() ? '<div class="ls-assi-hinweis" style="margin-top:-4px; text-align:right;"><button type="button" class="einr-link" data-lsa="auslageBetrag" data-w="">Betrag für das Formular ändern</button></div>' : '') +
@@ -33168,7 +33169,13 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     const key = lsArt === '100' ? LS_KEY_100 : '101';
     delete det.faktoren['101']; delete det.faktoren[LS_KEY_100];
     if(kurz) det.faktoren[key] = LS_KURZ_FAKTOR;
-    const rest = [...alt].filter(z=> z !== '101' && z !== LS_KEY_100 && z !== '102' && z !== LS_KEY_AUSLAGE);
+    let rest = [...alt].filter(z=> z !== '101' && z !== LS_KEY_100 && z !== '102' && z !== LS_KEY_AUSLAGE);
+    // Im NEF entfällt das Wegegeld in der Regel (keine eigene Anfahrt). „abgewaehlt“ hält es auch dann draußen, wenn sich Ort oder Uhrzeit ändern
+    if(feld === 'fahrt'){
+      rest = rest.filter(z=> !istWegegeld(z)); det.abgewaehlt = (det.abgewaehlt || []).filter(z=> !istWegegeld(z));
+      if(wert === 'nef') det.abgewaehlt.push(...LS_WEG_ALLE);
+      else { const v = (id)=> ((document.getElementById(id) || {}).value || ''); rest.push(...[...automatischeAuswahl(POSITIONEN_LS, v('txtDatumExcel'), v('txtZeitLS'), v('txtKmFahrstrecke'), v('txtKmLuftlinie'), manuellerModus)].filter(istWegegeld)); }
+    }
     const neu = new Set([key, ...(z102 ? ['102'] : []), ...rest, ...(auslage ? [LS_KEY_AUSLAGE] : [])]);
     neu.details = det;
     positionenAuswahl = neu;
