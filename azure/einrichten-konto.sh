@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="a824455c037f"
+CODE_STAND="af33def4ad9c"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1340,7 +1340,7 @@ function erstelleKern(deps) {
     if (aktion === 'nachricht-ruf') return nachrichtRuf(request, context);
     if (aktion === 'loeschen-web') return loeschenWeb(request, context);   // Konto löschen ohne App (dienstdoc.de), mit eigenen Grenzen
     if (aktion === 'registrieren') return registrieren(request, context);   // ohne Zugang, mit eigenen Grenzen
-    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten' || aktion === 'ruecksicherung' || aktion === 'ablage';
+    const statistik = aktion === 'statistik' || aktion === 'sperren' || aktion === 'notiz' || aktion === 'guthaben' || aktion === 'stufe' || aktion === 'widerspruch' || aktion === 'push' || aktion === 'schalter' || aktion === 'codes' || aktion === 'code-notiz' || aktion === 'codes-neu' || aktion === 'skriptlog' || aktion === 'code-entziehen' || aktion === 'charge-aendern' || aktion === 'aktion-neu' || aktion === 'aktion-loeschen' || aktion === 'erstatten' || aktion === 'karten-beleg' || aktion === 'kontrolle' || aktion === 'einspielen' || aktion === 'bibliothek' || aktion === 'umfrage' || aktion === 'umfrage-schluessel' || aktion === 'tester-loeschen' || aktion === 'kontakte' || aktion === 'notfall-mail' || aktion === 'nachrichten' || aktion === 'ruecksicherung' || aktion === 'ablage' || aktion === 'loeschwunsch';
     const e = await eingang(request, context, statistik ? 'schluessel' : '_zugang', statistik ? geheimListe(env.STATISTIK_SCHLUESSEL) : await codesAlle(), { entzogenOk: aktion === 'stand' || aktion === 'tester' || aktion === 'nachricht' });
     if (e.antwort) return e.antwort;
     const { cors, daten } = e;
@@ -1356,6 +1356,7 @@ function erstelleKern(deps) {
       if (aktion === 'tester-loeschen') return json(200, cors, await betreiberTesterLoeschen(daten || {}));
       if (aktion === 'kontakte') return json(200, cors, daten && daten.schritt === 'umziehen' ? await kontakteUmziehen(daten, log) : daten && daten.schritt === 'serverstand' ? await serverstand(log) : await betreiberKontakte());
       if (aktion === 'ablage') return json(200, cors, await ablage(daten || {}, log));
+      if (aktion === 'loeschwunsch') return json(200, cors, await betreiberLoeschwunsch(daten || {}, log));
       if (aktion === 'ruecksicherung') return json(200, cors, await ruecksicherung(daten || {}, log));
       if (aktion === 'nachrichten') return json(200, cors, await betreiberNachrichten(daten || {}, log));
       if (aktion === 'notfall-mail') return json(200, cors, await betreiberNotfallMail(daten || {}, log));
@@ -3202,19 +3203,28 @@ function erstelleKern(deps) {
       'Zahlungsmittel (nur Prüfsummen, gegen Betrug)': alle.filter((e) => e.partitionKey === 'zm' && zmKonten(e).includes(kid)).length,
       'IP-Adressen': 'liegen 14 Tage getrennt von den Konten und lassen sich diesem Konto nicht zuordnen' }, empfaenger: ['Microsoft (Azure, Frankfurt; Karten: Irland)', 'LetterXpress (Briefe)', 'Stripe bzw. PayPal (Zahlungen)', 'Cloudflare (Auslieferung der Web-Fassung)'] };
   }
+  // Konsole: Löschwunsch ohne App bestätigen (tun: 'ja') oder auf Wunsch der Person zurücknehmen ('nein'). Geht nur für Konten, die ihn per Code gestellt haben.
+  async function betreiberLoeschwunsch(d, log) {
+    const z = (await speicher().partition('loeschwunsch')).find((x) => x.status === 'pruefen' && /^[0-9a-f]{12}$/.test(String(d.kennung || '')) && x.rowKey.startsWith(d.kennung));
+    if (!z) return { ok: false, message: 'Dieser Löschwunsch ist schon erledigt.' };
+    if (d.tun === 'nein') { await speicher().loeschen('loeschwunsch', z.rowKey); await betreiberMelden('Löschwunsch von Konto ' + d.kennung + ' zurückgenommen', log); return { ok: true }; }
+    if (d.tun !== 'ja') return { ok: false, message: 'Unbekannter Schritt.' };
+    const r = await meinKontoLoeschen(z.rowKey, '', log); if (r.ok) await betreiberMelden('Löschwunsch von Konto ' + d.kennung + ' bestätigt', log); return r;
+  }
   async function meinKontoLoeschen(kid, ps, log) {
     if (await kontoGesperrt(kid)) return { ok: false, message: 'Das Konto ist gesperrt. Bitte schreib uns, wir klären das und löschen danach.' };
     const g = saldo(await buchungen(kid)); await aboStoppen(kid, log);
     if (g > 0) {   // eingezahltes Geld erst zurueck (Bedingungen Nr. 9), dann loescht der taegliche Lauf
-      await speicher().ersetzen({ partitionKey: 'loeschwunsch', rowKey: kid, art: 'loeschwunsch', betrag: g, zeit: heute(), seiten: 0, ref: '', status: 'offen', test: false });
+      const alt = await kontaktZeile('loeschwunsch', kid);   // Die Monatsfrist zählt ab dem ersten Wunsch
+      await speicher().ersetzen({ partitionKey: 'loeschwunsch', rowKey: kid, art: 'loeschwunsch', betrag: g, zeit: (alt && alt.zeit) || heute(), seiten: 0, ref: '', status: 'offen', test: false });
       try { await pushAnAlle('DienstDoc: Löschwunsch', 'Konto ' + kid.slice(0, 12) + ': erst Guthaben erstatten, dann löscht der Server von allein.', log); } catch (_) {}
       return { ok: true, vorgemerkt: true, guthaben: g };
     }
     return { ok: true, geloescht: await kontoDatenLoeschen(kid, ps, log) };
   }
-  // ---------- Konto löschen ohne App (Wunsch 26.12.2026): E-Mail -> Code -> weg. Nur von dienstdoc.de und der App-Adresse ----------
+  // ---------- Konto löschen ohne App (Wunsch 26.12.2026): E-Mail -> Code -> Bestätigung in der Konsole. Nur von dienstdoc.de und der App-Adresse ----------
   // Verrät nie, ob es zu einer Adresse ein Konto gibt: gleiche Antwort, gleiche Wartezeit. Der Code geht nur an die eingetippte Adresse.
-  const WEB_HERKUNFT = ['https://dienstdoc.de', 'https://www.dienstdoc.de'], LOESCH_MIN = 60, LOESCH_JE_TAG = 3, LOESCH_VERSUCHE = 5;
+  const WEB_HERKUNFT = ['https://dienstdoc.de', 'https://www.dienstdoc.de'], LOESCH_MIN = 60, LOESCH_JE_TAG = 3, LOESCH_VERSUCHE = 5, LOESCH_PRUEF_TAGE = 7;
   async function loeschenWeb(request, context) {
     const log = logVon(context), herkunft = request.headers.get('origin') || '', web = WEB_HERKUNFT.includes(herkunft), cors = Object.assign(corsKopf(herkunft), web ? { 'Access-Control-Allow-Origin': herkunft } : {});
     if (!web && !herkunftListe().includes(herkunft)) return { status: 403, headers: cors, body: 'Nicht erlaubt' };
@@ -3246,10 +3256,16 @@ function erstelleKern(deps) {
         const nein = async () => { await fehlversuch(id, t, log); return json(200, cors, { ok: false, message: 'Der Code stimmt nicht oder ist abgelaufen.' }); };
         if (!a.h || jetzt() > a.bis || a.v >= LOESCH_VERSUCHE) return nein();
         if (!gleich(sha(a.salz + '|' + String(d.code || '').replace(/\D/g, '')), a.h)) { a.v++; await speicher().aendern({ partitionKey: 'loeschcode', rowKey: marke, inhalt: JSON.stringify(a) }); return nein(); }
-        await speicher().loeschen('loeschcode', marke); let weg = 0, guthaben = 0, zu = 0;
-        for (const kid of await meine()) { const r = await meinKontoLoeschen(kid, '', log); if (!r.ok) zu++; else if (r.vorgemerkt) guthaben += r.guthaben; else weg++; }
-        if (weg || guthaben) await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Konto', text: 'Hallo,\n\n' + (guthaben ? 'dein DienstDoc-Konto ist zum Löschen vorgemerkt. Zuerst zahlen wir dein Guthaben zurück, danach wird es automatisch gelöscht.' : 'dein DienstDoc-Konto ist gelöscht.') + ' Fälle und Rechnungen liegen nur auf deinem Gerät und bleiben dort.\n' }, log);
-        return json(200, cors, { ok: weg + guthaben > 0, geloescht: weg, guthaben, gesperrt: zu, message: weg || guthaben ? '' : zu ? 'Das Konto ist gesperrt. Bitte schreib uns, wir klären das und löschen danach.' : 'Zu dieser Adresse gibt es kein Konto mehr.' });
+        await speicher().loeschen('loeschcode', marke); let da = 0, zu = 0; const bis = new Date(jetzt() + LOESCH_PRUEF_TAGE * 864e5).toISOString();
+        // Wunsch 26.12.2026: Der Betreiber bestätigt in der Konsole. Tut er nichts, löscht der tägliche Lauf nach 7 Tagen von allein (Frist: ein Monat).
+        for (const kid of await meine()) {
+          if (await kontoGesperrt(kid)) { zu++; continue; } da++;
+          if (await kontaktZeile('loeschwunsch', kid)) continue;
+          await speicher().ersetzen({ partitionKey: 'loeschwunsch', rowKey: kid, art: 'loeschwunsch', betrag: saldo(await buchungen(kid)), zeit: heute(), seiten: 0, ref: 'web', status: 'pruefen', test: false });
+          try { await pushAnAlle('DienstDoc: Konto löschen?', 'Kundennummer ' + kid.slice(0, 12) + ' möchte gelöscht werden. Bitte in der Konsole bestätigen.', log); } catch (_) {}
+        }
+        if (da) await mailSenden({ an: [mail], betreff: 'DienstDoc: dein Löschwunsch', text: 'Hallo,\n\nwir haben deinen Wunsch erhalten, dein DienstDoc-Konto zu löschen. Wir prüfen ihn kurz und löschen das Konto spätestens am ' + new Date(bis).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }) + '. Ist noch eingezahltes Guthaben da, zahlen wir es zuerst zurück.\n\nDoch nicht löschen? Schreib bis dahin an support@dienstdoc.de.\n\nFälle und Rechnungen liegen nur auf deinem Gerät und bleiben dort.\n' }, log);
+        return json(200, cors, { ok: da > 0, vorgemerkt: da, bis, gesperrt: zu, message: da ? '' : zu ? 'Das Konto ist gesperrt. Bitte schreib uns, wir klären das und löschen danach.' : 'Zu dieser Adresse gibt es kein Konto mehr.' });
       }
       return json(400, cors, { ok: false, message: 'Unbekannter Schritt.' });
     } catch (x) { log('Konto löschen (Web): ' + ((x && x.message) || x)); return json(502, cors, { ok: false, message: 'Gerade nicht erreichbar. Bitte gleich noch einmal versuchen.' }); }
@@ -3272,7 +3288,10 @@ function erstelleKern(deps) {
     freiCache.t = 0; log('Konto ' + kid.slice(0, 12) + ' auf Wunsch gelöscht (' + n + ' Einträge)'); return n;
   }
   // taeglich: vorgemerkte Loeschungen, sobald das Guthaben erstattet ist
-  async function loeschwuensche(log) { let n = 0; for (const e of await speicher().partition('loeschwunsch')) if (saldo(await buchungen(e.rowKey)) <= 0) { await kontoDatenLoeschen(e.rowKey, '', log); n++; } return n; }
+  async function loeschwuensche(log) { let n = 0; for (const e of await speicher().partition('loeschwunsch')) {
+    if (e.status === 'pruefen') { if (jetzt() - Date.parse(e.zeit) >= LOESCH_PRUEF_TAGE * 864e5) { const r = await meinKontoLoeschen(e.rowKey, '', log); if (r.ok && !r.vorgemerkt) n++; } }   // niemand hat in der Konsole reagiert
+    else if (saldo(await buchungen(e.rowKey)) <= 0) { await kontoDatenLoeschen(e.rowKey, '', log); n++; }
+  } return n; }
   // Konsole: nur versiegelt. Wer den Statistik-Schluessel stiehlt, sieht Zahl und Kundennummer, aber keine Adresse.
   async function betreiberKontakte() {
     const avv = {}; (await speicher().partition('avv')).forEach((e) => { avv[e.rowKey] = { fassung: e.fassung, am: e.zeit }; });
@@ -3891,7 +3910,7 @@ function erstelleKern(deps) {
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
         .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
-      tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')), loeschwuensche: alle.filter((e) => e.partitionKey === 'loeschwunsch').map((e) => ({ kennung: e.rowKey.slice(0, 12), zeit: e.zeit, guthaben: +e.betrag || 0 })),
+      tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')), loeschwuensche: alle.filter((e) => e.partitionKey === 'loeschwunsch').map((e) => ({ kennung: e.rowKey.slice(0, 12), zeit: e.zeit, guthaben: +e.betrag || 0, pruefen: e.status === 'pruefen', bis: new Date(Date.parse(e.zeit) + LOESCH_PRUEF_TAGE * 864e5).toISOString() })),
       // Wunsch 09.12.2026: anonyme Monatssummen aus geloeschten Einzeldaten (inaktiv seit 24 Monaten)
       archiv: alle.filter((e) => e.partitionKey === 'summe').map(({ partitionKey, etag, timestamp, art, betrag, seiten, ref, status, test, ...x }) => x).sort((a, b) => String(b.rowKey).localeCompare(String(a.rowKey))),
       zugriffe: await zugriffeAuswerten(log)
@@ -4153,7 +4172,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'a824455c037f' };
+module.exports = { code: 'af33def4ad9c' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
