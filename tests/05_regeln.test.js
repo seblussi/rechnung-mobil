@@ -17,6 +17,9 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Reiseentschädigung: 51,13 € + 0,26 € je angefangenem km', r.reise[0].basis === 51.13 && r.reise[0].kmGerundet === 61 && r.reise[0].kmZeile === 15.86 && r.reise[0].gesamt === 66.99 && r.reise[1].kmZeile === 13.52 && r.reise[1].gesamt === 64.65, r.reise.slice(0, 2));
   pr('Reiseentschädigung ohne gültige km: nur Grundbetrag', r.reise[2].gesamt === 51.13 && r.reise[3].gesamt === 51.13);
   pr('Luftlinie Stuttgart–Ulm rund 72 km, gleicher Ort 0 km', r.luft > 70 && r.luft < 75 && r.null0 === 0, r.luft);
+  // § 8 Abs. 1 GOÄ: Nacht ist 20 bis 8 Uhr (Fehler bis 26.12.2026: 19 bis 7 Uhr); die KV-Grenze 19 bis 7 Uhr gilt nur bei GKV
+  const ng = await p.evaluate(()=> Object.fromEntries(['06:59', '07:00', '07:59', '08:00', '18:59', '19:00', '19:59', '20:00', '23:00', '02:00'].map((z)=> [z, [POSITIONEN_LS, POSITIONEN_PT].map((k)=> [...automatischeAuswahlRoh(k, '18.11.2026', z, '', '8', '')].find((x)=> /^W[TN]/.test(x))).join()])));
+  pr('Wegegeld: Nachtsatz genau von 20:00 bis 7:59 Uhr, bei LS und PT', Object.entries(ng).every(([z, w])=> w === (z >= '20:00' || z < '08:00' ? 'WN10,WN10' : 'WT10,WT10')), ng);
   // 0 km: kein Wegegeld, keine "0" im Feld (Wunsch 17.11.2026)
   const n = await p.evaluate(async ()=>{
     ansichtMaske('pt'); await new Promise(r=> setTimeout(r, 300));

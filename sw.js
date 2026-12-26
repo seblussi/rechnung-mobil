@@ -20,12 +20,12 @@ const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser
 // 0 = keine Pflicht. Für eine solche Veröffentlichung: PFLICHT_AB = die neue Nummer aus CACHE_NAME, PFLICHT_GRUND kurz
 // (wird angezeigt). Bei späteren normalen Veröffentlichungen beides stehen lassen: wer die Pflicht-Version übersprungen
 // hat, muss trotzdem aktualisieren.
-const PFLICHT_AB = 0;
-const PFLICHT_GRUND = '';
+const PFLICHT_AB = 723;
+const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 bis 8 Uhr).';
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'fgZPmJcuVxTBouryE5rv8z+veHKKXMr/sUpmYleI8EI=',
+  './Rechnungserfassung_Mobil.html': 'VL212VeMthvrUtqofRKwgQO2u+B/rvrZRt9E85x/IkQ=',
   './manifest.json': 'BPNPQP0FXzE4+9UcV9mVOIHt5tfMUk0V/mxMTU0TNDI=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
