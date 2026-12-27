@@ -49,7 +49,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const origWeg = await p.evaluate(async (n)=> !(await dokuDb.holen('DB1/' + n)), orig.name);
   pr('„Original“: Foto wieder wie aufgenommen (' + mz.w + '×' + mz.h + '), Sicherung entfernt, Knopf weg', mz.w === m0.w && mz.h === m0.h && !mz.f.original && origWeg && !mz.f.oben, mz.f);
   await p.click('.doku-foto[data-foto="0"]'); await p.waitForSelector('.doku-gross');
-  pr('Ohne Bearbeitung kein Knopf „Original“', await p.evaluate(()=> !document.querySelector('[data-dg="original"]')));
+  pr('Ohne Bearbeitung ist „Original“ da, aber gesperrt', await p.evaluate(()=> document.querySelector('[data-dg="original"]').disabled));
   await p.click('[data-dg="zu"]'); await p.waitForTimeout(300);
 
   // zuschneiden: linke obere Ecke nach innen ziehen

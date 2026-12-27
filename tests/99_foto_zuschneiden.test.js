@@ -22,12 +22,19 @@ module.exports = async ({ browser, basis, pr })=>{
   await p.setInputFiles('#dokuGalerie', datei); await p.waitForTimeout(1200);
   pr('Aus der Galerie: keine Zuschneide-Ansicht', (await fotos()).length === 1 && await p.evaluate(()=> !document.querySelector('.doku-gross')));
   // Aufnahme
-  await p.setInputFiles('#dokuKamera', datei); await p.waitForSelector('[data-dg="schnitt2"]'); await p.waitForTimeout(300);
+  await p.setInputFiles('#dokuKamera', datei); await p.waitForSelector('.dg-schnitt'); await p.waitForTimeout(300);
+  const orig = ()=> p.evaluate(()=> !document.querySelector('[data-dg="original"]').disabled);
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/foto_neu.png' });
-  const k = await p.evaluate(()=> ({ knoepfe: [...document.querySelectorAll('.dg-neu button')].map((b)=> b.textContent), oben: document.querySelectorAll('[data-dg="schnitt"]').length, breit: document.documentElement.scrollWidth <= 412 }));
-  pr('Nach der Aufnahme: Foto groß mit „Zuschneiden“ und „Fertig“, schon gespeichert', k.knoepfe.join('|') === 'Zuschneiden|Fertig' && !k.oben && k.breit && (await fotos()).length === 2, k);
-  await p.click('[data-dg="schnitt2"]'); await p.waitForSelector('.dg-schnitt'); await zieh('se', -150, -60); await zieh('nw', 20, 10);
-  const r1 = await rahmen(); await p.click('[data-dg="ok"]'); await p.waitForTimeout(500); await p.click('[data-dg="fertig"]'); await p.waitForTimeout(900);
+  const k = await p.evaluate(()=>{ const s = document.querySelector('.dg-schnitt').getBoundingClientRect(); return { unten: [...document.querySelectorAll('.dg-neu .dg-k')].map((b)=> b.textContent.trim()), kamera: !!document.querySelector('.dg-neu input[capture]'), links: s.left, breit: [...document.querySelectorAll('.doku-gross .dg-k:not([hidden])')].every((e)=> e.getBoundingClientRect().right <= 412) }; });
+  pr('Nach der Aufnahme: Rahmen sofort da, unten „Weiteres Foto“ und „Fertig“, schon gespeichert, Abstand zum Bildschirmrand', /Weiteres Foto\|Fertig$/.test(k.unten.join('|')) && k.kamera && k.links >= 24 && k.breit && (await fotos()).length === 2, k);
+  const o0 = await orig(); await zieh('se', -90, -40); const o1 = await orig(); await p.click('[data-dg="rechts"]'); await p.waitForTimeout(100); await p.waitForSelector('.dg-schnitt'); await p.waitForTimeout(200); const gd = await rahmen(); await p.click('[data-dg="original"]'); await p.waitForTimeout(100); await p.waitForSelector('.dg-schnitt'); await p.waitForTimeout(200); const zr = await rahmen();
+  pr('„Original“ ist gleich da: gesperrt, solange nichts geändert ist, setzt Rahmen und Drehung zurück', !o0 && o1 && gd.bild < 0.6 && gd.w < 0.95 && nah(zr, { x: 0, y: 0, w: 1, h: 1 }) && Math.abs(zr.bild - 2) < 0.03 && !(await orig()), { o0, o1, gd, zr });
+  await zieh('nw', 60, 30); await zieh('se', -110, -45);
+  const r1 = await rahmen(); await p.setInputFiles('.dg-neu input[capture]', datei);
+  await p.waitForFunction(()=> /Foto 3 von 3/.test((document.querySelector('.dg-titel') || {}).textContent || '') && document.querySelector('.dg-schnitt')); await p.waitForTimeout(200);
+  pr('„Weiteres Foto“: das erste ist zugeschnitten gespeichert, das zweite gleich offen', (await fotos()).length === 3 && !!(await stand(1)).f.stand);
+  await p.click('[data-dg="fertig"]'); await p.waitForFunction(()=> !document.querySelector('.doku-gross')); await p.waitForTimeout(700); const dr = await stand(2);
+  pr('„Fertig“ ohne Zuschneiden: Foto bleibt unverändert', dr.w === 800 && dr.h === 400 && !dr.f.original && !dr.f.bearbeitet, dr);
   const a = await stand(1);
   pr('Zuschnitt gespeichert, Original gesichert', Math.abs(a.w - r1.w * 800) <= 12 && Math.abs(a.h - r1.h * 400) <= 12 && !!a.f.original && nah(a.f.stand.schnitt, r1), { r1, a });
   // erneut: ganzes Original, alter Ausschnitt markiert
