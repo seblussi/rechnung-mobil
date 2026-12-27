@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-V+4sWD6EM2HJ7hW/33Ef9aiv9FxD9m7NgcbPn3/dwtc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Ek7w7dzoDhysPvIAgG2ah/3ex/HbHmGdYDbK1cf6IT0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -6094,7 +6094,7 @@ async function fbTagKarteZeichnen(d, di, boxArg){
     const fall = zeile.closest('.fbx-fall'); if(fall && fall.parentElement) fall.parentElement.classList.add('fbx-mit-nr');
     if(!zeile.querySelector('.fbx-ortnr')) zeile.insertAdjacentHTML('afterbegin', '<span class="fbx-ortnr leer"></span>');
   });
-  const hinweis = ohne ? '<div class="sk-hinweis">' + ohne + ' ohne Ort (nur in der Excel oder ohne Adresse – GKV erst ab „Wegegeld ermitteln“).</div>' : '';
+  const hinweis = ohne ? '<div class="sk-hinweis">' + ohne + ' ohne Ort (nur in der Excel oder ohne Adresse – GKV erst mit berechneter Entfernung).</div>' : '';
   if(!pois.length){ box.innerHTML = '<div class="sk-kopf"><span class="sk-titel"><b>Einsatzorte</b><small>keine Orte bekannt</small></span></div>' + hinweis; return; }
   // Klick auf eine Nummer in der Karte: den Fall in der Liste nur kurz hervorheben (oeffnen nur ueber die Liste -- keine Fehlklicks)
   const fallKlick = (i)=>{ const z = document.querySelector('[data-fbfall="' + di + '-' + i + '"]'); if(!z) return;
@@ -21320,7 +21320,7 @@ function ansichtGkv(bearbeitenId, opt){
       <div id="gkvWaListe"></div><button type="button" class="wa-knopf gkv-wa-knopf" id="gkvWaNeu"><b>+</b> Weitere Adresse (Angehörige, Betreuer …)</button>
       </div>
       <div id="gkvAdrBlock" class="abschnitt gkv-abschnitt"><div class="trennlinie">Routenberechnung</div>
-      <div class="gkv-adr-knoepfe"><button type="button" id="gkvKmBtn" hidden>Wegegeld ermitteln</button><button type="button" class="btn-sekundaer" id="gkvKarteBtn" hidden style="display:none">🗺 Karte</button></div>
+      <div class="gkv-adr-knoepfe" style="display:none"><button type="button" id="gkvKmBtn" hidden>Wegegeld ermitteln</button><button type="button" class="btn-sekundaer" id="gkvKarteBtn" hidden style="display:none">🗺 Karte</button></div>
       <div class="gkv-zeitinfo" id="gkvKmInfo">${st.kmInfo || ''}</div>
       <div id="gkvWegBlock"></div>
       <div class="routen-karte" id="gkvRouteKarte"></div></div>   <!-- kleine Karte unter den km-Stufen statt „Auf der Karte suchen“ (Wunsch 03.12.2026) -->
@@ -21378,7 +21378,9 @@ function ansichtGkv(bearbeitenId, opt){
       const innen = '<div class="gkv-pos' + (a ? ' an' : '') + (x ? (a ? ' gkv-konflikt' : ' gkv-aus') : '') + '" data-k="' + k + '">' +
         // Anzahl (− n× +) direkt unter der Ziffer statt in einer eigenen Zeile -> schlankere Boxen (Wunsch 18.11.2026)
         '<div class="gkv-pos-haupt" data-tipp="' + k + '"><span class="gkv-haken" aria-hidden="true"></span><span class="gkv-gop-sp"><span class="gkv-gop">' + gop + '</span>' +
-          (mehr ? '<span class="gkv-anz"><button type="button" data-minus="' + k + '" aria-label="weniger">−</button><b>' + anz + '×</b><button type="button" data-plus="' + k + '" aria-label="mehr">+</button></span>' : '') + '</span>' +
+          (mehr ? '<span class="gkv-anz"><button type="button" data-minus="' + k + '" aria-label="weniger">−</button><b>' + anz + '×</b><button type="button" data-plus="' + k + '" aria-label="mehr">+</button></span>'
+          // Wunsch 27.12.2026: Wegepauschale zeigt, wie oft sie berechnet wird (folgt aus der km-Stufe, daher ohne − und +)
+          : k === 'weg' && a && (anz > 1 || /^4019[02]$/.test(gop)) ? '<span class="gkv-anz gkv-anz-fest"><b>' + anz + '×</b></span>' : '') + '</span>' +
         '<span class="gkv-txt">' + htmlEsc(titel) + (unter ? '<small>' + htmlEsc(unter) + '</small>' : '') +
           (x ? '<span class="gkv-aus-grund">' + (a ? '⚠ ' : '') + htmlEsc(x.grund) + '</span>' : '') + '</span>' +
         '<span class="gkv-eur">' + betaEuro(ebmEuro(gop, dt) * (a ? anz : 1)) + '</span></div>' +
@@ -21463,7 +21465,7 @@ function ansichtGkv(bearbeitenId, opt){
       zeichnen();
     });
     document.querySelectorAll('#gkvListe [data-stufe], #gkvWegBlock [data-stufe]').forEach(b=> b.onclick = (ev)=>{
-      ev.stopPropagation();
+      ev.stopPropagation(); st.wegHand = true;
       const a = st.auswahl.weg;
       if(a && a.stufe === b.dataset.stufe) delete st.auswahl.weg;
       else st.auswahl.weg = { anz: 1, stufe: b.dataset.stufe };
@@ -21514,18 +21516,30 @@ function ansichtGkv(bearbeitenId, opt){
   el('gkvPlzOrt').oninput = ()=> el('gkvAdresse').oninput();
   { const leer = ()=>{ if(!(el('gkvAdresse').value.trim() || el('gkvPlzOrt').value.trim())) routenKarteSetzen('gkvRouteKarte', null, null); };
     el('gkvAdresse').addEventListener('input', leer); el('gkvPlzOrt').addEventListener('input', leer); }
-  el('gkvPlzOrt').addEventListener('blur', ()=> gkvPlzOrtErgaenzen(el('gkvAdresse'), el('gkvPlzOrt'), el('gkvPlzInfo')).then(()=>{ st.adresse = adrLesen(); }));
+  el('gkvPlzOrt').addEventListener('blur', ()=>{ if(el('gkvAdresse')) gkvKmRechnen(true); });
+  el('gkvAdresse').addEventListener('blur', ()=> gkvKmRechnen(true));
   el('gkvPlzOrt').onkeydown = (ev)=>{ if(ev.key === 'Enter'){ ev.preventDefault(); el('gkvKmBtn').click(); } };
-  el('gkvAdresse').oninput = ()=>{ st.adresse = adrLesen(); routenKarteSetzen('gkvRouteKarte', null, null); if(st.kmInfo){ st.kmInfo = ''; st.kmStufe = ''; st.kmGeo = null; el('gkvKmInfo').textContent = 'Adresse geändert – „Luftlinie“ erneut klicken.'; } };
+  el('gkvAdresse').oninput = ()=>{ st.adresse = adrLesen(); if(st.adresse !== kmFuer) st.wegHand = false; routenKarteSetzen('gkvRouteKarte', null, null); if(st.kmInfo){ st.kmInfo = ''; st.kmStufe = ''; st.kmGeo = null; el('gkvKmInfo').textContent = ''; } };
   el('gkvAdresse').onkeydown = (ev)=>{ if(ev.key === 'Enter'){ ev.preventDefault(); el('gkvPlzOrt').focus(); } };
-  el('gkvKmBtn').onclick = async ()=>{
-    await gkvPlzOrtErgaenzen(el('gkvAdresse'), el('gkvPlzOrt'), el('gkvPlzInfo'));
+  // Wunsch 27.12.2026: Entfernung von selbst wie bei LS/PT, sobald Strasse und Ort stehen und das Feld verlassen wird. Je Adresse einmal;
+  // eine von Hand gewaehlte Stufe bleibt, ein gespeicherter Fall wird erst nach geaenderter Adresse neu gerechnet.
+  let kmFuer = (st.id || st.kmStufe) ? String(st.adresse || '') : '', kmLauf = 0;
+  el('gkvKmBtn').onclick = ()=> gkvKmRechnen(false);
+  async function gkvKmRechnen(auto){
+    const strF = el('gkvAdresse'), ortF = el('gkvPlzOrt'); if(!strF || !ortF || sammel) return;
+    await gkvPlzOrtErgaenzen(strF, ortF, el('gkvPlzInfo'));
+    if(!strF.isConnected) return;
+    if(auto){ st.adresse = adrLesen(); if(!strF.value.trim() || !ortF.value.trim() || st.adresse === kmFuer) return; }
+    const lauf = ++kmLauf; if(!auto) st.wegHand = false;
     const adr = adrLesen(), info = el('gkvKmInfo');
     st.adresse = adr;
     if(!adr){ info.textContent = 'Bitte eine Adresse eintragen – oder die Stufe der Wegepauschale unten von Hand wählen.'; return; }
     info.textContent = 'Luftlinie wird berechnet …';
+    kmFuer = adr;
     const r = await gkvLuftlinie(adr);
-    if(r.fehler){ st.kmInfo = ''; info.innerHTML = '<span class="gkv-km-fehler">' + htmlEsc(r.fehler) + '</span>'; return; }
+    if(lauf !== kmLauf || !strF.isConnected) return;
+    if(adrLesen() !== adr){ info.textContent = ''; if(kmFuer === adr) kmFuer = ''; return; }   // inzwischen weitergetippt
+    if(r.fehler){ kmFuer = ''; st.kmInfo = ''; info.innerHTML = '<span class="gkv-km-fehler">' + htmlEsc(r.fehler) + '</span>'; return; }
     // Vorrang hat die Wegegeld-Karte (Zonen ab NFP Offenburg); ausserhalb der Karte die Luftlinie
     const kp = nfpGeoZuPixel(r.ziel.lat, r.ziel.lon), kb = nfpImBild(kp) ? nfpBewertung(kp) : null;
     st.kmGeo = r.ziel;
@@ -21539,12 +21553,14 @@ function ansichtGkv(bearbeitenId, opt){
     } else {
       kmUebernehmen(r.stufe, llText + ' → Wegepauschale <b>' + htmlEsc(nfpStufeLabel(r.stufe)) + '</b>');
     }
-  };
+  }
+  // Entwurf mit Adresse, aber noch ohne Entfernung: beim Oeffnen nachholen
+  if(!st.id && !sammel && st.adresse && !st.kmStufe && !st.wegHand) setTimeout(()=> gkvKmRechnen(true), 0);
   function kmUebernehmen(stufe, text){
     st.kmStufe = stufe;
     const prof = gkvProfileLaden().find(p=> p.id === st.profil) || null;
     const ok = gkvWegMoeglich(st.auswahl, prof);
-    if(ok) st.auswahl.weg = { anz: 1, stufe };
+    if(ok && !st.wegHand) st.auswahl.weg = { anz: 1, stufe };
     st.kmInfo = text + (ok ? '' : ' · <i>kommt mit einem Besuch (01418) dazu</i>') + ' · <a href="#" class="gkv-karte-link">auf der Karte prüfen</a>';
     el('gkvKmInfo').innerHTML = st.kmInfo;
     zeichnen();
@@ -21557,6 +21573,7 @@ function ansichtGkv(bearbeitenId, opt){
     if(!erg) return;
     if(erg.adresseText){ st.adresse = erg.adresseText; const tl = gkvAdrTeile(erg.adresseText); el('gkvAdresse').value = tl.strasse; el('gkvPlzOrt').value = tl.plzOrt; }
     if(erg.geo) st.kmGeo = erg.geo;
+    st.wegHand = false; kmFuer = adrLesen(); kmLauf++;
     kmUebernehmen(erg.stufe, (erg.woher ? htmlEsc(erg.woher) + ' · ' : '') + 'Karte NFP: <b>' + htmlEsc(erg.text) + '</b> → Wegepauschale <b>' + htmlEsc(nfpStufeLabel(erg.stufe)) + '</b> · ' + htmlEsc(erg.kmText || ''));
   };
   // Wunsch 02.12.2026: Ziffern hinter dem Knopf „Rechnungspositionen“ wie bei LS/PT (hochkant); Zurueck schliesst die Auswahl
@@ -21947,10 +21964,10 @@ function routeKnopfAnbieten(el, start, ziel, zielText){
 async function routenKarteSetzen(el, start, ziel, weg, zielText, wegAlt, altWahl){
   if(typeof el === 'string') el = document.getElementById(el);
   if(!el) return;
+  if(!start || !ziel){ el.replaceChildren(); return; }   // wirklich leer: sonst fehlt der Abstand zum Boxrand (:empty)
   const rahmen = document.createElement('div');
   el.replaceChildren(rahmen);
   if(altWahl) rahmen.addEventListener('routeAltWahl', (ev)=> altWahl(+ev.detail));
-  if(!start || !ziel) return;
   if(weg === undefined){
     geoZweck('karte'); try{ const r = await routeMitWeg(start, ziel); weg = (r && r.length) ? r[0].coords : null; }catch(_){ weg = null; }
   }
@@ -25557,7 +25574,7 @@ async function standortKarteZeichnen(info, mitDialog, boxEl){
     const allePois = pois.concat(ichPoi);
     const unter = (zone ? 'Standort: ' + zone : laedt ? 'Standort wird ermittelt …' : 'ohne Standort') + (ohneDienst ? '' : ' · ' + designDienstTitel(info));
     const listeHtml = (liste.length ? '<div class="sk-liste">' + liste.join('') + '</div>' : '') +
-      (ohneOrt ? '<div class="sk-hinweis">' + ohneOrt + ' ohne Ort (keine/unbekannte Adresse – bei GKV erst ab „Wegegeld ermitteln“).</div>' : '');
+      (ohneOrt ? '<div class="sk-hinweis">' + ohneOrt + ' ohne Ort (keine/unbekannte Adresse – bei GKV erst mit berechneter Entfernung).</div>' : '');
     if(!allePois.length){
       // auch ohne Standort und ohne Einsaetze eine Karte zeigen (um die Wache bzw. den Notfallpraxis-Bereich);
       // der Positions-Knopf fragt dann wie gewohnt nach der Standortfreigabe
@@ -26952,7 +26969,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v729';
+const APP_VERSION = 'v730';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
