@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-kp2AfuvBjso0qQuICjFw2LxTohCw3lX4guBGMR3pH54=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-V+4sWD6EM2HJ7hW/33Ef9aiv9FxD9m7NgcbPn3/dwtc=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -15782,17 +15782,23 @@ const ZAHLUNGSTEXT_LS_NEU = 'Ich bitte Sie den Betrag unter Angabe der Rechnungs
 const ZAHLUNGSTEXT_30 = 'Ich bitte Sie den Betrag unter Angabe der Rechnungsnummer innerhalb von 30 Tagen auf das angegebene Konto zu überweisen. Gemäß § 286 Abs. 3 BGB geraten Sie bei Nichtzahlung 30 Tage nach Erhalt dieser Rechnung automatisch in Verzug.';
 
 // Datum in eine Spalte der Uebersicht (V = 1. Mahnung/2. Adresse, X = 2. Mahnung)
-async function betaUebersichtDatumSetzen(token, ziel, renu, spalte, datumText, frage){
+async function betaUebersichtDatumSetzen(token, ziel, renu, spalte, datumText, frage, neuTyp){   // neuTyp (z. B. M1): wird neu ausgestellt -> Versandvermerk der geloeschten Fassung weg, sonst waere der Versand gesperrt
   const ue = await uebersichtLadenRepariert(token, ziel, frage);
   const z = uebersichtAuswerten(ue).nachRenu.get(renu);
   if(!z) throw new Error('Die Rechnung ' + renu + ' steht nicht in der Übersicht.');
-  const idx = spaltenBuchstabeZuNr(spalte) - 1;
-  const alt = xlDatumText(z.v[idx]);
+  const idx = spalte ? spaltenBuchstabeZuNr(spalte) - 1 : -1;
+  const alt = spalte ? xlDatumText(z.v[idx]) : '';
+  const u = String(z.v[20] == null ? '' : z.v[20]); let neuU = u;
+  if(neuTyp){ const pl = versandPlaene(u); delete pl[versandSchluessel(neuTyp)]; neuU = versandPlaeneSetzen(lxpFlagEntfernenText(u, lxpFlagFuerTyp(neuTyp)), pl); }
+  if(!spalte && neuU === u) return true;
   if(alt && alt !== datumText && !await frage('In Spalte ' + spalte + ' steht für diese Rechnung bereits „' + alt + '“.\n\nMit ' + datumText + ' überschreiben?', 'Überschreiben', 'Behalten')) return false;
   const sid = await xlSitzung(token, ue.basis);
   try{
     const schutz = await blattSchutzAufheben(token, ue, sid);
-    try{ await gx(token, 'PATCH', zelle(ue, spalte + z.nr), { values: [[xlDatumSerial(datumText)]], numberFormat: [[XL_FORMAT_DATUM]] }, sid); }
+    try{
+      if(spalte) await gx(token, 'PATCH', zelle(ue, spalte + z.nr), { values: [[xlDatumSerial(datumText)]], numberFormat: [[XL_FORMAT_DATUM]] }, sid);
+      if(neuU !== u) await gx(token, 'PATCH', zelle(ue, 'U' + z.nr), { values: [[neuU]] }, sid);
+    }
     finally{ await blattSchutzWiederherstellen(token, ue, schutz, sid); }
   } finally { await xlSitzungEnde(token, ue.basis, sid); }
   return true;
@@ -15873,6 +15879,12 @@ async function mahngebuehrAnwenden(zip, neu, origXml, nr, e, warnungen){
   }
   return erg.xml;
 }
+// Stufen einer Erinnerung: naechste freie Nummer und die, die nur noch vermerkt sind (Datei geloescht); geplant = Brief liegt noch bei LetterXpress
+function erinnerungStufen(datei, vermerkt, geplant){
+  let hoch = 0; for(let k = 1; k <= 9; k++) if(datei(k) || vermerkt(k)) hoch = k;
+  const ohne = []; for(let k = 1; k <= hoch; k++) if(!datei(k)) ohne.push(k);
+  return { naechste: hoch + 1, fehlend: ohne.filter((k)=> !geplant(k)), geplant: ohne.filter(geplant) };
+}
 async function betaMahnungErstellen(e){
   const ziel = betaZiel();
   betaOverlay.zeigen('Erinnerung wird erstellt'); betaOverlay.fortschritt(0.05);
@@ -15887,9 +15899,19 @@ async function betaMahnungErstellen(e){
     // Stufe: vorhandene Erinnerungen (Word ODER PDF) und die Daten in Spalte V (1.) / X (2.) der Uebersicht
     const zv = (e.z && e.z.v) || [];
     const spDatum = (k)=>{ const i = k === 1 ? 21 : (k === 2 ? 23 : -1); return i < 0 ? '' : String(xlDatumText(zv[i]) || '').trim(); };
-    let nr = 1; while(betaErinnerungDatei(dateien, basis, nr, '.docx') || betaErinnerungDatei(dateien, basis, nr, '.pdf')) nr++;
-    if(spDatum(1) && nr < 2) nr = 2;
-    if(spDatum(2) && nr < 3) nr = 3;
+    // Vermerkt, aber ohne Datei (geloescht)? Dann fragen, die wievielte es werden soll, statt weiterzuzaehlen (Wunsch 27.12.2026)
+    const uErin = String(zv[20] == null ? '' : zv[20]);
+    const wahl = erinnerungStufen((k)=> !!(betaErinnerungDatei(dateien, basis, k, '.docx') || betaErinnerungDatei(dateien, basis, k, '.pdf')),
+      (k)=> !!spDatum(k) || lxpFlagVorhanden(uErin, 'LXP:M' + k), (k)=> !!versandGeplant(uErin, 'M' + k));
+    let nr = wahl.naechste, ersetzt = false;
+    if(wahl.fehlend.length || wahl.geplant.length){
+      const zeile = (k)=> '• ' + k + '. Erinnerung' + (spDatum(k) ? ' vom ' + spDatum(k) : '') + (wahl.geplant.includes(k) ? ' – der Brief dazu ist bei LetterXpress noch geplant. Zum Neuausstellen erst den Termin stornieren.' : lxpFlagVorhanden(uErin, 'LXP:M' + k) ? ' – als verschickt vermerkt' : '');
+      const akt = await betaOverlay.ergebnis('Die wievielte Erinnerung?', htmlEsc('Rechnung ' + e.renu + '\n\nIn der Übersicht vermerkt, aber ohne Datei:\n' + wahl.fehlend.concat(wahl.geplant).sort().map(zeile).join('\n') + '\n\nAls wievielte Erinnerung soll die neue erstellt werden?').replace(/\n/g, '<br>'),
+        [{ label: 'Abbrechen', akt: 'nein' }].concat(wahl.fehlend.concat([wahl.naechste]).map((k, i)=> ({ label: k + '. Erinnerung', akt: String(k), primaer: i === 0 }))));
+      if(!/^\d+$/.test(String(akt))){ betaOverlay.schliessen(); return false; }
+      nr = +akt; ersetzt = nr !== wahl.naechste;
+      betaOverlay.zeigen('Erinnerung wird erstellt'); betaOverlay.fortschritt(0.1);
+    }
     const { zip, xml } = await docxDokumentXml(await graphItemLaden(token, orig.id));
     const origDatum = docxDatumFinden(xml);
     const vorige = [];
@@ -15924,8 +15946,8 @@ async function betaMahnungErstellen(e){
     const { pdfBlob, pdfItem } = await docxHochladenMitPdf(token, ziel.ordner, name, blob, t=>{ betaOverlay.fortschritt(0.7); betaOverlay.schritt(t); });
     betaOverlay.fortschritt(0.9); betaOverlay.schritt('Datum wird in die Übersicht eingetragen …');
     const spalte = nr === 1 ? 'V' : (nr === 2 ? 'X' : '');
-    if(spalte) await betaUebersichtDatumSetzen(token, ziel, e.renu, spalte, morgen, betaFrage);
-    else warnungen.push('Für die ' + nr + '. Erinnerung gibt es keine Spalte in der Übersicht – Datum bitte von Hand eintragen.');
+    if(spalte || ersetzt) await betaUebersichtDatumSetzen(token, ziel, e.renu, spalte, morgen, ersetzt ? async ()=> true : betaFrage, ersetzt ? 'M' + nr : '');
+    if(!spalte) warnungen.push('Für die ' + nr + '. Erinnerung gibt es keine Spalte in der Übersicht – Datum bitte von Hand eintragen.');
     return await betaDokumentFertig(nr + '. Erinnerung erstellt', { renu: e.renu, name, ziel, typ: 'M' + nr, pdfBlob, pdfItemId: pdfItem && pdfItem.id }, warnungen);
   }catch(err){
     await betaOverlay.ergebnis('Erinnerung nicht erstellt', '✗ ' + htmlEsc(err.message || String(err)));
@@ -26930,7 +26952,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v728';
+const APP_VERSION = 'v729';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
