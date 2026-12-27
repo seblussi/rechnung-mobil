@@ -784,6 +784,18 @@ function erstelleKern(deps) {
     };
   }
 
+  // Geteilte Wegepauschalen (Wunsch 27.12.2026): nur mit Einwilligung in der App, gespeichert ohne Kennung, Code oder Uhrzeit; nur feste Felder
+  const WEGE_TAGE = 730, WEGE_HOECHSTENS = 3000;
+  function wegePruefen(d) {
+    const zahl = (x, max) => { const n = Math.round(+x * 100) / 100; return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; }, nr = (x) => (/^[0-9A-Za-z+]{1,40}$/.test(String(x || '')) ? String(x).toUpperCase() : ''), std = (x, v) => { const n = Math.floor(+x); return n >= 0 && n <= 24 ? n : v; };
+    return (Array.isArray(d) ? d : []).slice(0, 5).filter((x) => x && typeof x === 'object').map((x) => ({
+      kv: /^[a-z]{2,8}$/.test(String(x.kv || '')) ? x.kv : '', stand: /^[A-Za-zÄÖÜäöüß0-9 .,/()-]{1,90}$/.test(String(x.stand || '')) ? String(x.stand) : '',
+      nacht: Array.isArray(x.nacht) ? [std(x.nacht[0], 19), std(x.nacht[1], 7)] : [19, 7], we: !!x.we, mess: x.mess === 'strecke' ? 'strecke' : 'luft', abw: !!x.abw,
+      zonen: (Array.isArray(x.zonen) ? x.zonen : []).slice(0, 20).filter((z) => z && typeof z === 'object').map((z) => ({ b: zahl(z.b, 500) || null, t: nr(z.t), n: nr(z.n), et: zahl(z.et, 1000), en: zahl(z.en, 1000), a: Math.max(1, Math.floor(zahl(z.a, 20))), km: !!z.km, v: !!z.v })).filter((z) => z.t || z.n)
+    })).filter((x) => x.zonen.length);
+  }
+  const wegeListe = (zeilen) => zeilen.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return Object.assign(x, { zeit: e.zeit }); }).filter((x) => Array.isArray(x.zonen)).sort((a, b) => String(b.zeit).localeCompare(String(a.zeit)));
+
   // ---------- /v3/... ----------
   async function lxp(request, context) {
     const log = logVon(context);
@@ -907,6 +919,12 @@ function erstelleKern(deps) {
       if (aktion === 'nutzung') {   // nur mit Einwilligung in der App, ohne Kennung
         const n = nutzungPruefen((daten && daten.nutzung) || {});
         await speicher().anlegen({ partitionKey: 'nutzung', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'nutzung', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(n) });
+        return json(200, cors, { ok: true });
+      }
+      if (aktion === 'wege') {
+        const l = wegePruefen(daten && daten.wege), version = /^v\d{1,5}$/.test(String((daten && daten.version) || '')) ? String(daten.version) : '';
+        if (!l.length) return json(400, cors, { status: 400, message: 'Keine gültigen Angaben.' });
+        if ((await speicher().partition('wege')).length + l.length <= WEGE_HOECHSTENS) for (const x of l) await speicher().anlegen({ partitionKey: 'wege', rowKey: heute().slice(0, 10) + '-' + crypto.randomBytes(6).toString('hex'), art: 'wege', betrag: 0, zeit: heute().slice(0, 10), seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(Object.assign(x, { version })) });
         return json(200, cors, { ok: true });
       }
       if (aktion === 'tester') {   // Wunsch 22.12.2026: Name, E-Mail und genauere Nutzungsdaten -- nur mit ausdruecklicher Einwilligung
@@ -2552,13 +2570,13 @@ function erstelleKern(deps) {
     return ['n1', ex, b64u(iv), b64u(ct)].join('.');
   }
   // Versand ueber Azure Communication Services (Datenstandort laut Skript); Anmeldung mit der eigenen Identitaet der Funktion, kein Schluessel
-  const MAIL_RESSOURCE = 'https://communication.azure.com/';
+  const MAIL_RESSOURCE = 'https://communication.azure.com/', MAIL_HILFE = 'support@dienstdoc.de';   // Antworten auf alle Mails des Servers (Wunsch 27.12.2026)
   const mailBereit = () => /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.communication\.azure\.com$/i.test(String(env.MAIL_ENDPUNKT || '')) && KONTAKT_MAIL.test(String(env.MAIL_ABSENDER || ''));
   async function mailSenden(m, log) {
     if (!mailBereit()) return { ok: false, grund: 'nicht eingerichtet' };
     try {
       const token = await identitaetToken(MAIL_RESSOURCE); if (!token) return { ok: false, grund: 'keine Anmeldung bei Azure' };
-      if (!m.antwort && /@mail\.dienstdoc\.de$/i.test(env.MAIL_ABSENDER)) m = Object.assign({}, m, { antwort: 'support@dienstdoc.de' });   // Antworten sollen ankommen
+      if (!m.antwort) m = Object.assign({}, m, { antwort: MAIL_HILFE });   // Antworten sollen ankommen
       const adr = (l) => (l || []).map((x) => ({ address: x })), vorgang = crypto.randomUUID();
       const r = await holeFetch()(env.MAIL_ENDPUNKT + '/emails:send?api-version=2023-03-31', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'Operation-Id': vorgang },
         body: JSON.stringify(Object.assign({ senderAddress: env.MAIL_ABSENDER, content: { subject: m.betreff, plainText: m.text }, recipients: { to: adr(m.an), bcc: adr(m.bcc) }, userEngagementTrackingDisabled: true }, m.antwort ? { replyTo: adr([m.antwort]) } : {})) });
@@ -2965,10 +2983,9 @@ function erstelleKern(deps) {
     if (!await notfallNachweis(d.antwort)) return { ok: false, message: 'Der Nachweis mit dem Notfallschlüssel fehlt oder ist abgelaufen.' };
     const an = [...new Set((Array.isArray(d.an) ? d.an : []).map((x) => einzeilig(x, 120).toLowerCase()).filter((x) => KONTAKT_MAIL.test(x)))].slice(0, NOTFALL_MAX);
     if (!an.length || betreff.length < 3 || text.length < 20) return { ok: false, message: 'Empfänger, Betreff oder Text fehlt.' };
-    const antwort = KONTAKT_MAIL.test(String(d.antwortAn || '')) ? String(d.antwortAn) : '';
     let gesendet = 0, rest = an, fehler = '', warten = 0;
     while (rest.length) {   // je Mail 49 Empfaenger in Blindkopie, damit niemand die anderen sieht
-      const teil = rest.slice(0, NOTFALL_GLEICHZEITIG), r = await mailSenden({ an: [betreiber || env.MAIL_ABSENDER], bcc: teil, betreff, text, antwort }, log);
+      const teil = rest.slice(0, NOTFALL_GLEICHZEITIG), r = await mailSenden({ an: [MAIL_HILFE], bcc: teil, betreff, text }, log);   // Kopie an support@, die private Adresse des Betreibers sieht niemand
       if (!r.ok) { fehler = r.grund; warten = r.warten || 0; break; }
       gesendet += teil.length; rest = rest.slice(NOTFALL_GLEICHZEITIG);
     }
@@ -3425,6 +3442,7 @@ function erstelleKern(deps) {
       installationen: install.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}'); } catch (_) {} return { code: e.rowKey, erst: x.erst || e.zeit, zuletzt: x.zuletzt || e.zeit, tage: +e.betrag || 1, app: x.app || '', version: x.version || '' }; })
         .sort((a, b) => String(b.erst).localeCompare(String(a.erst))),
       nutzung: nutzungAuswerten(nutzungRoh),
+      wege: wegeListe(alle.filter((e) => e.partitionKey === 'wege')),
       tester: testerListe(alle.filter((e) => e.partitionKey === 'tester')), loeschwuensche: alle.filter((e) => e.partitionKey === 'loeschwunsch').map((e) => ({ kennung: e.rowKey.slice(0, 12), zeit: e.zeit, guthaben: +e.betrag || 0, pruefen: e.status === 'pruefen', bis: new Date(Date.parse(e.zeit) + LOESCH_PRUEF_TAGE * 864e5).toISOString() })),
       // Wunsch 09.12.2026: anonyme Monatssummen aus geloeschten Einzeldaten (inaktiv seit 24 Monaten)
       archiv: alle.filter((e) => e.partitionKey === 'summe').map(({ partitionKey, etag, timestamp, art, betrag, seiten, ref, status, test, ...x }) => x).sort((a, b) => String(b.rowKey).localeCompare(String(a.rowKey))),
@@ -3575,6 +3593,7 @@ function erstelleKern(deps) {
     }
     // Tester (Name, E-Mail): 6 Monate ohne Kontakt -> weg
     { const g = new Date(jetzt() - TESTER_OHNE_KONTAKT_TAGE * 864e5).toISOString(); for (const e of alle) if (e.partitionKey === 'tester' && String(e.zeit) < g) await weg(e); }
+    { const g = new Date(jetzt() - WEGE_TAGE * 864e5).toISOString().slice(0, 10); for (const e of alle) if (e.partitionKey === 'wege' && String(e.zeit) < g) await weg(e); }
     // Kontakt fuer Sicherheitsmeldungen: weg mit dem inaktiven Konto; unbestaetigte nach 30 Tagen, Zaehler nach 2 Tagen
     { const alt = (t) => new Date(jetzt() - t * 864e5).toISOString();
       for (const e of alle) if ((e.partitionKey === 'sicherkontakt' && inaktiv.has(e.rowKey)) || (e.partitionKey === 'kontaktcode' && String(e.zeit) < alt(30)) || (['mailzaehler', 'loeschcode'].includes(e.partitionKey) && String(e.zeit) < alt(2))) await weg(e);
