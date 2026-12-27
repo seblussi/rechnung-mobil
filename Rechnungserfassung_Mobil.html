@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-VrLts3qeWhffFxyfuYeA8XgXc6zrvLumog2CRID4H1A=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-4vqJXjrg7YLhRefGA31MOMziaFIRZqDrixHnVkF4UOM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7521,16 +7521,22 @@ const ZUSCHLAEGE_ZEIT = [
 const REISEENTSCHAEDIGUNG = {ziffer:'', bez:'Abwesenheitsgebühr (Reiseentschädigung)', betrag:51.13};
 // Wie am PC (AutoZeileEinfuegen "##KM##"/FormelnNeuSchreiben: Formel
 // "=C<Zeile>*0,26"): zur Reiseentschaedigung gehoert IMMER zusaetzlich eine
-// zweite, km-abhaengige Zeile -- 0,26 EUR je (aufgerundetem) km der
-// Fahrstrecke (Hin+Rueck). Liefert Basisbetrag, km-Zeile und Gesamtbetrag,
-// wird sowohl fuer die Anzeige in den Rechnungspositionen als auch fuer die
+// zweite, km-abhaengige Zeile -- 0,26 EUR je vollem km der Fahrstrecke (Hin+Rueck).
+// Abgerundet seit 27.12.2026: § 9 Abs. 2 GOÄ zaehlt "jeden zurueckgelegten Kilometer", ein angefangener zaehlt nicht (vorher aufgerundet).
+// Liefert Basisbetrag, km-Zeile und Gesamtbetrag, wird sowohl fuer die Anzeige in den Rechnungspositionen als auch fuer die
 // automatische Betragssumme benutzt.
 function reiseGesamtBetrag(kmFahrstreckeText){
   const km = parseFloat((kmFahrstreckeText||'').toString().replace(',','.'));
   if(isNaN(km) || km<=0) return {basis:REISEENTSCHAEDIGUNG.betrag, kmGerundet:0, kmZeile:0, gesamt:REISEENTSCHAEDIGUNG.betrag};
-  const kmGerundet = Math.ceil(km);
+  const kmGerundet = Math.floor(km);
   const kmZeile = Math.round(kmGerundet*0.26*100)/100;
   return {basis:REISEENTSCHAEDIGUNG.betrag, kmGerundet, kmZeile, gesamt:Math.round((REISEENTSCHAEDIGUNG.betrag+kmZeile)*100)/100};
+}
+// Vor dem 27.12.2026 gespeicherte Rechnungen: Feld und Betrag stehen auf dem aufgerundeten km. Sie bleiben so, bis die Strecke neu berechnet wird --
+// sonst passten Betrag, PDF und Tabelle nicht mehr zusammen.
+function reiseKmGespeichert(w, positionen){
+  const z = (x)=> parseFloat(String(x == null ? '' : x).replace(',', '.')), f = z(w.txtKmFahrstrecke), k = z(w.txtKm);
+  return positionen && [...positionen].includes('REISE') && f > 0 && k > f && k === Math.ceil(f) ? String(k) : (w.txtKmFahrstrecke || '');
 }
 
 let POSITIONEN_LS = {
@@ -11438,7 +11444,7 @@ function rdTabelleBauen(vorlage, fall){
     reihen.forEach(({ r: roh, erste, block }, k)=>{
       const z = roh.slice();
       if(b.typ === 'km'){
-        const km = Math.ceil(Number(fall.km) || 0);
+        const km = Math.floor(Number(fall.km) || 0);
         const betrag = km * 0.26;
         z[L.sp.ziffer] = km; z[L.sp.betrag] = betrag;
         summe += betrag;
@@ -14631,11 +14637,12 @@ function uebersichtZeileAlsFall(z, ziel){
   }
   const betrag = typeof v[15] === 'number' ? v[15].toFixed(2).replace('.', ',') : t(v[15]);
   const renu = t(v[16]);
+  const kmRoh = teil('KM'), kmU = positionen.includes('REISE') && parseFloat(kmRoh.replace(',', '.')) > 0 ? String(Math.ceil(parseFloat(kmRoh.replace(',', '.')))) : kmRoh;   // aeltere Zeilen: aufgerundet abgerechnet, neue sind schon ganze km
   const w = {
     txtDatumExcel: xlDatumText(v[1]), txtZeitLS: xlZeitText(v[2]),
     txtName: t(v[5]) + ', ' + t(v[6]), txtGeda: xlDatumText(v[7]),
     txtPAdresse1: t(v[8]), txtPAdresse2: t(v[9]),
-    txtKm: teil('KM'), txtKmFahrstrecke: teil('KM').replace(',', '.'), txtBetrag: betrag,
+    txtKm: kmU, txtKmFahrstrecke: kmU.replace(',', '.'), txtBetrag: betrag,
     txtDatum: xlDatumText(v[17]) || heuteText()
   };
   // Fix 03.12.2026: die Dokumentation (Fotos) beim Bearbeiten wieder zuordnen -- ueber DOKU: in Spalte U, den lokalen Fall
@@ -27122,7 +27129,7 @@ function querStartAnordnen(){
 function briefVorschauHtml(art, w, auswahlIn, manuellerModus){
   const v = (k)=> htmlEsc(w[k] || '');
   const katalog = art==='ls' ? POSITIONEN_LS : POSITIONEN_PT, alle = allePositionenFlach(katalog);
-  const kmF = w.txtKmFahrstrecke || '', kmL = w.txtKmLuftlinie || '';
+  const kmF = reiseKmGespeichert(w, auswahlIn), kmL = w.txtKmLuftlinie || '';
   let auswahl = auswahlIn, vorschlag = false;
   if(!auswahl){ try{ auswahl = automatischeAuswahl(katalog, w.txtDatumExcel || '', w.txtZeitLS || '', kmF, kmL, manuellerModus); vorschlag = true; }catch(_){ auswahl = null; } }
   const zeilen = []; let summe = 0;
@@ -32346,6 +32353,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   // Mehrfach-Diagnosen (nur PT) -- analog zu gDiagnosen am PC: je Eintrag
   // {text:"Beschreibung [Code]", flags:"" / "G" / "V" / "GV"}.
   let diagnosen = Array.isArray(werte.diagnosen) ? werte.diagnosen.map(d=>({...d})) : [];
+  { const k = reiseKmGespeichert(werte, positionenAuswahl); if(k) werte.txtKmFahrstrecke = k; }
 
   const ctx = {
     setValue(name, val){ const el=document.getElementById(name); if(el) el.value = val; },
@@ -33281,14 +33289,13 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     }
     labelEl.textContent = label;
     // Bei der Reiseentschaedigung wird fuer die 0,26-EUR/km-Zeile immer auf
-    // den naechsten vollen km aufgerundet (siehe reiseGesamtBetrag, analog
-    // PC) -- damit die Anzeige hier nicht von dem tatsaechlich abgerechneten
+    // volle km abgerundet (siehe reiseGesamtBetrag) -- damit die Anzeige hier nicht von dem tatsaechlich abgerechneten
     // Wert abweicht, wird sie in diesem Fall genauso gerundet dargestellt.
     // Die eigentliche Rechengrundlage (txtKmFahrstrecke, ungerundet) bleibt
     // dabei unveraendert -- es aendert sich nur diese Anzeige. Beim Wegegeld
     // (Luftlinie-Fall) bleibt weiterhin die genaue Kommazahl stehen, da dort
     // keine km-abhaengige EUR-Berechnung erfolgt.
-    kmEl.value = (wert===null) ? '' : (istFahrstrecke ? String(Math.ceil(wert)) : wert.toFixed(1));
+    kmEl.value = (wert===null) ? '' : (istFahrstrecke ? String(Math.floor(wert)) : wert.toFixed(1));
   }
 
   // Wie am PC (AutoAktualisierenLive): sobald km, Uhrzeit oder Datum sich
