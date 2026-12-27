@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="be543244a66d"
+CODE_STAND="1fb02aadbc74"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -3725,6 +3725,16 @@ function erstelleKern(deps) {
     { id: 'ruecksicherung', titel: 'Rücksicherung üben', text: 'Notfallpaket probeweise zurückspielen. Läuft in einer eigenen Tabelle, echte Daten bleiben unberührt.', url: '' },
     { id: 'ausgelagert', titel: 'Ausgelagerter Schlüssel', text: 'Seit der letzten Kontrolle ein neues Konto angelegt? Dann dort auch den ausgelagerten Schlüssel eintragen.', url: '' }
   ];
+  // Vierteljährlicher Punkt (Wunsch 27.12.2026): Wegepauschalen auf den KV-Seiten nachsehen, fällig ab 1. Februar, Mai, August und
+  // November. Eigener Rhythmus: zählt nicht für die monatliche Runde, sein Datum (_kv) übersteht deren Abschluss.
+  const KV_PUNKT = { id: 'kv-quellen', titel: 'Wegepauschalen der KVen', text: 'Vierteljährlich (Februar, Mai, August, November): Seiten in der Karte „Wegepauschalen je KV“ öffnen und den Stand vergleichen.', url: '' };
+  const KV_START = '2026-12-27T00:00:00.000Z';   // erster vollständiger Abgleich
+  function kvStand(k) {
+    const j = new Date(jetzt()), termine = [];
+    for (const jahr of [j.getUTCFullYear() - 1, j.getUTCFullYear(), j.getUTCFullYear() + 1]) for (const m of [1, 4, 7, 10]) termine.push(new Date(Date.UTC(jahr, m, 1)).toISOString());
+    const nun = j.toISOString(), seit = termine.filter((t) => t <= nun).pop(), letzte = k.punkte._kv || KV_START, faellig = letzte < seit;
+    return { faellig, letzte, seit, naechste: termine.find((t) => t > nun), zeigen: faellig || (!!k.punkte._kv && jetzt() - Date.parse(k.punkte._kv) < KONTROLLE_TAGE * 864e5) };
+  }
   async function kontrolleLesen() {
     const e = (await speicher().partition('kontrolle')).find((x) => x.rowKey === 'aktuell') || null;
     let punkte = {}; try { punkte = JSON.parse((e && e.inhalt) || '{}') || {}; } catch (_) {}
@@ -3745,25 +3755,33 @@ function erstelleKern(deps) {
     const k = await kontrolleLesen();
     if (d.punkt !== undefined) {
       const id = String(d.punkt || '');
-      if (!KONTROLLE.some((p) => p.id === id)) return { ok: false, message: 'Unbekannter Punkt.' };
-      if (d.an) k.punkte[id] = new Date(jetzt()).toISOString(); else delete k.punkte[id];
-      if (KONTROLLE.every((p) => k.punkte[p.id])) {
+      if (id !== KV_PUNKT.id && !KONTROLLE.some((p) => p.id === id)) return { ok: false, message: 'Unbekannter Punkt.' };
+      if (id === KV_PUNKT.id) {
+        if (d.an) { if (kvStand(k).faellig) { k.punkte._kvVor = k.punkte._kv || ''; k.punkte._kv = new Date(jetzt()).toISOString(); } }
+        else if (k.punkte._kv) { if (k.punkte._kvVor) k.punkte._kv = k.punkte._kvVor; else delete k.punkte._kv; delete k.punkte._kvVor; }
+      } else if (d.an) k.punkte[id] = new Date(jetzt()).toISOString(); else delete k.punkte[id];
+      if (id !== KV_PUNKT.id && KONTROLLE.every((p) => k.punkte[p.id])) {
         const zeit = new Date(jetzt()).toISOString();
         await speicher().anlegen({ partitionKey: 'kontrolle', rowKey: 'v-' + zeit.replace(/[^0-9]/g, ''), art: 'kontrolle', betrag: 0, zeit, inhalt: JSON.stringify(k.punkte), seiten: 0, ref: '', status: 'ok', test: false });
-        k.letzte = zeit; k.punkte = {}; k.erinnert = '';
+        k.letzte = zeit; k.punkte = Object.fromEntries(Object.entries(k.punkte).filter(([n]) => n[0] === '_')); k.erinnert = '';
         await kontrolleSchreiben(k);
         await betreiberMelden('Monatliche Sicherheitskontrolle abgeschlossen', log);
       } else await kontrolleSchreiben(k);
     }
     const verlauf = (await speicher().partition('kontrolle')).filter((e) => /^v-/.test(e.rowKey)).map((e) => e.zeit).sort().reverse().slice(0, 24);
-    return Object.assign({ ok: true, punkte: KONTROLLE.map((p) => Object.assign({}, p, { erledigt: k.punkte[p.id] || '' })), verlauf }, kontrolleStand(k));
+    return Object.assign({ ok: true, punkte: KONTROLLE.map((p) => Object.assign({}, p, { erledigt: k.punkte[p.id] || '' })), verlauf, quartal: Object.assign({}, KV_PUNKT, kvStand(k)) }, kontrolleStand(k));
   }
   // taeglich: am Tag der Faelligkeit einmal an die Betreiber-Geraete melden
   async function kontrolleErinnern(log) {
     if (!speicherAn()) return false;
-    const k = await kontrolleLesen(); if (!k.da || !k.letzte) return false;   // erst nach der ersten Runde
-    const st = kontrolleStand(k); if (!st.faellig) return false;
-    const stufe = st.stufe; if (k.erinnert === stufe) return false;   // je Stufe (30 und 45 Tage) einmal
+    const k = await kontrolleLesen(), kv = kvStand(k); let kvNeu = false;
+    if (kv.faellig && k.punkte._kvErinnert !== kv.seit) {   // je Vierteljahr einmal
+      k.punkte._kvErinnert = kv.seit; await kontrolleSchreiben(k); k.da = true; kvNeu = true;
+      await pushAnAlle('DienstDoc: Wegepauschalen prüfen', 'Neues Vierteljahr: Stand auf den KV-Seiten vergleichen. Links: Statistik › Wartung.', log || (() => {}));
+    }
+    if (!k.da || !k.letzte) return kvNeu;   // Monatskontrolle erst nach der ersten Runde
+    const st = kontrolleStand(k); if (!st.faellig) return kvNeu;
+    const stufe = st.stufe; if (k.erinnert === stufe) return kvNeu;   // je Stufe (30 und 45 Tage) einmal
     k.erinnert = stufe; await kontrolleSchreiben(k);
     await pushAnAlle('DienstDoc: Sicherheitskontrolle fällig', 'Die letzte ist ' + st.tage + ' Tage her. Checkliste: Statistik › Wartung.', log || (() => {}));
     return true;
@@ -4195,7 +4213,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'be543244a66d' };
+module.exports = { code: '1fb02aadbc74' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
