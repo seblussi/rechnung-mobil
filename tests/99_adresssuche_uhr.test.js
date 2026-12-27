@@ -1,4 +1,4 @@
-// 25.12.2026 (gemeldet von einem Tester): Bei einer Störung der Adresssuche stand „Adresse nicht gefunden“; Uhrzeit wieder per Drehrad
+// 25.12.2026 (gemeldet von einem Tester): Bei einer Störung der Adresssuche stand „Adresse nicht gefunden“; Uhrzeit mit der Uhr des Geräts
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
@@ -21,20 +21,9 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Wirklich kein Treffer: „Adresse nicht gefunden“ bleibt', /^Adresse nicht gefunden/.test(r.nichts.fehler), r.nichts);
   pr('Hausnummer unbekannt: rechnet ab der Straße und sagt es; Straße unbekannt: nie ab der Ortsmitte', /ab der Straße/.test(r.ohneNr.ziel.hinweis) && r.fragen === 'Teststraße, 77652 Offenburg' && /^Adresse nicht gefunden/.test(r.nurOrt.fehler) && /gestört/.test(r.offOrt.fehler), r);
   pr('Kartendienst aus: Schätzung aus der Offline-Karte; kurzer Aussetzer wird wiederholt', /Offline-Karte geschätzt/.test(r.offline.ziel.hinweis) && r.zweiter.ziel && !r.zweiter.ziel.hinweis, r);
-  // Drehrad
-  await p.evaluate(()=>{ window.zeitRadPassend = ()=> true; LS.set('live_dienst', null); ansichtGkv(); }); await p.waitForTimeout(900);
-  await p.evaluate(()=>{ const t = document.getElementById('gkvZeitText'); t.value = '1945'; t.dispatchEvent(new Event('blur')); });
-  await p.evaluate(()=> document.querySelector('.dz-feld[data-dztyp=zeit] .dz-symbol').click()); await p.waitForTimeout(400);
-  const a = await p.evaluate(()=> [...document.querySelectorAll('.zr-rad')].map((x)=> x.querySelector('.an').textContent).join(':'));
-  if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/zeitrad.png' });
-  await p.evaluate(()=>{ document.getElementById('zrStd').scrollTop = 7 * 46; document.getElementById('zrMin').scrollTop = 5 * 46; }); await p.waitForTimeout(400);
-  await p.click('#zrOk'); await p.waitForTimeout(300);
-  const b = await p.evaluate(()=> ({ text: document.getElementById('gkvZeitText').value, nativ: document.getElementById('gkvZeit').value, info: document.getElementById('gkvZeitInfo').textContent, weg: !document.querySelector('.zr-overlay') }));
-  pr('Uhr-Symbol öffnet das Drehrad mit der eingetragenen Zeit, „Übernehmen“ trägt ein', a === '19:45' && b.text === '07:05' && b.nativ === '07:05' && b.weg, { a, b });
-  await p.evaluate(()=> document.querySelector('.dz-feld[data-dztyp=zeit] .dz-symbol').click()); await p.waitForTimeout(300); await p.click('.zr-overlay .nfp-zu'); await p.waitForTimeout(200);
-  const c = await p.evaluate(()=> ({ text: document.getElementById('gkvZeitText').value, weg: !document.querySelector('.zr-overlay') })); pr('„Abbrechen“ lässt die Zeit unverändert', c.text === '07:05' && c.weg, c);
-  await p.evaluate(()=>{ ansichtMaske('ls'); }); await p.waitForTimeout(1200);
-  await p.evaluate(()=> document.querySelector('.dz-feld:has(#txtZeitLS) .dz-symbol').click()); await p.waitForTimeout(300);
-  await p.evaluate(()=>{ document.getElementById('zrStd').scrollTop = 20 * 46; document.getElementById('zrMin').scrollTop = 30 * 46; }); await p.waitForTimeout(400); await p.click('#zrOk'); await p.waitForTimeout(300);
-  const e = await p.evaluate(()=> document.getElementById('txtZeitLS').value); pr('Auch in der Leichenschau', e === '20:30', e);
+  // Wunsch 27.12.2026: wieder die Uhr des Geraets statt des Scroll-Rads, auch am Handy (Touch)
+  const u = await p.evaluate(async ()=>{ const alt = window.matchMedia; window.matchMedia = (q)=> /coarse/.test(q) ? { matches: true, addEventListener(){}, addListener(){} } : alt.call(window, q); LS.set('live_dienst', null); ansichtGkv(); await new Promise((ok)=> setTimeout(ok, 900));
+    const n = document.getElementById('gkvZeit'); let auf = 0; n.showPicker = ()=>{ auf++; }; document.querySelector('.dz-feld[data-dztyp=zeit] .dz-symbol').click(); await new Promise((ok)=> setTimeout(ok, 300));
+    const rad = !!document.querySelector('.zr-overlay, .zr-rad'); n.value = '07:05'; n.dispatchEvent(new Event('change', { bubbles: true })); window.matchMedia = alt; return { auf, rad, typ: n.type, text: document.getElementById('gkvZeitText').value }; });
+  pr('Uhr-Symbol öffnet die Uhr des Geräts, kein Scroll-Rad; die Auswahl landet im Feld', u.auf === 1 && !u.rad && u.typ === 'time' && u.text === '07:05', u);
 };
