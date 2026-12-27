@@ -1545,11 +1545,12 @@ function erstelleKern(deps) {
     };
     const zahl = (x) => { const n = Number(x); return Number.isFinite(n) ? n : NaN; };
     if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/search') {
-      const p = new URLSearchParams({ 'api-version': '2025-01-01', top: String(Math.min(10, Math.max(1, +q.get('limit') || 1))) });
+      // Azure Maps erlaubt neben „query“ nur top, bbox, coordinates und view; ein zusaetzliches countryRegion ergibt 400 (gemeldet 27.12.2026).
+      // Das Land steht deshalb im Suchtext, und Treffer aus anderen Laendern (Elsass) fallen danach heraus.
+      const anzahl = Math.min(10, Math.max(1, +q.get('limit') || 1)), cc = String(q.get('countrycodes') || '').toUpperCase().split(',').filter(Boolean);
+      const p = new URLSearchParams({ 'api-version': '2025-01-01', top: String(cc.length ? Math.max(5, anzahl) : anzahl) });
       if (q.get('postalcode')) { p.set('postalCode', q.get('postalcode').slice(0, 10)); p.set('countryRegion', 'DE'); }
-      else p.set('query', String(q.get('q') || '').slice(0, 200));
-      const cc = String(q.get('countrycodes') || '').split(',').filter(Boolean);
-      if (cc.length === 1) p.set('countryRegion', cc[0].toUpperCase());
+      else { const t = String(q.get('q') || '').slice(0, 200); p.set('query', cc.length === 1 && cc[0] === 'DE' && !/deutschland|germany/i.test(t) ? t + ', Deutschland' : t); }
       const vb = String(q.get('viewbox') || '').split(',').map(zahl);
       if (vb.length === 4 && vb.every(Number.isFinite)) {
         const [x1, y1, x2, y2] = vb;
@@ -1557,7 +1558,7 @@ function erstelleKern(deps) {
         else p.set('coordinates', ((x1 + x2) / 2).toFixed(5) + ',' + ((y1 + y2) / 2).toFixed(5));
       }
       const j = await hol('/geocode?' + p.toString());
-      return { status: 200, tx: { suche: 1 }, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse) };
+      return { status: 200, tx: { suche: 1 }, body: (j.features || []).filter((f) => f.geometry && Array.isArray(f.geometry.coordinates)).map(geoAdresse).filter((a) => !cc.length || !a.address.country_code || cc.includes(a.address.country_code.toUpperCase())).slice(0, anzahl) };
     }
     if (u.hostname === 'nominatim.openstreetmap.org' && u.pathname === '/reverse') {
       const lat = zahl(q.get('lat')), lon = zahl(q.get('lon'));

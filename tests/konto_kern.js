@@ -42,7 +42,12 @@ function azureMapsMock(url, opt){
   if(mapsAus) return an(mapsAus, { error: { code: 'x' } });
   const f = (lon, lat, extra)=> ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: Object.assign({ type: 'Address', confidence: 'High',
     address: { streetName: 'Hauptstraße', streetNumber: '5', postalCode: '77652', locality: 'Offenburg', neighborhood: 'Innenstadt', adminDistricts: [{ name: 'Baden-Württemberg' }, { name: 'Ortenaukreis' }], countryRegion: { ISO: 'DE', name: 'Deutschland' }, formattedAddress: 'Hauptstraße 5, 77652 Offenburg' } }, extra || {}) });
-  if(/\/geocode\?/.test(url)) return an(200, { type: 'FeatureCollection', features: [f(7.9407, 48.4723)] });
+  if(/\/geocode\?/.test(url)){
+    // wie Microsoft: neben query sind nur diese Angaben erlaubt, sonst 400 (27.12.2026)
+    const n = [...new URL(url).searchParams.keys()]; if(n.includes('query') && n.some((x)=> !['api-version', 'query', 'top', 'bbox', 'coordinates', 'view'].includes(x))) return an(400, { error: { code: 'BadRequest' } });
+    const fr = f(7.75, 48.58); fr.properties.address = { locality: 'Straßburg', countryRegion: { ISO: 'FR', name: 'Frankreich' } };
+    return an(200, { type: 'FeatureCollection', features: /Deutschland/.test(new URL(url).searchParams.get('query') || '') ? [fr, f(7.9407, 48.4723)] : [f(7.9407, 48.4723)] });
+  }
   if(/\/reverseGeocode\?/.test(url)) return an(200, { type: 'FeatureCollection', features: [f(7.9401, 48.4720)] });
   if(/\/route\/directions\/json\?/.test(url)){
     const r = (m, s)=> ({ summary: { lengthInMeters: m, travelTimeInSeconds: s }, legs: [{ summary: { lengthInMeters: m, travelTimeInSeconds: s }, points: [{ latitude: 48.47, longitude: 7.94 }, { latitude: 48.50, longitude: 7.90 }] }] });
@@ -1250,7 +1255,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const a0 = g.j[0] || {};
     pr('Geo: Suche -> Azure Maps EU (geocode), Nominatim-Format zurück', g.status === 200 && a0.lat === '48.4723' && a0.lon === '7.9407' && a0.address.road === 'Hauptstraße' && a0.address.house_number === '5' && a0.address.postcode === '77652' && a0.address.city === 'Offenburg' && a0.address.country_code === 'de' && /Offenburg/.test(a0.display_name), g.j);
     const au = g.an[0] || {};
-    pr('Geo: Anfrage geht an eu.atlas.microsoft.com, Schlüssel im Kopf, nicht in der Adresse; Ausschnitt als bbox, Land DE', /^https:\/\/eu\.atlas\.microsoft\.com\/geocode\?/.test(au.url) && au.opt.headers['subscription-key'] === 'maps-geheim' && !/maps-geheim/.test(au.url) && /bbox=7\.5%2C48\.2%2C8\.3%2C48\.8/.test(au.url) && /countryRegion=DE/.test(au.url), au.url);
+    pr('Geo: Anfrage geht an eu.atlas.microsoft.com, Schlüssel im Kopf, nicht in der Adresse; Ausschnitt als bbox, Land im Suchtext (countryRegion neben query lehnt Microsoft mit 400 ab), Treffer aus Frankreich fällt weg', /^https:\/\/eu\.atlas\.microsoft\.com\/geocode\?/.test(au.url) && au.opt.headers['subscription-key'] === 'maps-geheim' && !/maps-geheim/.test(au.url) && /bbox=7\.5%2C48\.2%2C8\.3%2C48\.8/.test(au.url) && !/countryRegion/.test(au.url) && /Deutschland$/.test(new URL(au.url).searchParams.get('query')) && g.j.length === 1, au.url);
     g = await geo('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&country=Germany&postalcode=77652');
     pr('Geo: PLZ-Suche -> postalCode + DE', /postalCode=77652/.test(g.an[0].url) && /countryRegion=DE/.test(g.an[0].url) && g.j[0].address.postcode === '77652');
     g = await geo('https://nominatim.openstreetmap.org/reverse?format=json&lat=48.472000&lon=7.940100&zoom=18&addressdetails=1');
