@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-bAkT7+AdeMwMNOjqj2DNaLoLl01YnMSVNds5JfVYk4M=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-NobKJ+Vs7uVHpKGh1YJaOBuduxF/UsI95or6Q9eWkdU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -1061,10 +1061,33 @@ try{
   .gkv-zeile{display:flex; gap:10px;}
   .pt-dz-zeile{display:flex; gap:10px;} .pt-dz-zeile .feld.dz-jetzt-feld{flex:0 0 auto;} .dz-jetzt-abstand{display:block; font-size:12.5px; margin-bottom:3px;} .pt-dz-zeile .dz-jetzt{min-height:0 !important; height:39px !important; padding:0 6px !important; margin:0 !important; width:auto; font-size:15px;} .pt-dz-zeile:has(.dz-jetzt) > .feld:first-child{flex:1.45 1 0;}
   .dz-feld{position:relative; display:flex; align-items:stretch; border:1px solid var(--rand); border-radius:8px; background:var(--karte); overflow:hidden;}
-  .dz-feld:focus-within{border-color:var(--akzent, #2c3e50);} .dz-feld:has(.pflichtfeld-fehlt){border:2px solid var(--warnung-rand, #e8a33d);}
+  /* Wunsch 27.12.2026: kein Trennstrich, im Fokus wird wie bei allen Feldern das ganze Feld umrandet */
+  .dz-feld:focus-within{outline:2px solid var(--ls-farbe); outline-offset:0;} .maske.pt .dz-feld:focus-within{outline-color:var(--pt-farbe);} .dz-feld:has(.pflichtfeld-fehlt){border:2px solid var(--warnung-rand, #e8a33d);}
+  .feld .dz-feld > input[type=text]:focus, .dz-feld > input[type=text]:focus-visible{outline:0 !important; border:0 !important;}
   .dz-feld > input[type=text]{flex:1 1 auto; min-width:0; border:0 !important; outline:0; box-shadow:none !important; margin:0 !important; background:transparent !important; border-radius:0 !important;}
-  .dz-strich{flex:0 0 1px; background:var(--rand); margin:7px 0;}
   .dz-symbol{flex:0 0 42px; display:flex; align-items:center; justify-content:center; border:0; background:none; padding:0; margin:0; cursor:pointer; color:var(--text);}
+  /* Uhr und Kalender der App (Wunsch 27.12.2026): in Web und APK gleich -- die Fenster von Android sehen je nach Umgebung verschieden aus */
+  .dzw{position:fixed; inset:0; z-index:5000; display:flex; align-items:center; justify-content:center; padding:12px; background:rgba(0,0,0,.6);}
+  .dzw-karte{width:min(92vw, 330px); max-height:96vh; overflow:auto; background:var(--karte); color:var(--text); border-radius:22px; box-shadow:0 12px 40px rgba(0,0,0,.45); user-select:none; -webkit-user-select:none;}
+  .dzw-karte button{width:auto; min-height:0; margin:0; border:0; background:none; color:var(--text); font:inherit; box-shadow:none; cursor:pointer;}
+  .dzw-kopf{display:flex; justify-content:center; align-items:center; padding:14px; background:color-mix(in srgb, var(--text) 9%, var(--karte)); font-size:56px; line-height:1; font-variant-numeric:tabular-nums;}
+  .dzw-karte .dzw-kopf button{padding:4px; font-size:56px; line-height:1; opacity:.5;} .dzw-karte .dzw-kopf button.an{opacity:1;}
+  .dzw-blatt{display:block; width:min(76vw, 264px); margin:16px auto 6px; touch-action:none; cursor:pointer;}
+  .dzw-blatt text{fill:var(--text); text-anchor:middle; dominant-baseline:central; font-size:17px; pointer-events:none;} .dzw-blatt text.innen{font-size:13px; opacity:.75;}
+  .dzw-blatt .platte{fill:color-mix(in srgb, var(--text) 9%, var(--karte));} .dzw-blatt .zeiger{stroke:var(--dzw); stroke-width:2;} .dzw-blatt .knopf{fill:var(--dzw);} .dzw-blatt text.an{fill:var(--dzw-t); opacity:1; font-weight:600;}
+  .dzw{--dzw:#2f6fdb; --dzw-t:#fff;} html.dunkel .dzw, body.dunkel .dzw, [data-theme="dark"] .dzw{--dzw:#93b7ff; --dzw-t:#12305f;}
+  .dzw-fuss{display:flex; justify-content:space-between; align-items:center; padding:2px 14px 14px;} .dzw-stapel{display:flex; flex-direction:column; align-items:flex-end; margin-left:auto;}
+  .dzw-karte .dzw-fuss button{min-height:46px; padding:0 12px; font-size:16px; font-weight:600; color:var(--dzw);} .dzw-karte .dzw-tast svg{width:28px; height:28px; fill:none; stroke:var(--text); stroke-width:1.6; stroke-linecap:round;}
+  .dzw-karte.kal{width:min(94vw, 380px); padding:18px 16px 8px;} .dzw-klein{font-size:13px; color:var(--text-schwach);} .dzw-gross{font-size:30px; margin:10px 0 14px;}
+  .dzw-monat{display:flex; align-items:center; gap:4px; margin-bottom:4px;} .dzw-karte .dzw-monat button{height:44px; min-width:44px; padding:0 8px; font-size:16px; font-weight:600;} .dzw-monat [data-w="jahr"]{margin-right:auto;} .dzw-karte .dzw-monat [data-w^="m"]{font-size:26px; line-height:1;}
+  .dzw-tage{display:grid; grid-template-columns:repeat(7, 1fr); text-align:center;} .dzw-tage span{padding:8px 0; font-size:13px; color:var(--text-schwach);}
+  .dzw-karte .dzw-tage button{aspect-ratio:1; max-height:48px; width:100%; max-width:48px; justify-self:center; padding:0; border-radius:50%; font-size:16px;} .dzw-karte .dzw-tage button.heute{box-shadow:inset 0 0 0 1.5px var(--dzw);} .dzw-karte :is(.dzw-tage, .dzw-jahre) button.an{background:var(--dzw); color:var(--dzw-t); font-weight:700;} .dzw-karte .dzw-tage button:disabled{opacity:.3;}
+  .dzw-tage, .dzw-jahre{min-height:min(84vw, 334px); align-content:start;} .dzw-jahre{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; max-height:334px; overflow:auto;} .dzw-karte .dzw-jahre button{height:46px; border-radius:23px; font-size:16px;}
+  .dzw-karte.kal .dzw-fuss{padding:0;} .dzw-karte.kal .dzw-ok{display:flex; margin-left:auto;}
+  /* Tastatur offen: Menueleiste weg, die Leiste mit „Speichern/Aktualisieren“ steht direkt ueber der Tastatur */
+  body.tastatur-offen{--ds-leiste-h:var(--tast-h, 0px) !important;} body.tastatur-offen #dsGlobalNav{display:none !important;}
+  body.tastatur-offen .gkv-summe-leiste{padding-top:6px !important; padding-bottom:6px !important;} body.tastatur-offen .gkv-summe-leiste small{display:none;} body.tastatur-offen .gkv-summe-leiste .btn-primaer{min-height:46px !important; height:46px; padding:0 18px !important;}
+  .tast-nav{display:none; gap:6px;} body.tastatur-offen .tast-nav{display:flex;} .tast-nav button{width:46px; height:46px; min-height:0; margin:0; padding:0; border:1px solid var(--rand); border-radius:12px; background:var(--karte); color:var(--text); display:flex; align-items:center; justify-content:center;} .tast-nav svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
   .dz-symbol svg{width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round;}
   .dz-native{position:absolute; right:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0; margin:0;} .pt-dz-zeile .feld{flex:1 1 0; min-width:0;} .pt-dz-zeile input{width:100%; box-sizing:border-box;}
   .feld.pt-dz-quelle{margin-bottom:0;} .feld.pt-dz-quelle .warnhinweis:empty{display:none;}
@@ -2777,6 +2800,7 @@ try{
   .dg-leiste .dg-titel{flex:1; min-width:0; font-size:14px; opacity:.8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .dg-k{border:0; border-radius:10px; background:rgba(255,255,255,.14); color:#fff; font:inherit; font-size:14px; font-weight:600; min-width:42px; height:40px; padding:0 12px; cursor:pointer;}
   .dg-k.dg-gruen{background:#2e7d32;}
+  .dg-k.dg-zurueck{display:inline-flex; align-items:center; justify-content:center; padding:0; width:42px;} .dg-k.dg-zurueck[hidden]{display:none;} .dg-k.dg-zurueck svg{width:24px; height:24px; fill:none; stroke:#fff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
   .fb-offline{margin:6px 0 8px; padding:8px 12px; border-radius:10px; background:var(--warn-bg, #fff4e0); color:var(--warn-text, #8a5a00); font-size:13px;}
   .gv-nach{cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px;}
   .dg-k.dg-haken{width:48px; padding:0; display:inline-flex; align-items:center; justify-content:center;} .dg-k.dg-haken svg{width:24px; height:24px; fill:none; stroke:#fff; stroke-width:3; stroke-linecap:round; stroke-linejoin:round;}   /* Wunsch 10.12.2026: gruener Haken statt „Übernehmen“ */
@@ -4890,9 +4914,12 @@ function dienstWahlLabel(d){
 // Vorbelegung neuer Faelle: der laufende (oder gleich beginnende) Dienst
 // Wunsch 12.12.2026: Wer WAEHREND des Dienstes erfasst, bekommt Datum und Uhrzeit vorausgefuellt (jetzt liegt im
 // laufenden Dienst, ohne die Stunde Spielraum der Dienst-Auswahl). Beim Nachtragen danach bleiben die Felder leer.
-function jetztImDienst(){
-  try{ const d = liveDienstLaden(); if(!d) return false; const fe = liveDienstFenster(d), t = Date.now();
-    return !!(fe && t >= fe.von.getTime() && t <= fe.bis.getTime()); }catch(_){ return false; }
+function jetztImDienst(){ return !!dienstZeitVorgabe(); }
+// Wunsch 27.12.2026: bis 60 min nach Dienstende noch vorausfuellen -- dann mit der letzten Dienstminute (22:59 bei „16–23“), damit der Fall
+// im Dienst und beim richtigen Tarif landet; die genaue Zeit traegt man selbst nach
+function dienstZeitVorgabe(){
+  try{ const d = liveDienstLaden(); if(!d) return null; const fe = liveDienstFenster(d), t = Date.now(); if(!fe || t < fe.von.getTime()) return null;
+    const ende = fe.bis.getTime(); return t <= ende ? new Date(t) : t <= ende + 3600000 ? new Date(ende - 60000) : null; }catch(_){ return null; }
 }
 function dienstWahlVorschlag(){
   try{
@@ -6672,6 +6699,23 @@ function sterbezeitAusFreitextErmitteln(volltext){
   if(fallback) return {zeit:fallback[1].padStart(2,'0')+':'+fallback[2], quelle:'"leblos aufgefunden um..."'};
   return {zeit:'', quelle:''};
 }
+// Sterbedatum (Wunsch 27.12.2026): steht beim Schluesselwort ein Datum, gilt dieses; sonst aus der Uhrzeit abgeleitet -- liegt sie nach dem
+// Zeitpunkt der Leichenschau (bzw. nach jetzt), war es der Vortag (Dienst ueber Mitternacht).
+function sterbedatumErmitteln(text, zeit, bezug){
+  bezug = bezug && isFinite(bezug) ? bezug : new Date();
+  const tl = String(text || '').toLowerCase(), alsText = (d)=> String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+  for(const kw of STERBEZEIT_SCHLUESSELWOERTER){
+    const pos = tl.indexOf(kw); if(pos < 0) continue;
+    for(const m of text.substring(Math.max(0, pos - 40), pos + kw.length + 40).matchAll(/(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?!\d)/g)){
+      const j = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : bezug.getFullYear(), d = new Date(j, +m[2] - 1, +m[1]);
+      if(!m[3] && d > bezug) d.setFullYear(j - 1);
+      const alter = (bezug - d) / 86400000; if(d.getMonth() === +m[2] - 1 && alter >= 0 && alter < 60) return { datum: alsText(d), abgeleitet: false };   // kein Geburtsdatum
+    }
+  }
+  const z = /^(\d{1,2}):(\d{2})$/.exec(zeit || ''); if(!z) return null;
+  const d = new Date(bezug.getFullYear(), bezug.getMonth(), bezug.getDate(), +z[1], +z[2]); if(d > bezug) d.setDate(d.getDate() - 1);
+  return { datum: alsText(d), abgeleitet: true };
+}
 function feldAusNachrichtLesen(zeilen, praefix){
   for(const z of zeilen){
     const t = z.trim();
@@ -7183,7 +7227,10 @@ async function ausZwischenablageEinlesen(art, ctx){
     const erg = sterbezeitAusFreitextErmitteln(text);
     if(erg.zeit){
       ctx.setValue('txtTodeszeit', erg.zeit);
-      zwischenablageHinweisAnzeigen(erkanntText + ' Sterbezeitpunkt '+erg.zeit+' automatisch erkannt (Quelle: '+erg.quelle+').');
+      const wertVon = (id)=> (document.getElementById(id) || {}).value || '', nd = normalisiereDatum(wertVon('txtDatumExcel')), nz = nd && normalisiereZeit(wertVon('txtZeitLS') || '');
+      const bezug = nd ? alsDatum(nd) : null; if(bezug){ const m = /^(\d{2}):(\d{2})/.exec(nz || ''); bezug.setHours(m ? +m[1] : 23, m ? +m[2] : 59, 59); }
+      const sd = sterbedatumErmitteln(text, erg.zeit, bezug); if(sd) ctx.setValue('txtSterbedatum', sd.datum);
+      zwischenablageHinweisAnzeigen(erkanntText + ' Sterbezeitpunkt '+(sd ? sd.datum + ', ' : '')+erg.zeit+' automatisch erkannt (Quelle: '+erg.quelle+(sd && sd.abgeleitet ? '; Datum aus der Uhrzeit abgeleitet' : '')+').');
     } else {
       zwischenablageHinweisAnzeigen(erkanntText + ' Kein Sterbezeitpunkt im Text erkannt – bitte manuell eintragen.');
     }
@@ -9064,7 +9111,7 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     let bekannt = !hatOriginal || !!altStand, dreh = altStand ? (+altStand.dreh || 0) % 4 : 0, ausschnitt = (altStand && altStand.schnitt) || null, quelle = hatOriginal ? null : blob, arbeitet = false;
     let aktuell = blob, geaendert = false, url = URL.createObjectURL(blob);
     const w = document.createElement('div'); w.className = 'doku-gross'; w.setAttribute('role', 'dialog');
-    w.innerHTML = '<div class="dg-leiste"><button type="button" class="dg-k" data-dg="zu" aria-label="schließen">✕</button><span class="dg-titel">' + htmlEsc(titel || 'Foto') + '</span>' +
+    w.innerHTML = '<div class="dg-leiste"><button type="button" class="dg-k dg-zurueck" data-dg="zu" aria-label="zurück" title="Zurück"><svg class="pfeil-zurueck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M10.5 5.5L4 12l6.5 6.5"/></svg></button><span class="dg-titel">' + htmlEsc(titel || 'Foto') + '</span>' +
       '<button type="button" class="dg-k" data-dg="links" aria-label="nach links drehen" title="nach links drehen">⟲</button><button type="button" class="dg-k" data-dg="rechts" aria-label="nach rechts drehen" title="nach rechts drehen">⟳</button>' +
       '<button type="button" class="dg-k" data-dg="original" title="auf das Original zurücksetzen" disabled>↺ Original</button>' + '<button type="button" class="dg-k" data-dg="schnitt">Zuschneiden</button><button type="button" class="dg-k" data-dg="abbruch" hidden>Abbrechen</button><button type="button" class="dg-k dg-gruen dg-haken" data-dg="ok" aria-label="Zuschnitt übernehmen" title="Zuschnitt übernehmen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></button></div>' +
       '<div class="dg-buehne"><img alt=""></div><div class="dg-fuss">Zum Vergrößern zwei Finger spreizen oder doppelt tippen</div>' +
@@ -9554,6 +9601,7 @@ async function dokuOeffnen(fall){
     }catch(e){ appToastAnzeigen(e.message || String(e), 3000); return; }
     if(erg === 'original') f.zurueck = new Date().toISOString();
     f.oben = false; dokuSpeichernLokal(d); fotosZeichnen();
+    if(!neu) appToastAnzeigen(erg === 'original' ? 'Original wiederhergestellt.' : 'Foto gespeichert.', 1800);   // das X wirkte wie „verwerfen“ (27.12.2026)
   };
   const fotosNeu = async (dateien, kamera)=>{
     const vorher = d.fotos.length;
@@ -10472,7 +10520,9 @@ let gkvHerkunft = null;
 // Herkunft eines geoeffneten Falls (z. B. Fahrtenbuch): Zurueck/Speichern fuehren dorthin zurueck.
 // Wird von der naechsten Fall-Ansicht (GKV oder Maske) uebernommen und dabei geleert.
 let fallHerkunft = null;
-let maskeHerkunftAkt = null, maskeGeaendertFlag = false, maskeStartStand = null;
+let maskeHerkunftAkt = null, maskeGeaendertFlag = false, maskeStartStand = null, maskeBeruehrt = false, maskeAendPruefen = null;
+// Wunsch 27.12.2026: nachtraeglich von der App befuellte Felder sind keine Aenderung -- bis zur ersten echten Beruehrung zieht der Ausgangsstand mit
+['pointerdown', 'keydown'].forEach((n)=> document.addEventListener(n, (e)=>{ if(!e.isTrusted || maskeBeruehrt || !maskeAendPruefen) return; maskeAendPruefen.neuerStand(); maskeBeruehrt = true; }, true));
 function fallHerkunftNehmen(){ const h = fallHerkunft; fallHerkunft = null; return typeof h === 'function' ? h : null; }
 // Pseudo-Fall: Foerderung des Diensts = Pauschale (Stunden x Satz) minus GKV-Faelle im Dienst (+ Zuschlag 24.12./31.12.)
 function gkvPseudoFoerderung(f){
@@ -14972,17 +15022,19 @@ function betaInlineHinweis(container, text){
 }
 
 // Nach "Speichern" in der Maske (siehe Patch im Speichern-Knopf)
-async function betaNachSpeichern(art, idx){
+async function betaNachSpeichern(art, idx, zurueck){
+  // zurueck (Wunsch 27.12.2026): nach „Aktualisieren“ dorthin, wo man herkam, an dieselbe Stelle
+  const weiter = (neu)=> zurueck ? navZurueckAusfuehren(zurueck === true ? ()=> ansichtRechnungenGesamt(neu) : zurueck) : ansichtRechnungenGesamt(neu);
   const f = ladeFaelle(art)[idx];
   if(!f){ ansichtRechnungenGesamt(); return; }
-  if(ibanFehlt()){ appToastAnzeigen(LS.get('nur_doku', false) ? 'Gespeichert.' : 'Gespeichert (nur dokumentiert). Rechnungen sind erst verfügbar, wenn eine IBAN hinterlegt ist.', LS.get('nur_doku', false) ? 2000 : 5000); ansichtRechnungenGesamt('still'); return; }
+  if(ibanFehlt()){ appToastAnzeigen(LS.get('nur_doku', false) ? 'Gespeichert.' : 'Gespeichert (nur dokumentiert). Rechnungen sind erst verfügbar, wenn eine IBAN hinterlegt ist.', LS.get('nur_doku', false) ? 2000 : 5000); weiter('still'); return; }
   if(!navigator.onLine){
     appToastAnzeigen('Gespeichert – noch nicht hochgeladen (kein Internet). In „Rechnungen“ später „Hochladen“ klicken.', 4000);
-    ansichtRechnungenGesamt(!betaGesamtCache || !!betaGesamtCache.fehler);
+    weiter(!betaGesamtCache || !!betaGesamtCache.fehler);
     return;
   }
   await betaFaelleHochladen([{ ...f, art, idx }]);
-  ansichtRechnungenGesamt('still');
+  weiter('still');
 }
 
 // ---------- Die gemeinsame Liste ----------
@@ -21324,7 +21376,7 @@ function ansichtGkv(bearbeitenId, opt){
   const ausVerwaltung = gkvHerkunft === 'verwaltung'; gkvHerkunft = null;
   const herkunft = fallHerkunftNehmen();
   setzeTitel('GKV-Patient', herkunft || (ausVerwaltung ? ansichtGkvVerwaltung : ansichtStart));
-  const jetzt = new Date();
+  const jetzt = new Date(), dzVor = dienstZeitVorgabe();
   const alle = gkvFaelleLaden();
   let f = bearbeitenId ? alle.find(x=> x.id === bearbeitenId) : null;
   const sammel = !!((f && f.sammel) || (!f && opt.sammel));
@@ -21338,7 +21390,7 @@ function ansichtGkv(bearbeitenId, opt){
   const st = f ? { id: f.id, name: f.name, geb: f.geb || '', datum: f.datum, zeit: f.zeit, auswahl: JSON.parse(JSON.stringify(f.auswahl || {})), profil: f.profil || '', adresse: f.adresse || '', kmGeo: f.geo || null, dokuId: f.dokuId || null, dienst: f.dienst || '', weitereAdressen: (f.weitereAdressen || []).map(x=> ({ ...x })) }
     : ((sammel ? null : gkvEntwurf) || Object.assign({ id: '', name: sammel ? GKV_SAMMEL_NAME : '',
       // neue Faelle: Datum und Uhrzeit leer (Wunsch 03.12.2026) -- nur die Sammelerfassung braucht den Tag
-      datum: (sammel || jetztImDienst()) ? jetzt.getFullYear() + '-' + zz2(jetzt.getMonth() + 1) + '-' + zz2(jetzt.getDate()) : '', zeit: (sammel || jetztImDienst()) ? zz2(jetzt.getHours()) + ':' + zz2(jetzt.getMinutes()) : '', dienst: dienstWahlVorschlag() }, gkvStartAuswahl()));
+      datum: (sammel || dzVor) ? (dzVor || jetzt).getFullYear() + '-' + zz2((dzVor || jetzt).getMonth() + 1) + '-' + zz2((dzVor || jetzt).getDate()) : '', zeit: (sammel || dzVor) ? zz2((dzVor || jetzt).getHours()) + ':' + zz2((dzVor || jetzt).getMinutes()) : '', dienst: dienstWahlVorschlag() }, gkvStartAuswahl()));
   gkvEntwurf = (st.id || sammel) ? null : st;
   if(sammel){
     st.name = GKV_SAMMEL_NAME; delete st.auswahl.weg;
@@ -21365,9 +21417,9 @@ function ansichtGkv(bearbeitenId, opt){
       <button type="button" class="btn-primaer blass gkv-zwischenablage" id="gkvZwischenablage"${sammel ? ' style="display:none"' : ''}>Aus Zwischenablage einlesen</button>
       <div class="gkv-zeitinfo" id="gkvZwHinweis"></div>
       <div class="feld"${sammel ? ' style="display:none"' : ''}><label for="gkvName">Nachname, Vorname</label><input type="text" id="gkvName" autocomplete="off" value="${htmlEsc(st.name)}"></div>
-      <div class="feld"${sammel ? ' style="display:none"' : ''}><label for="gkvGeb">Geburtsdatum (TT.MM.JJJJ)</label><input type="text" id="gkvGeb" autocomplete="off" inputmode="numeric" maxlength="10" value="${htmlEsc(st.geb || '')}"></div>
+      <div class="feld"${sammel ? ' style="display:none"' : ''}><label for="gkvGeb">Geburtsdatum (TT.MM.JJJJ)</label><input type="text" id="gkvGeb" data-geb autocomplete="off" inputmode="numeric" maxlength="10" value="${htmlEsc(st.geb || '')}"></div>
       <div class="feld"><label for="gkvAdresse">Straße + Hausnummer</label><input type="text" id="gkvAdresse" autocomplete="off" value="${htmlEsc(gkvAdrTeile(st.adresse).strasse)}"></div>
-      <div class="feld"><label for="gkvPlzOrt">PLZ + Stadt</label><input type="text" id="gkvPlzOrt" autocomplete="off" enterkeyhint="search" value="${htmlEsc(gkvAdrTeile(st.adresse).plzOrt)}">
+      <div class="feld"><label for="gkvPlzOrt">PLZ + Stadt</label><input type="text" id="gkvPlzOrt" autocomplete="off" enterkeyhint="next" value="${htmlEsc(gkvAdrTeile(st.adresse).plzOrt)}">
         <div class="gkv-plz-info" id="gkvPlzInfo"></div></div>
       <div id="gkvWaListe"></div><button type="button" class="wa-knopf gkv-wa-knopf" id="gkvWaNeu"><b>+</b> Weitere Adresse (Angehörige, Betreuer …)</button>
       </div>
@@ -21739,10 +21791,11 @@ function ansichtGkv(bearbeitenId, opt){
     }
     else arr.push(eintrag);
     gkvFaelleSpeichern(arr);
+    const warBestehend = i >= 0;
     st.id = eintrag.id;   // ein weiterer Klick aktualisiert denselben Fall statt einen neuen anzulegen
     gkvEntwurfVerwerfen();
     gkvSpeichertGerade = true; const kn = el('gkvSpeichern'); if(kn) kn.disabled = true;
-    try{ await gkvEintragen(eintrag.id); }
+    try{ await gkvEintragen(eintrag.id, warBestehend && !sammel); }
     finally{ gkvSpeichertGerade = false; const kn2 = el('gkvSpeichern'); if(kn2 && document.body.contains(kn2)) kn2.disabled = false; }
     if(gkvAendBasis) gkvAendBasis();
   };
@@ -21764,7 +21817,7 @@ function ansichtGkv(bearbeitenId, opt){
     setTimeout(()=>{ basis = zustand(); pruefen(); }, 400);
     gkvAendBasis = ()=>{ basis = zustand(); pruefen(); };
   }
-  async function gkvEintragen(id){
+  async function gkvEintragen(id, schliessen){
     const arr = gkvFaelleLaden(), x = arr.find(y=> y.id === id);
     if(!x) return;
     if(msGraphStatus !== 'angemeldet'){
@@ -21791,6 +21844,8 @@ function ansichtGkv(bearbeitenId, opt){
       if(!r.uebersprungen){ 
         // Wunsch 27.12.2026: kein leeres neues Formular mehr nach einem Einzelfall -- der gespeicherte Patient bleibt offen (Zurueck fuehrt dorthin, wo man
         // herkam). Direkt weitererfassen geht nur in der Sammelerfassung (dieselbe bleibt zum Weiterzaehlen offen).
+        // Aktualisieren schliesst den Fall: zurueck dorthin, wo man herkam, an dieselbe Stelle
+        if(schliessen){ navZurueckAusfuehren(herkunft || (ausVerwaltung ? ansichtGkvVerwaltung : ansichtStart)); appToastAnzeigen('Aktualisiert. ' + text, 3000); return; }
         fallHerkunft = herkunft; gkvHerkunft = ausVerwaltung ? 'verwaltung' : null;
         ansichtGkv(x.id); setTimeout(()=>{ const mm = document.getElementById('gkvMeldung'); if(mm) mm.innerHTML = '<div class="gkv-ok">' + htmlEsc(text) + '</div>'; }, 0); return; }
     }catch(err){
@@ -27027,7 +27082,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v733';
+const APP_VERSION = 'v734';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -32393,7 +32448,8 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   // zurückführen statt immer auf die Startseite. Bei einer neu angelegten
   // Rechnung (kein korrekturIdx, ueber die Kacheln Leichenschau/Privat-
   // rechnung gestartet) bleibt es bei der Startseite.
-  if(!vorbelegt){ maskeHerkunftAkt = fallHerkunftNehmen(); maskeGeaendertFlag = false; maskeStartStand = null; }
+  if(!vorbelegt){ maskeHerkunftAkt = fallHerkunftNehmen() || (korrekturIdx !== undefined && aktuelleAnsichtIstHauptbildschirm ? ()=> ansichtStart() : null); maskeGeaendertFlag = false; maskeStartStand = null; maskeBeruehrt = false; }
+  maskeAendPruefen = null;
   const herkunftFall = maskeHerkunftAkt;
   const ruecksprungZiel = herkunftFall || (betaMaskeHerkunft==='gesamt' ? ()=> ansichtRechnungenGesamt() : (korrekturIdx!==undefined ? ansichtKorrigieren : ansichtStart));
   setzeTitel(art==='ls' ? 'Leichenschau' : 'Privatrechnung', zurueckAusMaske);
@@ -32434,7 +32490,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     // UserForm_Initialize: Sterbedatum bei LS ebenfalls mit heute vorbelegt).
     const heute = heuteAlsText();
     werte = {txtDatum: naechsterWerktagText(heute), txtDatumExcel: '', txtDienst: dienstWahlVorschlag()};
-    if(jetztImDienst()){ const j = new Date(); werte.txtDatumExcel = heute; werte.txtZeitLS = zz2(j.getHours()) + ':' + zz2(j.getMinutes()); }   // im laufenden Dienst: jetzt (Wunsch 12.12.2026)   // Einsatz-Datum leer (Wunsch 03.12.2026)
+    { const j = dienstZeitVorgabe(); if(j){ werte.txtDatumExcel = zz2(j.getDate()) + '.' + zz2(j.getMonth() + 1) + '.' + j.getFullYear(); werte.txtZeitLS = zz2(j.getHours()) + ':' + zz2(j.getMinutes()); } }   // im laufenden Dienst: jetzt (Wunsch 12.12.2026)   // Einsatz-Datum leer (Wunsch 03.12.2026)
     // Sterbedatum leer wie das Einsatz-Datum (Wunsch 03.12.2026)
   }
   // Profil-Stand dieses Falls (siehe betaProfilFuerFall)
@@ -32503,7 +32559,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     `<div class="warnhinweis" id="zwischenablageHinweis"></div>` +
     feldHtml('Nachname, Vorname', 'txtName') +
     // Geburtsdatum direkt nach dem Namen (Wunsch 02.12.2026)
-    feldHtml('Geburtsdatum (TT.MM.JJJJ)', 'txtGeda') +
+    feldHtml('Geburtsdatum (TT.MM.JJJJ)', 'txtGeda').replace('id="txtGeda"', 'id="txtGeda" inputmode="numeric" data-geb') +
     feldHtml(art==='ls' ? 'Straße + Hausnummer (Sterbeort)' : 'Straße + Hausnummer', 'txtPAdresse1') +
     (art==='ls' ? `
       <div class="feld">
@@ -32591,6 +32647,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
       const stand = ()=>{ try{ return JSON.stringify([[...app.querySelectorAll('input, select, textarea')].filter(i=> (i.id || i.name) && !/^(button|submit|file|search)$/.test(i.type) && !i.closest('.quer-pos, #querPos, .beta-overlay'))
         .map(i=> (i.id || i.name) + '=' + (i.type === 'checkbox' || i.type === 'radio' ? i.checked : i.value)), typeof positionenAuswahl === 'undefined' ? null : positionenAuswahl]); }catch(_){ return ''; } };
       const geaendert = ()=> maskeGeaendertFlag || (maskeStartStand !== null && stand() !== maskeStartStand);
+      maskeAendPruefen = geaendert; geaendert.neuerStand = ()=>{ if(document.body.contains(sp) && !maskeGeaendertFlag && maskeStartStand !== null && sp.disabled) maskeStartStand = stand(); };
       const setzen = ()=>{ if(!document.body.contains(sp)) return; const g = geaendert(); sp.disabled = !g; sp.classList.toggle('geaendert', g); };
       const markieren = (ev)=>{ if(!document.body.contains(sp) || (ev.target && ev.target.closest && ev.target.closest('#btnSpeichern'))) return; setzen(); };
       if(app._maskeAend){ app.removeEventListener('input', app._maskeAend, true); app.removeEventListener('change', app._maskeAend, true); }
@@ -32760,6 +32817,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
   // BETA: unfertige neue Rechnung laufend sichern, PLZ-Vorschlaege
   betaMaskeErweitern(art, korrekturIdx, vorbelegt, ()=>({ werte: werteEinsammeln(), positionen: positionenAuswahl }), ()=> hatUngespeicherteAenderungen());
   function hatUngespeicherteAenderungen(){
+    if(maskeBestehend && maskeAendPruefen){ if(!maskeBeruehrt) maskeAendPruefen.neuerStand(); return maskeAendPruefen(); }   // derselbe Massstab wie beim Knopf „Aktualisieren“
     return JSON.stringify(werteEinsammeln()) !== anfangsWerteJSON;
   }
   // Wie vom Nutzer gewünscht: die Handy-"Zurück"-Taste soll sich genauso
@@ -33991,7 +34049,7 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     // BETA: bei aktiver Anmeldung sofort hochladen (Word + PDF + Uebersicht)
     if(betaGesamtAktiv()){
       betaMaskeHerkunft = 'gesamt';
-      betaNachSpeichern(art, korrekturIdx!==undefined ? korrekturIdx : faelle.length - 1);
+      betaNachSpeichern(art, korrekturIdx!==undefined ? korrekturIdx : faelle.length - 1, maskeBestehend ? (herkunftFall || true) : null);
       return;
     }
     alertBanner('Gespeichert. Wird beim nächsten Sync automatisch an den PC übertragen.');
@@ -34047,7 +34105,7 @@ const FOKUS_HALTEN_SEL = '.btn-primaer, #btnSpeichern, #gkvSpeichern, .btn-ueber
 const DZ_KALENDER = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>', DZ_UHR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
 function dzFeldInnenHtml(typ, textId, wertText, nativeId, nativeWert){
   return '<div class="dz-feld" data-dztyp="' + typ + '"' + (nativeId ? ' data-dzmodus="iso"' : '') + '><input type="text" id="' + textId + '" inputmode="numeric" autocomplete="off" value="' + htmlEsc(wertText || '') + '"' + (typ === 'zeit' ? ' maxlength="5"' : ' maxlength="10"') + '>' +
-    '<span class="dz-strich" aria-hidden="true"></span><button type="button" class="dz-symbol" tabindex="-1" aria-label="' + (typ === 'zeit' ? 'Uhr öffnen' : 'Kalender öffnen') + '">' + (typ === 'zeit' ? DZ_UHR : DZ_KALENDER) + '</button>' +
+    '<button type="button" class="dz-symbol" tabindex="-1" aria-label="' + (typ === 'zeit' ? 'Uhr öffnen' : 'Kalender öffnen') + '">' + (typ === 'zeit' ? DZ_UHR : DZ_KALENDER) + '</button>' +
     '<input type="' + (typ === 'zeit' ? 'time' : 'date') + '" class="dz-native"' + (nativeId ? ' id="' + nativeId + '"' : '') + ' value="' + htmlEsc(nativeWert || '') + '" tabindex="-1" aria-hidden="true"></div>';
 }
 const dzZuNativ = (typ, t)=>{ t = String(t || '').trim();
@@ -34080,6 +34138,107 @@ document.addEventListener('click', (e)=>{
     sd.dataset.vonJetzt = sd.value + ' ' + sz.value;
   }
 });
+// ---------- Eigene Uhr und eigener Kalender (Wunsch 27.12.2026) ----------
+// Am Touch-Geraet statt der Fenster von Android: runde Uhr mit Knoepfen untereinander, grosser Kalender -- in Web-Fassung und APK gleich.
+const dzwPassend = ()=>{ try{ return window.matchMedia('(pointer: coarse)').matches; }catch(_){ return false; } };
+// typ 'zeit' (HH:MM) oder 'datum' (JJJJ-MM-TT); liefert den Wert, '' = geloescht, 'tastatur' = lieber tippen, null = abgebrochen
+function dzwOeffnen(typ, wert, opt){
+  opt = opt || {}; const z2 = (n)=> String(n).padStart(2, '0');
+  return new Promise((fertig)=>{
+    if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    const o = document.createElement('div'); o.className = 'dzw'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', typ === 'zeit' ? 'Uhrzeit auswählen' : 'Datum auswählen');
+    const zu = (w)=>{ o.remove(); document.removeEventListener('keydown', taste, true); fertig(w); };
+    const taste = (e)=>{ if(e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); zu(null); } };
+    const tast = opt.tastatur ? '<button type="button" class="dzw-tast" data-w="tast" aria-label="Lieber tippen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.01M9 9.5h.01M12 9.5h.01M15 9.5h.01M18 9.5h.01M6 12.3h.01M9 12.3h.01M12 12.3h.01M15 12.3h.01M18 12.3h.01M8.5 15.3h7"/></svg></button>' : '';
+    let holen;
+    if(typ === 'zeit'){
+      const m0 = /^(\d{2}):(\d{2})/.exec(wert || ''), j = new Date(); let h = m0 ? +m0[1] : j.getHours(), m = m0 ? +m0[2] : j.getMinutes(), teil = 'h';
+      o.innerHTML = '<div class="dzw-karte uhr"><div class="dzw-kopf"><button type="button" data-w="h" aria-label="Stunde"></button>:<button type="button" data-w="m" aria-label="Minute"></button></div><svg class="dzw-blatt" viewBox="0 0 260 260"></svg>' +
+        '<div class="dzw-fuss">' + tast + '<div class="dzw-stapel"><button type="button" data-w="ok">Festlegen</button><button type="button" data-w="ab">Abbrechen</button><button type="button" data-w="leer">Löschen</button></div></div></div>';
+      const blatt = o.querySelector('svg'), punkt = (grad, r)=> [130 + r * Math.sin(grad * Math.PI / 180), 130 - r * Math.cos(grad * Math.PI / 180)];
+      const zeichnen = ()=>{
+        o.querySelector('[data-w="h"]').textContent = z2(h); o.querySelector('[data-w="m"]').textContent = z2(m);
+        o.querySelector('[data-w="h"]').classList.toggle('an', teil === 'h'); o.querySelector('[data-w="m"]').classList.toggle('an', teil === 'm');
+        const innen = teil === 'h' && (h === 0 || h > 12), [x, y] = teil === 'h' ? punkt(h % 12 * 30, innen ? 63 : 103) : punkt(m * 6, 103);
+        const t = [];
+        if(teil === 'h') for(let i = 0; i < 12; i++){ const a = i || 12, b = i ? i + 12 : 0, pa = punkt(i * 30, 103), pb = punkt(i * 30, 63); t.push([pa, a, '', a === h], [pb, z2(b), 'innen', b === h]); }
+        else for(let i = 0; i < 12; i++) t.push([punkt(i * 30, 103), z2(i * 5), '', i * 5 === m]);
+        blatt.innerHTML = '<circle class="platte" cx="130" cy="130" r="128"/><line class="zeiger" x1="130" y1="130" x2="' + x + '" y2="' + y + '"/><circle class="knopf" cx="130" cy="130" r="4"/><circle class="knopf" cx="' + x + '" cy="' + y + '" r="' + (teil === 'm' && m % 5 ? 13 : 21) + '"/>' +
+          t.map(([p, w, k, an])=> '<text x="' + p[0] + '" y="' + p[1] + '" class="' + k + (an ? ' an' : '') + '">' + w + '</text>').join('');
+      };
+      const lesen = (e)=>{ const r = blatt.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 260 - 130, y = (e.clientY - r.top) / r.height * 260 - 130, grad = (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
+        if(teil === 'h'){ const i = Math.round(grad / 30) % 12; h = Math.hypot(x, y) < 83 ? (i ? i + 12 : 0) : (i || 12); } else m = Math.round(grad / 6) % 60;
+        zeichnen(); };
+      let zieht = false;
+      blatt.addEventListener('pointerdown', (e)=>{ e.preventDefault(); zieht = true; try{ blatt.setPointerCapture(e.pointerId); }catch(_){} lesen(e); });
+      blatt.addEventListener('pointermove', (e)=>{ if(zieht) lesen(e); });
+      blatt.addEventListener('pointerup', ()=>{ if(!zieht) return; zieht = false; if(teil === 'h'){ teil = 'm'; setTimeout(zeichnen, 160); } });
+      blatt.addEventListener('pointercancel', ()=>{ zieht = false; });
+      o.addEventListener('click', (e)=>{ const b = e.target.closest('[data-w="h"], [data-w="m"]'); if(b){ teil = b.dataset.w; zeichnen(); } });
+      holen = ()=> z2(h) + ':' + z2(m); zeichnen();
+    } else {
+      const lies = (t)=>{ const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }, iso = (d)=> d.getFullYear() + '-' + z2(d.getMonth() + 1) + '-' + z2(d.getDate());
+      let d = lies(wert) || new Date(), jahre = false; const heute = iso(new Date());
+      if(opt.min && iso(d) < opt.min) d = lies(opt.min); if(opt.max && iso(d) > opt.max) d = lies(opt.max);
+      let mo = new Date(d.getFullYear(), d.getMonth(), 1);
+      o.innerHTML = '<div class="dzw-karte kal"></div>'; const k = o.firstChild;
+      const zeichnen = ()=>{
+        const leer = (mo.getDay() + 6) % 7, n = new Date(mo.getFullYear(), mo.getMonth() + 1, 0).getDate(), wahl = iso(d); let t = '';
+        if(jahre){ const j0 = new Date().getFullYear(); for(let j = j0 - 10; j <= j0 + 2; j++) t += '<button type="button" data-j="' + j + '"' + (j === mo.getFullYear() ? ' class="an"' : '') + '>' + j + '</button>'; }
+        else { t = ['M', 'D', 'M', 'D', 'F', 'S', 'S'].map((x)=> '<span>' + x + '</span>').join('') + '<i></i>'.repeat(leer);
+          for(let i = 1; i <= n; i++){ const w = iso(new Date(mo.getFullYear(), mo.getMonth(), i)); t += '<button type="button" data-t="' + w + '" class="' + (w === wahl ? 'an' : '') + (w === heute ? ' heute' : '') + '"' + ((opt.min && w < opt.min) || (opt.max && w > opt.max) ? ' disabled' : '') + '>' + i + '</button>'; } }
+        k.innerHTML = '<div class="dzw-klein">Datum auswählen</div><div class="dzw-gross">' + d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + '</div>' +
+          '<div class="dzw-monat"><button type="button" data-w="jahr">' + mo.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }) + ' ▾</button><button type="button" data-w="m-" aria-label="voriger Monat">‹</button><button type="button" data-w="m+" aria-label="nächster Monat">›</button></div>' +
+          '<div class="' + (jahre ? 'dzw-jahre' : 'dzw-tage') + '">' + t + '</div><div class="dzw-fuss">' + tast + '<div class="dzw-ok"><button type="button" data-w="ab">Abbrechen</button><button type="button" data-w="ok">OK</button></div></div>';
+      };
+      k.addEventListener('click', (e)=>{ const b = e.target.closest('button'); if(!b) return;
+        if(b.dataset.t) d = lies(b.dataset.t); else if(b.dataset.j){ mo = new Date(+b.dataset.j, mo.getMonth(), 1); jahre = false; } else if(b.dataset.w === 'jahr') jahre = !jahre;
+        else if(/^m[-+]$/.test(b.dataset.w || '')){ mo = new Date(mo.getFullYear(), mo.getMonth() + (b.dataset.w === 'm+' ? 1 : -1), 1); jahre = false; } else return;
+        e.stopPropagation(); zeichnen(); });
+      holen = ()=> iso(d); zeichnen();
+    }
+    o.addEventListener('click', (e)=>{ if(e.target === o){ zu(null); return; } const b = e.target.closest('[data-w]'); if(!b) return;
+      if(b.dataset.w === 'ok') zu(holen()); else if(b.dataset.w === 'ab') zu(null); else if(b.dataset.w === 'leer') zu(''); else if(b.dataset.w === 'tast') zu('tastatur'); });
+    document.addEventListener('keydown', taste, true); document.body.appendChild(o);
+  });
+}
+// uebrige Datums-/Uhrzeitfelder (Dienst, Zeitraeume, Termine): dasselbe Fenster
+{ const feldVon = (e)=>{ const i = e.target && e.target.closest && e.target.closest('input[type=date], input[type=time]'); return i && !i.classList.contains('dz-native') && !i.disabled && !i.readOnly && dzwPassend() ? i : null; };
+  document.addEventListener('mousedown', (e)=>{ if(feldVon(e)) e.preventDefault(); }, true);
+  document.addEventListener('click', async (e)=>{ const i = feldVon(e); if(!i) return; e.preventDefault();
+    const w = await dzwOeffnen(i.type === 'time' ? 'zeit' : 'datum', i.value, { min: i.min, max: i.max }); if(w === null || !i.isConnected || w === i.value) return;
+    i.value = w; ['input', 'change'].forEach((a)=> i.dispatchEvent(new Event(a, { bubbles: true }))); }, true); }
+// ---------- Tastatur in den Eingabemasken (Wunsch 27.12.2026) ----------
+// „Weiter“ springt ins naechste Feld; ueber der Tastatur steht die Leiste mit ‹ › und „Speichern/Aktualisieren“, die Menueleiste bleibt weg.
+{ const TIPPBAR = 'input:not([type]), input[type=text], input[type=tel], input[type=number], input[type=email], textarea';
+  const leiste = ()=> document.querySelector('#app .gkv-summe-leiste');
+  const inMaske = (f)=> !!(f && f.matches && f.matches(TIPPBAR) && !f.readOnly && f.closest('#app') && leiste() && !f.closest('.beta-overlay, .nfp-overlay, .gkv-pos-panel'));
+  const felder = ()=> [...document.querySelectorAll('#app ' + TIPPBAR.split(', ').join(', #app '))].filter((f)=> inMaske(f) && !f.disabled && f.offsetParent && !f.classList.contains('dz-native') && !/unsichtbar|versteckt/.test(f.className) && f.getBoundingClientRect().width > 20);
+  const springen = (von, um)=>{ const l = felder(), z = l[l.indexOf(von) + um]; if(z){ z.focus(); try{ z.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(_){} } return !!z; };
+  document.addEventListener('focusin', (e)=>{ const f = e.target; if(!inMaske(f) || f.tagName === 'TEXTAREA') return; const l = felder(); if(!f.hasAttribute('enterkeyhint') || f.dataset.tnav){ f.dataset.tnav = '1'; f.setAttribute('enterkeyhint', l.indexOf(f) < l.length - 1 ? 'next' : 'done'); } });
+  document.addEventListener('keydown', (e)=>{ const f = e.target; if(e.key !== 'Enter' || e.isComposing || !inMaske(f) || f.tagName === 'TEXTAREA' || !(f.dataset.tnav || f.id === 'gkvPlzOrt') || (e.defaultPrevented && f.id !== 'gkvPlzOrt')) return;
+    e.preventDefault(); if(!springen(f, 1)) f.blur(); });
+  // Geburtsdatum: 03121950 -> 03.12.1950 beim Verlassen, bevor die Pruefung der Maske laeuft
+  document.addEventListener('blur', (e)=>{ const f = e.target; if(f && f.matches && f.matches('[data-geb]') && /^\d{8}$|^\d{6}$/.test(f.value.trim())){ const v = f.value.trim(); f.value = v.slice(0, 2) + '.' + v.slice(2, 4) + '.' + v.slice(4); f.dispatchEvent(new Event('input', { bubbles: true })); } }, true);
+  let voll = 0, breite = 0;
+  const lage = ()=>{
+    const vv = window.visualViewport, sicht = vv ? vv.height * (vv.scale || 1) : window.innerHeight, a = document.activeElement;
+    if(breite !== window.innerWidth){ breite = window.innerWidth; voll = 0; }
+    voll = Math.max(voll, sicht, window.innerHeight);
+    const tippt = !!(a && a.matches && a.matches(TIPPBAR + ', input[type=search], input[type=password]')), offen = tippt && voll - sicht > 140;
+    const neu = offen && !document.body.classList.contains('tastatur-offen');
+    document.body.classList.toggle('tastatur-offen', offen);
+    document.body.style.setProperty('--tast-h', offen && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px' : '0px');
+    const l = offen && leiste();
+    if(l && !l.querySelector('.tast-nav')){ const n = document.createElement('span'); n.className = 'tast-nav';
+      n.innerHTML = '<button type="button" data-tnav="-1" aria-label="voriges Feld"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" data-tnav="1" aria-label="nächstes Feld"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>'; l.prepend(n); }
+    // das Feld, in das man tippt, nicht hinter der Leiste lassen
+    if(neu && l && inMaske(a)) requestAnimationFrame(()=>{ if(a.isConnected && a.getBoundingClientRect().bottom > l.getBoundingClientRect().top - 12) a.scrollIntoView({ block: 'center' }); });
+  };
+  document.addEventListener('mousedown', (e)=>{ if(e.target.closest && e.target.closest('.tast-nav')) e.preventDefault(); }, true);   // Fokus und Tastatur bleiben
+  document.addEventListener('click', (e)=>{ const b = e.target.closest && e.target.closest('[data-tnav]'); if(b && b.tagName === 'BUTTON') springen(document.activeElement, +b.dataset.tnav); });
+  if(window.visualViewport) ['resize', 'scroll'].forEach((n)=> window.visualViewport.addEventListener(n, lage));
+  window.addEventListener('resize', lage); ['focusin', 'focusout'].forEach((n)=> document.addEventListener(n, ()=> setTimeout(lage, 60))); }
 function dzVerdrahten(wurzel){
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   (wurzel || document).querySelectorAll('.dz-feld:not([data-dzok])').forEach(f=>{
@@ -34094,7 +34253,13 @@ function dzVerdrahten(wurzel){
     } else {
       n.addEventListener('change', ()=>{ t.value = dzVonNativ(typ, n.value); feuern(t, ['input', 'change', 'blur']); });
     }
-    f.querySelector('.dz-symbol').addEventListener('click', ()=>{
+    f.querySelector('.dz-symbol').addEventListener('click', async ()=>{
+      if(dzwPassend()){
+        const w = await dzwOeffnen(typ, dzZuNativ(typ, t.value), { tastatur: true }); if(w === null) return;
+        if(w === 'tastatur'){ t.focus(); return; }
+        if(iso){ desc.set.call(n, w); desc.set.call(t, dzVonNativ(typ, w)); if(typ === 'datum') t.classList.remove('pflichtfeld-fehlt'); feuern(n, ['input', 'change']); } else { t.value = dzVonNativ(typ, w); feuern(t, ['input', 'change', 'blur']); }
+        return;
+      }
       if(!iso) desc.set.call(n, dzZuNativ(typ, t.value));
       try{ n.showPicker(); }catch(_){ try{ n.focus(); n.click(); }catch(__){} }
     });
@@ -34173,6 +34338,7 @@ function appToastAnzeigen(text, dauerMs){
     try{
       if(typeof betaOverlay !== 'undefined' && betaOverlay.abbrechen()){ beendenScharf = false; return; }
       if(document.getElementById('dsWerkzeugStapel')){ werkzeugStapelSchliessen(); beendenScharf = false; return; }
+      { const w = document.querySelector('.dzw [data-w="ab"]'); if(w){ w.click(); beendenScharf = false; return; } }   // Uhr/Kalender
       { const g = document.querySelector('.doku-gross'), kn = g && (g.querySelector('[data-dg="fertig"]') ? g.querySelector('[data-dg="fertig"]') : g.querySelector('.dg-schnitt') ? g.querySelector('[data-dg="abbruch"]') : g.querySelector('[data-dg="zu"]')); if(kn){ kn.click(); beendenScharf = false; return; } }   // Foto gross / Zuschneiden zuerst
       const ovs = document.querySelectorAll('.nfp-overlay'), ov = ovs[ovs.length - 1];
       if(ov){ const zu = ov.querySelector('.nfp-zu'); if(zu){ zu.click(); beendenScharf = false; return; } }

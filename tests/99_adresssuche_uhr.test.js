@@ -23,7 +23,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Kartendienst aus: Schätzung aus der Offline-Karte; kurzer Aussetzer wird wiederholt', /Offline-Karte geschätzt/.test(r.offline.ziel.hinweis) && r.zweiter.ziel && !r.zweiter.ziel.hinweis, r);
   // Wunsch 27.12.2026: wieder die Uhr des Geraets statt des Scroll-Rads, auch am Handy (Touch)
   const u = await p.evaluate(async ()=>{ const alt = window.matchMedia; window.matchMedia = (q)=> /coarse/.test(q) ? { matches: true, addEventListener(){}, addListener(){} } : alt.call(window, q); LS.set('live_dienst', null); ansichtGkv(); await new Promise((ok)=> setTimeout(ok, 900));
-    const n = document.getElementById('gkvZeit'); let auf = 0; n.showPicker = ()=>{ auf++; }; document.querySelector('.dz-feld[data-dztyp=zeit] .dz-symbol').click(); await new Promise((ok)=> setTimeout(ok, 300));
-    const rad = !!document.querySelector('.zr-overlay, .zr-rad'); n.value = '07:05'; n.dispatchEvent(new Event('change', { bubbles: true })); window.matchMedia = alt; return { auf, rad, typ: n.type, text: document.getElementById('gkvZeitText').value }; });
-  pr('Uhr-Symbol öffnet die Uhr des Geräts, kein Scroll-Rad; die Auswahl landet im Feld', u.auf === 1 && !u.rad && u.typ === 'time' && u.text === '07:05', u);
+    const n = document.getElementById('gkvZeit'); let auf = 0; n.showPicker = ()=>{ auf++; }; document.querySelector('.dz-feld[data-dztyp=zeit] .dz-symbol').click(); await new Promise((ok)=> setTimeout(ok, 300)); const uhr = !!document.querySelector('.dzw-blatt'); if(uhr) document.querySelector('.dzw [data-w="ab"]').click();
+    const rad = !!document.querySelector('.zr-overlay, .zr-rad'); n.value = '07:05'; n.dispatchEvent(new Event('change', { bubbles: true })); window.matchMedia = alt; return { auf, uhr, rad, typ: n.type, text: document.getElementById('gkvZeitText').value }; });
+  pr('Uhr-Symbol öffnet am Touch-Gerät die runde Uhr der App, kein Scroll-Rad und nicht das Fenster von Android', u.auf === 0 && u.uhr && !u.rad && u.typ === 'time' && u.text === '07:05', u);
 };
