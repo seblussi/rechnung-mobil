@@ -59,12 +59,12 @@ module.exports = async ({ browser, basis, pr })=>{
     const s = document.getElementById('fdJahrWahl'), r = s.getBoundingClientRect(), c = document.createElement('canvas').getContext('2d'), cs = getComputedStyle(s); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
     return { breite: Math.round(r.width), text: Math.round(c.measureText(s.options[s.selectedIndex].text).width), wert: s.value }; });
   pr('Jahresliste so breit wie die Jahreszahl (kein Leerraum dahinter)', br.breite - br.text <= 44 && br.breite - br.text >= 28, br);
-  const vorab = await p.evaluate(async ()=>{ fahrdienstAuswertungCache = null; const altZ = ZwSpeicher.holen; ZwSpeicher.holen = async ()=> null; const altS = fahrdienstStatistikSchreiben;
-    let los; const warten = new Promise(r=> los = r); fahrdienstStatistikSchreiben = async (m)=>{ m('Lese Fahrtenbuch …'); await warten; return altS(()=>{}); };
+  const vorab = await p.evaluate(async ()=>{ fahrdienstAuswertungCache = null; const altZ = ZwSpeicher.holen; ZwSpeicher.holen = async ()=> null; const altS = fahrdienstAuswertungLesen;
+    let los; const warten = new Promise(r=> los = r); fahrdienstAuswertungLesen = async (m)=>{ m('Lese Fahrtenbuch …'); await warten; return altS(()=>{}); };
     const lauf = ansichtFahrdienstAuswertung(); await new Promise(r=> setTimeout(r, 300));
     const v = document.getElementById('fdKopfVorab'), sv = document.getElementById('fdJahrVorab');
     const erg = { da: !!v && !!sv, q: v ? v.querySelectorAll('.fd-q .fb-chip').length : 0, lesen: /Lese/.test((document.getElementById('fahrdienstInhalt') || {}).textContent || ''), breite: sv ? Math.round(sv.getBoundingClientRect().width) : 0 };
-    los(); await lauf; fahrdienstStatistikSchreiben = altS; ZwSpeicher.holen = altZ; await new Promise(r=> setTimeout(r, 400));
+    los(); await lauf; fahrdienstAuswertungLesen = altS; ZwSpeicher.holen = altZ; await new Promise(r=> setTimeout(r, 400));
     erg.danach = !document.getElementById('fdKopfVorab') && !!document.getElementById('fdJahrWahl'); erg.breiteDanach = Math.round(document.getElementById('fdJahrWahl').getBoundingClientRect().width); return erg; });
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/abrechnung_jahr.png', clip: { x: 0, y: 0, width: 412, height: 300 } });
   pr('Abrechnung: Leiste mit Jahr und Q1–Q4 schon während des Lesens, gleich breit wie danach', vorab.da && vorab.q === 4 && vorab.lesen && vorab.danach && Math.abs(vorab.breite - vorab.breiteDanach) <= 1, vorab);

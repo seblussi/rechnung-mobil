@@ -28,7 +28,7 @@ module.exports = async ({ browser, basis, pr })=>{
   }
   const f = await p.evaluate(()=> gkvFaelleLaden().find((x)=> x.name === 'Muster, Erika') || null);
   pr('Gespeichert mit Geburtsdatum', f && f.geb === '01.02.1950', f);
-  await p.waitForTimeout(500);
+  await p.evaluate(()=> ansichtGkv()); await p.waitForTimeout(700);   // der Fall schließt sich seit 28.12.2026 beim Speichern
   const liste = await p.evaluate(()=> (document.getElementById('gkvVerlauf') || {}).textContent || '');
   pr('Liste der GKV-Patienten zeigt „* 01.02.1950“', /Muster, Erika\s*\* 01\.02\.1950/.test(liste), liste.slice(0, 200));
   await p.evaluate((id)=> ansichtGkv(id), f && f.id); await p.waitForSelector('#gkvGeb');

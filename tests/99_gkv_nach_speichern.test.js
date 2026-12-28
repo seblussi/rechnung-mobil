@@ -1,4 +1,4 @@
-// Wunsch 27.12.2026: nach dem Speichern bleibt der Einzelfall offen (kein leeres neues Formular), nur die Sammelerfassung geht direkt weiter
+// Wunsch 28.12.2026: Speichern schließt den Fall sofort, zurück in die letzte Ansicht (vorher blieb er offen); die Sammelerfassung bleibt offen
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
@@ -13,13 +13,12 @@ module.exports = async ({ browser, basis, pr })=>{
       if(!document.querySelector('#gkvListe .gkv-pos.an')) document.querySelector('#gkvListe .gkv-pos-haupt').click(); document.getElementById('gkvSpeichern').click(); }, name);
     await p.waitForTimeout(900);
     return p.evaluate(()=> ({ name: (document.getElementById('gkvName') || {}).value, knopf: (document.getElementById('gkvSpeichern') || {}).textContent, meldung: (document.getElementById('gkvMeldung') || {}).textContent, sammel: !!document.querySelector('.gkv-sammel-info'), faelle: gkvFaelleLaden().filter((x)=> x.name === 'Muster, Eva').length })); };
-  const e = await speichern(()=> ansichtGkv(), 'Muster, Eva');
-  if(process.env.ZIEL){ await p.evaluate(()=> document.getElementById('gkvMeldung').scrollIntoView({ block: 'center' })); await p.screenshot({ path: process.env.ZIEL + '/gkv_nach_speichern.png' }); }
-  pr('Einzelfall: nach dem Speichern bleibt der Patient offen („Aktualisieren“, mit Meldung), kein leeres Formular', e.name === 'Muster, Eva' && e.knopf === 'Aktualisieren' && !!e.meldung && e.faelle === 1, e);
-  await p.waitForTimeout(600); pr('Knopf ist gesperrt, bis sich etwas ändert (kein doppelter Fall)', await p.evaluate(()=> document.getElementById('gkvSpeichern').disabled));
-  const v = await p.evaluate(async ()=>{ let ziel = ''; fallHerkunft = ()=>{ ziel = 'herkunft'; }; ansichtGkv(gkvFaelleLaden().slice(-1)[0].id); await new Promise((ok)=> setTimeout(ok, 700)); const z = document.getElementById('gkvZeit'); z.value = '11:00'; z.onchange(); const n = document.getElementById('gkvName'); n.value = 'Muster, Eva B'; n.oninput(); n.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((ok)=> setTimeout(ok, 700));
-    document.getElementById('gkvSpeichern').click(); await new Promise((ok)=> setTimeout(ok, 900)); aktuellerZurueckHandler(); return ziel; });
-  pr('Zurück führt auch nach dem Speichern dorthin, wo man herkam', v === 'herkunft', v);
+  // langsames OneDrive: Der Fall schliesst sich trotzdem sofort, eingetragen wird im Hintergrund
+  await p.evaluate(()=>{ window.__auf = []; window.appDienstFuer = appDienstFuer = ()=> ({ datum: '2026-12-07', von: '07:00', bis: '19:00' }); window.fahrtenbuchEintragen = fahrtenbuchEintragen = async (f)=>{ window.__auf.push(f.name); await new Promise((ok)=> setTimeout(ok, 4000)); return { zeile: 42, blatt: 'Dez' }; }; ansichtFahrtenbuch(); });
+  await p.waitForTimeout(600); const e = await speichern(()=>{ window.__weg = 0; fallHerkunft = ()=>{ window.__weg++; ansichtStart(); }; ansichtGkv(); }, 'Muster, Eva'); const weg = await p.evaluate(()=> ({ weg: window.__weg, status: gkvFaelleLaden().find((x)=> x.name === 'Muster, Eva').status, warte: !!document.querySelector('.beta-overlay.aktiv') }));
+  pr('Einzelfall: Speichern schließt den Fall sofort und führt dorthin zurück, wo man herkam, ohne Wartefenster', weg.weg === 1 && !e.knopf && e.faelle === 1 && weg.status === 'offen' && !weg.warte, { e, weg });
+  pr('… eingetragen wird danach im Hintergrund, genau einmal', await p.waitForFunction(()=> (gkvFaelleLaden().find((x)=> x.name === 'Muster, Eva') || {}).status === 'eingetragen', null, { timeout: 12000 }).then(()=> true, ()=> false) && await p.evaluate(()=> window.__auf.length === 1));
+  await p.evaluate(()=>{ window.fahrtenbuchEintragen = fahrtenbuchEintragen = async ()=> ({ zeile: 42, blatt: 'Dez' }); });
   const s = await speichern(()=> ansichtGkv(null, { sammel: true }), '');
   pr('Sammelerfassung bleibt zum direkten Weitererfassen offen', s.sammel && s.knopf === 'Aktualisieren', s);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler);

@@ -413,7 +413,7 @@
         if(nf !== undefined && nf !== null) z.nf = nf === 'General' ? undefined : String(nf);
         const fx = hol(formeln), vx = hol(werte);
         const neuW = fx !== undefined ? fx : vx;
-        if(neuW !== undefined){
+        if(neuW !== undefined && neuW !== null){   // null = Zelle bleibt, wie bei Microsoft
           const u = wertUmwandeln(neuW, z.nf);
           delete z.ast;
           if(u.f){ z.f = u.f; z.v = null; } else { delete z.f; z.v = u.v; }
