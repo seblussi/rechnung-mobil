@@ -517,8 +517,9 @@ function erstelleKern(deps) {
     const p = p0 || preise(produkt);
     return p.brief + Math.max(0, seiten - p.inklusiveSeiten) * p.seite;
   }
+  const briefeNurTest = () => env.LXP_MODUS === 'test';
   function lxpAuth(test) {
-    return { username: env.LXP_BENUTZER, apikey: env.LXP_APIKEY, mode: test || env.LXP_MODUS === 'test' ? 'test' : 'live' };
+    return { username: env.LXP_BENUTZER, apikey: env.LXP_APIKEY, mode: test || briefeNurTest() ? 'test' : 'live' };
   }
   async function lxpWeiter(pfad, methode, daten) {
     const antwort = await holeFetch()(ZIEL + '/v3/' + pfad, {
@@ -544,6 +545,8 @@ function erstelleKern(deps) {
     // Wunsch 16.12.2026: echte Briefe nur vom aktiven Geraet des Kontos (Testbriefe gehen immer)
     if (pfad === 'printjobs' && methode === 'POST' && !test && !(await geraetBindung(kid, geraet)).aktiv) return json(409, cors, { status: 409, message: GERAET_ANDERS, geraetAnders: true });
     if (pfad === 'printjobs' && methode === 'POST' && !test && !(await zahlartenFuer(kid)).length) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
+    // Wunsch 28.12.2026: steht der Server auf Test, wird ein echter Brief abgelehnt statt still als Testbrief angenommen (und abgebucht)
+    if (pfad === 'printjobs' && methode === 'POST' && !test && briefeNurTest()) return json(409, cors, { status: 409, message: 'Der Server steht auf Test und verschickt gerade keine echten Briefe. Es wurde nichts verschickt und nichts abgebucht. Testbriefe gehen weiterhin.', nurTest: true });
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
@@ -3437,7 +3440,7 @@ function erstelleKern(deps) {
     return {
       geo: geoAuswerten(geoZeilen),   // Azure-Maps-Abfragen (Wunsch 19.12.2026)
       stand: new Date(jetzt()).toISOString(),
-      testmodus: nurTest(),
+      testmodus: nurTest(), briefeNurTest: briefeNurTest(),
       konten: liste_.length,
       guthabenSumme: liste_.reduce((x, k) => x + k.guthaben, 0),   // offenes Guthaben aller Nutzer (Verbindlichkeit)
       finanzen,
