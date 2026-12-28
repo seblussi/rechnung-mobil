@@ -24,5 +24,10 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Vorhandene Uhrzeiten unverändert, nachgetragene in der Excel gekennzeichnet', r.excel.slice(1).join('|') === '20:10|02:15 (nachgetragen)||23:00|', r.excel);
   pr('Hinweis nennt die Anzahl und verschwindet danach; ein zweiter Lauf ändert nichts', /Bei 2 LS\/PT-Fällen/.test(r.box) && !r.box2 && r.e2.n === 0, { box: r.box, box2: r.box2, e2: r.e2 });
   pr('Hat sich die Zeile inzwischen verschoben, wird nichts geschrieben', r.e3.n === 0, r.e3);
+  // 28.12.2026: Knöpfe der gelben Box standen schief (verschieden hoch und breit)
+  const kn = []; for(const [d, dunkel, w] of [['einhand', true, 412], ['einhand', false, 412], ['klinik', false, 412], ['nacht', true, 412], ['einhand', true, 340]]){ await p.setViewportSize({ width: w, height: 915 }); kn.push(await p.evaluate(([d, dunkel])=>{ document.body.className = document.body.className.replace(/design-\w+/g, '').trim(); document.body.classList.add('design-' + d); document.body.classList.toggle('dunkel', dunkel);
+    app.innerHTML = '<div class="gkv-warn fbx-umzug"><b>Uhrzeit nachtragen:</b> Bei 18 LS/PT-Fällen fehlt hier die Uhrzeit.<div class="fbx-knoepfe"><button type="button" class="btn-primaer">Nachtragen</button><button type="button" class="btn-sekundaer">Nicht mehr fragen</button></div></div>'; const [a, b] = [...app.querySelectorAll('button')].map((e)=> e.getBoundingClientRect());
+    return { d, oben: Math.abs(a.top - b.top), hoehe: Math.abs(a.height - b.height), breite: Math.abs(a.width - b.width), rund: new Set([...app.querySelectorAll('button')].map((e)=> getComputedStyle(e).borderRadius)).size, passt: b.right <= innerWidth }; }, [d, dunkel])); if(process.env.ZIEL && kn.length === 1) await p.screenshot({ path: process.env.ZIEL + '/gelbe_box.png', clip: { x: 0, y: 0, width: 412, height: 330 } }); }
+  pr('Gelbe Box: beide Knöpfe auf einer Linie, gleich groß, gleiche Form, in jedem Design', kn.every((k)=> k.oben < 1 && k.hoehe < 1 && k.breite < 1 && k.rund === 1 && k.passt), kn);
   pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3)); await p.context().close();
 };
