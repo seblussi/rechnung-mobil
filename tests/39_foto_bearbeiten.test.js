@@ -52,19 +52,19 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Ohne Bearbeitung ist „Original“ da, aber gesperrt', await p.evaluate(()=> document.querySelector('[data-dg="original"]').disabled));
   await p.click('[data-dg="zu"]'); await p.waitForTimeout(300);
 
-  // zuschneiden: linke obere Ecke nach innen ziehen
+  // zuschneiden: linke und obere Kante nach innen ziehen
   await p.click('.doku-foto[data-foto="1"]'); await p.waitForSelector('.doku-gross img'); await p.waitForTimeout(300);
   if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/39_vor_zuschneiden.png', clip: { x: 0, y: 0, width: 412, height: 90 } });
   await p.click('[data-dg="schnitt"]'); await p.waitForSelector('.dg-schnitt');
-  const e = await p.locator('.dg-schnitt i[data-e="nw"]').boundingBox();
-  await p.mouse.move(e.x + 8, e.y + 8); await p.mouse.down(); await p.mouse.move(e.x + 80, e.y + 150, { steps: 6 }); await p.mouse.up();
+  const mitte = (k)=> p.evaluate((k)=>{ const r = document.querySelector('.dg-schnitt [data-e="' + k + '"]').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }, k);
+  for(const [k, dx, dy] of [['w', 72, 0], ['n', 0, 142]]){ const e = await mitte(k), mx = e.x + e.width / 2, my = e.y + e.height / 2; await p.mouse.move(mx, my); await p.mouse.down(); await p.mouse.move(mx + dx, my + dy, { steps: 6 }); await p.mouse.up(); }
   // Kanten (Wunsch 10.12.2026): rechte Kante ändert nur die Breite, untere nur die Höhe; Fläche ziehen verschiebt
-  const rahmen = ()=> p.evaluate(()=>{ const r = document.querySelector('.dg-schnitt').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
+  const rahmen = ()=> p.evaluate(()=>{ const r = document.querySelector('.dg-schnitt .l').getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) }; });
   const r0 = await rahmen();
-  const ke = await p.locator('.dg-schnitt b[data-e="e"]').boundingBox();
+  const ke = await mitte('e');
   await p.mouse.move(ke.x + ke.width / 2, ke.y + ke.height / 2); await p.mouse.down(); await p.mouse.move(ke.x + ke.width / 2 - 30, ke.y + ke.height / 2 + 40, { steps: 5 }); await p.mouse.up();
   const r1 = await rahmen();
-  const ks = await p.locator('.dg-schnitt b[data-e="s"]').boundingBox();
+  const ks = await mitte('s');
   await p.mouse.move(ks.x + ks.width / 2, ks.y + ks.height / 2); await p.mouse.down(); await p.mouse.move(ks.x + ks.width / 2 + 40, ks.y + ks.height / 2 - 50, { steps: 5 }); await p.mouse.up();
   const r2 = await rahmen();
   await p.mouse.move(r2.x + r2.w / 2, r2.y + r2.h / 2); await p.mouse.down(); await p.mouse.move(r2.x + r2.w / 2 + 10, r2.y + r2.h / 2 + 20, { steps: 5 }); await p.mouse.up();
