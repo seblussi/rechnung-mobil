@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-fWuOpYsv2Q8YlqG9y8O2AR40MB3l4MhBygv1r5LLX3U=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-u/nv+Uluf+beAi1H86wsQ8yt3KqyQKFLX9JgqiyX0h0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -2816,6 +2816,14 @@ try{
   .dg-neu{flex:none; display:flex; gap:10px; padding:4px 14px calc(env(safe-area-inset-bottom) + 14px);} .dg-neu .dg-k{flex:1; height:50px; font-size:16px;}   /* direkt nach der Aufnahme (Wunsch 27.12.2026) */
   .dg-buehne{position:relative; flex:1; min-height:0; overflow:hidden; display:flex; align-items:center; justify-content:center;}
   .dg-buehne img{max-width:100%; max-height:100%; transform-origin:0 0; will-change:transform; -webkit-user-drag:none; pointer-events:none;}
+  /* Entzerren (Wunsch 28.12.2026): vier freie Eckpunkte; grosse unsichtbare Griffflaeche, Lupe neben dem Finger */
+  .dg-schnitt[hidden]{display:none;} .dg-quad{position:absolute; inset:0; touch-action:none;} .dg-quad svg{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+  .dg-quad svg .d{fill:rgba(0,0,0,.55); fill-rule:evenodd;} .dg-quad svg .l{fill:none; stroke:#fff; stroke-width:2;}
+  .dg-quad i{position:absolute; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%; touch-action:none; cursor:grab;} .dg-quad i::after{content:''; position:absolute; inset:15px; border-radius:50%; border:3px solid #fff; background:rgba(46,125,50,.75); box-shadow:0 0 0 1px rgba(0,0,0,.5);}
+  .dg-lupe{position:absolute; top:8px; width:112px; height:112px; border-radius:50%; border:3px solid #fff; background:#111 no-repeat; box-shadow:0 2px 10px rgba(0,0,0,.6); pointer-events:none; z-index:3;} .dg-lupe[hidden]{display:none;}
+  .dg-lupe::before, .dg-lupe::after{content:''; position:absolute; background:#4ade80;} .dg-lupe::before{left:50%; top:38%; width:2px; height:24%; margin-left:-1px;} .dg-lupe::after{top:50%; left:38%; height:2px; width:24%; margin-top:-1px;}
+  .dg-buehne.schneiden ~ .dg-fuss{white-space:nowrap; overflow:hidden;}   /* immer eine Zeile, sonst rueckt das Foto unter dem Rahmen weg */
+  .dg-art{flex:none; display:flex; gap:4px; justify-content:center; padding:8px 14px 0; background:rgba(0,0,0,.6);} .dg-art[hidden]{display:none;} .dg-art .dg-k{flex:1; max-width:180px;} .dg-art .dg-k.an{background:#fff; color:#111;}
   .dg-schnitt{position:absolute; border:2px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,.55); touch-action:none; cursor:move;}
   .dg-schnitt i{position:absolute; width:26px; height:26px; border:4px solid #fff; background:transparent;}
   /* Kanten (Wunsch 10.12.2026): breite unsichtbare Griffleiste entlang der ganzen Kante, sichtbar ein kurzer Balken in der Mitte */
@@ -9172,9 +9180,28 @@ setTimeout(()=>{ dokuDb.aufraeumen().catch(e=> console.warn('Doku-Fotos aufräum
 // Foto gross ansehen und bearbeiten (Wunsch 21.11.2026): Zoomen (zwei Finger, Doppeltippen, Mausrad), verschieben,
 // um 90° drehen, zuschneiden. Liefert { blob, stand }, 'original' (zuruecksetzen) oder null, wenn nichts geaendert wurde.
 // Wunsch 27.12.2026: Bearbeitet wird immer vom Original aus. stand = { dreh: 0..3 (Vierteldrehungen nach rechts), schnitt: { x, y, w, h } | null },
-// der Ausschnitt in Anteilen (0..1) des gedrehten Originals. opt.original() holt das gesicherte Original, opt.stand den gespeicherten Stand
+// der Ausschnitt in Anteilen (0..1) des gedrehten Originals; entzerrt zusaetzlich schnitt.ecken = [[x, y] …] oben links, oben rechts, unten rechts,
+// unten links (x, y, w, h umschliessen sie dann, aeltere Fassungen schneiden damit gerade zu). opt.original() holt das gesicherte Original, opt.stand den gespeicherten Stand
 // (fehlt bei Fotos, die vor v732 bearbeitet wurden). opt.neu: direkt nach der Aufnahme, der Rahmen liegt
 // sofort um das ganze Foto, unten „Weiteres Foto“ (Dateien landen in opt.naechste) und „Fertig“.
+// Entzerren (Wunsch 28.12.2026): Viereck p (Anteile, Reihenfolge wie oben) der Leinwand c auf ein gerades Rechteck rechnen, bilinear
+function bildEntzerren(c, p){
+  const W = c.width, H = c.height, q = p.map(([x, y])=> [x * W, y * H]), l = (a, b)=> Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]);
+  // Abbildung Einheitsquadrat -> Viereck
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3, dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, n = dx1 * dy2 - dx2 * dy1,
+    g = (sx * dy2 - dx2 * sy) / n, f = (dx1 * sy - sx * dy1) / n, a = x1 - x0 + g * x1, b = x3 - x0 + f * x3, d = y1 - y0 + g * y1, e = y3 - y0 + f * y3;
+  // Seitenverhaeltnis: schraeg fotografiert sind die Kanten verkuerzt. Mit der ueblichen Brennweite einer Handykamera (rund 26 mm) laesst es sich
+  // zurueckrechnen; abgefangen gegen Ausreisser, und wer A4 trifft (5 %), bekommt genau A4
+  const F = 0.6 * Math.hypot(W, H), norm = (p, q, r)=> Math.hypot((p - r * W / 2) / F, (q - r * H / 2) / F, r); let w = Math.max(l(0, 1), l(3, 2)), h = Math.max(l(0, 3), l(1, 2)), v0 = h / w;
+  v0 = Math.min(v0 * 1.7, Math.max(v0 / 1.7, norm(b, e, f) / norm(a, d, g))); for(const r of [Math.SQRT2, Math.SQRT1_2]) if(Math.abs(v0 / r - 1) < 0.05) v0 = r;
+  w = Math.max(w, h / v0); h = w * v0; const k = Math.min(1, Math.max(W, H) / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+  const ein = c.getContext('2d').getImageData(0, 0, W, H).data, z = document.createElement('canvas'); z.width = w; z.height = h; const zg = z.getContext('2d'), bild = zg.createImageData(w, h), aus = bild.data;
+  for(let j = 0, o = 0; j < h; j++){ const v = (j + 0.5) / h; for(let i = 0; i < w; i++, o += 4){ const u = (i + 0.5) / w, t = g * u + f * v + 1;
+    const X = Math.min(W - 1, Math.max(0, (a * u + b * v + x0) / t - 0.5)), Y = Math.min(H - 1, Math.max(0, (d * u + e * v + y0) / t - 0.5)), xi = X | 0, yi = Y | 0, fx = X - xi, fy = Y - yi;
+    const p0 = (yi * W + xi) * 4, p1 = xi + 1 < W ? p0 + 4 : p0, un = yi + 1 < H ? W * 4 : 0, m0 = (1 - fx) * (1 - fy), m1 = fx * (1 - fy), m2 = (1 - fx) * fy, m3 = fx * fy;
+    for(let s = 0; s < 3; s++) aus[o + s] = ein[p0 + s] * m0 + ein[p1 + s] * m1 + ein[p0 + un + s] * m2 + ein[p1 + un + s] * m3 + 0.5; aus[o + 3] = 255; } }
+  zg.putImageData(bild, 0, 0); return z;
+}
 function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
   opt = opt || {};
   return new Promise((fertig)=>{
@@ -9185,13 +9212,13 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     w.innerHTML = '<div class="dg-leiste"><button type="button" class="dg-k dg-zurueck" data-dg="zu" aria-label="zurück" title="Zurück"><svg class="pfeil-zurueck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M10.5 5.5L4 12l6.5 6.5"/></svg></button><span class="dg-titel">' + htmlEsc(titel || 'Foto') + '</span>' +
       '<button type="button" class="dg-k" data-dg="links" aria-label="nach links drehen" title="nach links drehen">⟲</button><button type="button" class="dg-k" data-dg="rechts" aria-label="nach rechts drehen" title="nach rechts drehen">⟳</button>' +
       '<button type="button" class="dg-k" data-dg="original" title="auf das Original zurücksetzen" disabled>↺ Original</button>' + '<button type="button" class="dg-k" data-dg="schnitt">Zuschneiden</button><button type="button" class="dg-k" data-dg="abbruch" hidden>Abbrechen</button><button type="button" class="dg-k dg-gruen dg-haken" data-dg="ok" aria-label="Zuschnitt übernehmen" title="Zuschnitt übernehmen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></button></div>' +
-      '<div class="dg-buehne"><img alt=""></div><div class="dg-fuss">Zum Vergrößern zwei Finger spreizen oder doppelt tippen</div>' +
+      '<div class="dg-buehne"><img alt=""></div><div class="dg-art" hidden><button type="button" class="dg-k" data-dg="rechteck">Zuschneiden</button><button type="button" class="dg-k" data-dg="ecken">Entzerren</button></div><div class="dg-fuss">Zum Vergrößern zwei Finger spreizen oder doppelt tippen</div>' +
       (opt.neu ? '<div class="dg-neu"><label class="dg-k dg-weiter">📷 Weiteres Foto<input type="file" accept="image/*" capture="environment" data-dg="weiter" hidden></label><button type="button" class="dg-k dg-gruen" data-dg="fertig">Fertig</button></div>' : '');
     if(opt.neu) ['schnitt', 'zu'].forEach((n)=> w.querySelector('[data-dg="' + n + '"]').remove());
     document.body.appendChild(w);
     const img = w.querySelector('img'), buehne = w.querySelector('.dg-buehne'), fuss = w.querySelector('.dg-fuss');
     const k = (n)=> w.querySelector('[data-dg="' + n + '"]');
-    let s = 1, tx = 0, ty = 0, schnitt = null;
+    let s = 1, tx = 0, ty = 0, schnitt = null, art = 'rechteck';   // art: Rahmen als Rechteck oder vier freie Ecken
     const anwenden = ()=>{ img.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')'; };
     // Grenzen: das Bild bleibt im Bild (bei s = 1 zentriert)
     const begrenzen = ()=>{ s = Math.min(6, Math.max(1, s)); if(s === 1){ tx = 0; ty = 0; } else { const bw = img.offsetWidth, bh = img.offsetHeight; tx = Math.min(0, Math.max(bw - bw * s, tx)); ty = Math.min(0, Math.max(bh - bh * s, ty)); } anwenden(); };
@@ -9211,35 +9238,40 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     buehne.addEventListener('pointerup', los); buehne.addEventListener('pointercancel', los);
     buehne.addEventListener('wheel', (e)=>{ if(schnitt) return; e.preventDefault(); zoomUm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
     // Bearbeiten ueber eine Leinwand (JPEG wie beim Aufnehmen)
-    const leinwand = async (b0, fn)=>{ const bm = await createImageBitmap(b0); const c = document.createElement('canvas'); fn(c, c.getContext('2d'), bm); bm.close && bm.close();
-      return new Promise((ok, no)=> c.toBlob((b)=> b ? ok(b) : no(new Error('Foto konnte nicht gespeichert werden')), 'image/jpeg', 0.9)); };
+    const leinwand = async (b0, fn)=>{ const bm = await createImageBitmap(b0); const c = document.createElement('canvas'); const fertig = fn(c, c.getContext('2d'), bm) || c; bm.close && bm.close();
+      return new Promise((ok, no)=> fertig.toBlob((b)=> b ? ok(b) : no(new Error('Foto konnte nicht gespeichert werden')), 'image/jpeg', 0.9)); };
     // Foto b0 um d Vierteldrehungen gedreht, davon der Ausschnitt a
-    const rechnen = (b0, d, a)=> (!d && !a) ? Promise.resolve(b0) : leinwand(b0, (c, g, bm)=>{ const quer = d % 2 === 1, bw = quer ? bm.height : bm.width, bh = quer ? bm.width : bm.height, q = a || { x: 0, y: 0, w: 1, h: 1 };
+    const rechnen = (b0, d, a)=> (!d && !a) ? Promise.resolve(b0) : leinwand(b0, (c, g, bm)=>{ const quer = d % 2 === 1, bw = quer ? bm.height : bm.width, bh = quer ? bm.width : bm.height, q = a && !a.ecken ? a : { x: 0, y: 0, w: 1, h: 1 };
       const sx = Math.round(q.x * bw), sy = Math.round(q.y * bh); c.width = Math.max(1, Math.min(bw - sx, Math.round(q.w * bw))); c.height = Math.max(1, Math.min(bh - sy, Math.round(q.h * bh)));
-      g.translate(bw / 2 - sx, bh / 2 - sy); g.rotate(d * Math.PI / 2); g.drawImage(bm, -bm.width / 2, -bm.height / 2); });
+      g.translate(bw / 2 - sx, bh / 2 - sy); g.rotate(d * Math.PI / 2); g.drawImage(bm, -bm.width / 2, -bm.height / 2); return a && a.ecken ? bildEntzerren(c, a.ecken) : null; });
     const quelleHolen = async ()=>{ if(!quelle && opt.original){ try{ quelle = await opt.original(); }catch(_){} } return quelle; };
     const einmal = (fn)=> async ()=>{ if(arbeitet) return; arbeitet = true; try{ await fn(); }catch(e){ appToastAnzeigen(e.message || String(e), 3000); } finally{ arbeitet = false; } };
     const drehen = async (rechts)=>{
       const mitRahmen = !!schnitt; if(mitRahmen){ ausschnitt = rahmen(); rahmenWeg(); }   // nach der Aufnahme: Rahmen dreht mit
       const q = bekannt ? await quelleHolen() : null, d = (dreh + (rechts ? 1 : 3)) % 4, a = ausschnitt;
       const an = a ? (rechts ? { x: 1 - a.y - a.h, y: a.x, w: a.h, h: a.w } : { x: a.y, y: 1 - a.x - a.w, w: a.h, h: a.w }) : null;
+      if(a && a.ecken){ const [lo, ro, ru, lu] = a.ecken; an.ecken = rechts ? [lu, lo, ro, ru].map(([x, y])=> [1 - y, x]) : [ro, ru, lu, lo].map(([x, y])=> [y, 1 - x]); }
       aktuell = q ? await rechnen(q, d, an) : await rechnen(aktuell, rechts ? 1 : 3, null);   // Original nicht erreichbar: vom jetzigen Foto
       dreh = d; ausschnitt = an; geaendert = true; laden(aktuell); if(mitRahmen) await rahmenAuf(true); else origStand(); };
     k('links').onclick = einmal(()=> drehen(false));
     k('rechts').onclick = einmal(()=> drehen(true));
     // Zuschneiden: Rahmen mit vier Ecken und vier Kanten, Flaeche ziehen zum Verschieben
-    const rahmenWeg = ()=>{ if(schnitt){ schnitt.el.remove(); schnitt = null; } };
+    const rahmenWeg = ()=>{ if(schnitt){ schnitt.el.remove(); schnitt.vier.remove(); schnitt = null; } };
     // gewaehlter Ausschnitt in Anteilen; null = ganzes Foto
-    const rahmen = ()=>{ if(!schnitt) return null; const { r, box } = schnitt, a = { x: (r.x - box.x) / box.w, y: (r.y - box.y) / box.h, w: r.w / box.w, h: r.h / box.h }; return a.x < 0.004 && a.y < 0.004 && a.w > 0.992 && a.h > 0.992 ? null : a; };
+    const rahmen = ()=>{ if(!schnitt) return null; const { r, box } = schnitt;
+      if(art === 'ecken'){ const e = schnitt.p, xs = e.map((q)=> q[0]), ys = e.map((q)=> q[1]), gl = (a, b)=> Math.abs(a - b) < 0.004, x = Math.min(...xs), y = Math.min(...ys), b = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+        if(!(gl(e[0][1], e[1][1]) && gl(e[2][1], e[3][1]) && gl(e[0][0], e[3][0]) && gl(e[1][0], e[2][0]))) return Object.assign(b, { ecken: e.map((q)=> q.slice()) }); return b.x < 0.004 && b.y < 0.004 && b.w > 0.992 && b.h > 0.992 ? null : b; }
+      const a = { x: (r.x - box.x) / box.w, y: (r.y - box.y) / box.h, w: r.w / box.w, h: r.h / box.h }; return a.x < 0.004 && a.y < 0.004 && a.w > 0.992 && a.h > 0.992 ? null : a; };
     // „Original“ ist immer da, aber nur aktiv, wenn es etwas zurueckzusetzen gibt (Wunsch 27.12.2026)
     const origStand = ()=>{ k('original').disabled = !(dreh || !bekannt || (schnitt ? rahmen() : ausschnitt)); };
-    const modus = (an)=>{ buehne.classList.toggle('schneiden', an); if(opt.neu){ fuss.textContent = 'Zuschneiden: Ecken und Kanten ziehen'; return; }
-      ['links', 'rechts', 'schnitt', 'zu'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); fuss.textContent = an ? 'Ecken und Kanten ziehen, Fläche verschieben' : 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen'; };
+    const modus = (an)=>{ buehne.classList.toggle('schneiden', an); w.querySelector('.dg-art').hidden = !an; if(opt.neu) return;
+      ['links', 'rechts', 'schnitt', 'zu'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); if(!an) fuss.textContent = 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen'; };
     const rahmenAuf = async (ganz, sicher)=>{
       if(schnitt) return; sicher = sicher || { aktuell, dreh, ausschnitt, bekannt, geaendert };
       // immer am ganzen Original, der bisherige Ausschnitt ist schon markiert; ohne Original am jetzigen Foto
       const q = await quelleHolen(), voll = q ? await rechnen(q, dreh, null) : aktuell, vorher = q && ausschnitt;
       if(hatOriginal && !q) appToastAnzeigen('Das Original ist gerade nicht erreichbar – zugeschnitten wird das jetzige Foto.', 3500);
+      if(vorher && vorher.ecken) art = 'ecken';
       if(voll !== aktuell || !img.complete){ laden(voll); try{ await img.decode(); }catch(_){} }
       if(!w.isConnected) return;
       modus(true);   // vor dem Messen: die Knoepfe unten fallen weg, das Bild rueckt nach
@@ -9248,9 +9280,27 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
       const box = { x: ir.left - br.left, y: ir.top - br.top, w: ir.width, h: ir.height };
       const a0 = vorher || (ganz ? { x: 0, y: 0, w: 1, h: 1 } : null) || { x: 0.08, y: 0.08, w: 0.84, h: 0.84 }, r = { x: box.x + box.w * a0.x, y: box.y + box.h * a0.y, w: box.w * a0.w, h: box.h * a0.h };
       const el = document.createElement('div'); el.className = 'dg-schnitt'; el.innerHTML = '<b data-e="n"></b><b data-e="s"></b><b data-e="w"></b><b data-e="e"></b><i data-e="nw"></i><i data-e="ne"></i><i data-e="sw"></i><i data-e="se"></i>';   // Kanten zusaetzlich zu den Ecken (Wunsch 10.12.2026)
-      buehne.appendChild(el); schnitt = { el, r, box, q, voll, sicher };
+      buehne.appendChild(el);
+      // vier freie Ecken (Entzerren): p in Anteilen des Fotos
+      const vier = document.createElement('div'); vier.className = 'dg-quad'; vier.innerHTML = '<svg><path class="d"/><path class="l"/></svg>' + ['oben links', 'oben rechts', 'unten rechts', 'unten links'].map((t, i)=> '<i data-p="' + i + '" aria-label="Ecke ' + t + '"></i>').join('') + '<div class="dg-lupe" hidden></div>'; buehne.appendChild(vier);
+      schnitt = { el, vier, p: vorher && vorher.ecken ? vorher.ecken.map((e)=> e.slice()) : null, r, box, q, voll, sicher };
+      const px = (e)=> [box.x + e[0] * box.w, box.y + e[1] * box.h], lupe = vier.querySelector('.dg-lupe'), punkte = [...vier.querySelectorAll('i')];
+      const vierZeichnen = ()=>{ const e = schnitt.p.map(px), bahn = 'M' + e.map((q)=> q.join(' ')).join('L') + 'Z'; vier.querySelector('.d').setAttribute('d', 'M0 0H' + buehne.clientWidth + 'V' + buehne.clientHeight + 'H0Z' + bahn); vier.querySelector('.l').setAttribute('d', bahn);
+        punkte.forEach((b, i)=>{ b.style.left = e[i][0] + 'px'; b.style.top = e[i][1] + 'px'; }); origStand(); };
+      // gueltig: im Uhrzeigersinn, nach aussen gewoelbt und nicht winzig
+      const gueltig = (e)=>{ const q = e.map(px); return q.every((a, i)=>{ const b = q[(i + 1) % 4], c = q[(i + 2) % 4], n = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.hypot(c[0] - b[0], c[1] - b[1]); return n >= 30 && m >= 30 && ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) / (n * m) > 0.12; }); };
+      const lupeZeigen = (i)=>{ const Z = 2.5, [x, y] = px(schnitt.p[i]); lupe.hidden = false; lupe.style.left = x > buehne.clientWidth / 2 ? '8px' : ''; lupe.style.right = x > buehne.clientWidth / 2 ? '' : '8px'; lupe.style.backgroundImage = 'url("' + url + '")'; lupe.style.backgroundSize = box.w * Z + 'px ' + box.h * Z + 'px'; lupe.style.backgroundPosition = (53 - (x - box.x) * Z) + 'px ' + (53 - (y - box.y) * Z) + 'px'; };
+      punkte.forEach((b, i)=>{ let von = null; b.addEventListener('pointerdown', (e)=>{ e.stopPropagation(); b.setPointerCapture(e.pointerId); von = { x: e.clientX, y: e.clientY, p: schnitt.p[i].slice() }; lupeZeigen(i); });
+        b.addEventListener('pointermove', (e)=>{ if(!von || !schnitt) return; const neu = schnitt.p.map((q)=> q.slice()); neu[i] = [Math.min(1, Math.max(0, von.p[0] + (e.clientX - von.x) / box.w)), Math.min(1, Math.max(0, von.p[1] + (e.clientY - von.y) / box.h))]; if(gueltig(neu)){ schnitt.p = neu; vierZeichnen(); lupeZeigen(i); } });
+        const aus = ()=>{ von = null; lupe.hidden = true; }; b.addEventListener('pointerup', aus); b.addEventListener('pointercancel', aus); });
+      schnitt.umstellen = (neu)=>{
+        if(neu !== art){ if(neu === 'ecken'){ const a = { x: (r.x - box.x) / box.w, y: (r.y - box.y) / box.h, w: r.w / box.w, h: r.h / box.h }; schnitt.p = [[a.x, a.y], [a.x + a.w, a.y], [a.x + a.w, a.y + a.h], [a.x, a.y + a.h]]; }
+          else { const xs = schnitt.p.map((q)=> q[0]), ys = schnitt.p.map((q)=> q[1]), x1 = Math.min(...xs), y1 = Math.min(...ys); Object.assign(r, { x: box.x + x1 * box.w, y: box.y + y1 * box.h, w: (Math.max(...xs) - x1) * box.w, h: (Math.max(...ys) - y1) * box.h }); } }
+        else if(neu === 'ecken' && !schnitt.p) schnitt.p = [[a0.x, a0.y], [a0.x + a0.w, a0.y], [a0.x + a0.w, a0.y + a0.h], [a0.x, a0.y + a0.h]];
+        art = neu; el.hidden = art === 'ecken'; vier.hidden = art !== 'ecken'; vier.style.display = vier.hidden ? 'none' : ''; ['rechteck', 'ecken'].forEach((n)=>{ k(n).classList.toggle('an', n === art); k(n).setAttribute('aria-pressed', n === art); });
+        fuss.textContent = art === 'ecken' ? 'Punkte auf die Ecken des Blatts ziehen' : 'Ecken und Kanten ziehen, Fläche verschieben'; if(art === 'ecken') vierZeichnen(); else zeichnen(); };
       const zeichnen = ()=>{ el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px'; origStand(); };
-      zeichnen();
+      schnitt.umstellen(art);
       let zug = null; const MIN = 40;
       el.addEventListener('pointerdown', (e)=>{ e.stopPropagation(); el.setPointerCapture(e.pointerId); zug = { e: e.target.dataset.e || 'mitte', x: e.clientX, y: e.clientY, r: Object.assign({}, r) }; });
       el.addEventListener('pointermove', (e)=>{ if(!zug) return; const dx = e.clientX - zug.x, dy = e.clientY - zug.y, a = zug.r;
@@ -9261,13 +9311,15 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
         Object.assign(r, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }); zeichnen(); });
       const ende = ()=>{ zug = null; }; el.addEventListener('pointerup', ende); el.addEventListener('pointercancel', ende);
     };
-    if(k('schnitt')) k('schnitt').onclick = einmal(()=> rahmenAuf(false));
+    if(k('schnitt')) k('schnitt').onclick = einmal(()=>{ art = 'rechteck'; return rahmenAuf(false); });
+    ['rechteck', 'ecken'].forEach((n)=>{ k(n).onclick = ()=>{ if(schnitt && !arbeitet) schnitt.umstellen(n); }; });
     const schnittEnde = ()=>{ if(schnitt){ const v = schnitt.voll; rahmenWeg(); if(v !== aktuell) laden(aktuell); } modus(false); origStand(); };
     k('abbruch').onclick = ()=>{ if(schnitt) ({ aktuell, dreh, ausschnitt, bekannt, geaendert } = schnitt.sicher); schnittEnde(); };
     const uebernehmen = async ()=>{
       if(!schnitt) return; const { q, voll } = schnitt, a = rahmen();
       if(q){ aktuell = await rechnen(q, dreh, a); ausschnitt = a; bekannt = true; }
-      else { aktuell = await rechnen(voll, 0, a); if(a){ const v = ausschnitt || { x: 0, y: 0, w: 1, h: 1 }; ausschnitt = { x: v.x + a.x * v.w, y: v.y + a.y * v.h, w: a.w * v.w, h: a.h * v.h }; } }
+      else { aktuell = await rechnen(voll, 0, a); if(a && ausschnitt && ausschnitt.ecken){ ausschnitt = null; bekannt = false; }   // Ausschnitt eines entzerrten Fotos laesst sich nicht aufs Original umrechnen
+        else if(a){ const v = ausschnitt || { x: 0, y: 0, w: 1, h: 1 }, e = a.ecken; ausschnitt = { x: v.x + a.x * v.w, y: v.y + a.y * v.h, w: a.w * v.w, h: a.h * v.h }; if(e) ausschnitt.ecken = e.map((q)=> [v.x + q[0] * v.w, v.y + q[1] * v.h]); } }
       geaendert = true;
     };
     k('ok').onclick = einmal(async ()=>{ if(!schnitt) return; await uebernehmen(); schnitt.voll = null; schnittEnde(); });
@@ -27251,7 +27303,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v747';
+const APP_VERSION = 'v748';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
