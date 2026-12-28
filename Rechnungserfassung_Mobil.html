@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-LgAWxby20aySqVxDe+eg5+xeuB6Yu/mhmvt/TE6zMb0=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-FtCVjRDS6cW41kjAEzFmibhZzBrPwexw2dBtqb2Xb0c=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -27241,7 +27241,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v744';
+const APP_VERSION = 'v745';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -30128,6 +30128,14 @@ async function bsErstattenDialog(kennung, schl, knopf){
     betaOverlay.schliessen(); ansichtBetreiberStatistik();
   }catch(e){ appToastAnzeigen('Erstattung nicht möglich: ' + e.message, 6000); }
 }
+// Wunsch 28.12.2026: Konto-Seite und Basis-Version kann jeder Alpha-Tester selbst ausprobieren (vorher nur in der Statistik mit Schlüssel).
+// Gibt der Betreiber die Konto-Seite für alle vor (Konsole › Alpha), ist der Schalter fest und sagt es.
+function ausprobierenHtml(){
+  if(kontoFest()) return '';
+  const g = globSchalter().kontoVorschau, fest = typeof g === 'boolean';
+  return '<div class="einstellung-zeile"><input type="checkbox" id="chkKontoVorschau"' + (kontoAn() ? ' checked' : '') + (fest ? ' disabled' : '') + '><div class="txt">Konto-Seite ausprobieren<span class="hinweis">' + (fest ? 'Gerade für alle ' + (g ? 'eingeschaltet' : 'ausgeschaltet') + '.' : 'Briefe laufen dann über das Guthaben in der App statt über deinen eigenen LetterXpress-Zugang.') + '</span></div></div>' +
+    '<div class="einstellung-zeile"><input type="checkbox" id="chkBasisTest"' + (LS.get('basis_test', false) ? ' checked' : '') + '><div class="txt">Basis-Version ausprobieren<span class="hinweis">Zeigt die App ohne Pro. Deine Daten bleiben, jederzeit zurück. Gilt nur auf diesem Gerät.</span></div></div>';
+}
 function bsDiesesGeraetHtml(){
   const st = proStufe(), an = !!LS.get('basis_test', false), k = bsEigeneKennung();
   return '<div class="kt-k bs-dieses-geraet"><div class="kt-t">Dieses Gerät</div><p class="kt-h" style="margin-top:0;">' + (k ? 'Kundennummer <b>' + htmlEsc(k) + '</b> · ' : '') +
@@ -31407,7 +31415,7 @@ function ansichtEinstellungen(seite){
     ${betaHaftungHtml()}
     <div class="abschnitt" style="margin-top:20px;">
       <div class="trennlinie">Konto &amp; Abo</div>
-      ${''/* Konto-Seite zum Ausprobieren: jetzt in der Statistik, Reiter „Schalter“ (19.12.2026) */}
+      ${ausprobierenHtml()}
       ${''/* Wunsch 19.12.2026: „Konto öffnen“ weg (steht in der Leiste); Statistik nur für Betreiber (Schlüssel per 5× auf die App-Version) */}
       ${kontoAn() ? `<div class="einstellung-zeile"><input type="checkbox" id="chkHinweiseAus"${LS.get('konto_hinweise_aus', false) ? ' checked' : ''}><div class="txt">Gelbe Hinweise im Konto ausblenden<span class="hinweis">Testphase- und Testmodus-Hinweise dauerhaft aus. Wichtige Meldungen (z. B. Sperre, offene Zahlung) bleiben.</span></div></div>
 ` : ''}
@@ -31436,7 +31444,8 @@ function ansichtEinstellungen(seite){
   { const ef = document.getElementById('btnEinfuehrung'); if(ef) ef.onclick = ()=>{ LS.set('seitenhilfe', true); LS.set('seitenhilfe_gesehen', []); appToastAnzeigen('Die Einführung ist wieder an – jede Seite zeigt sich beim nächsten Öffnen Schritt für Schritt.', 3600); }; }
   document.getElementById('btnDemo').onclick = ()=> window.DEMO_MODUS ? demoBeenden() : demoFragen();
   { const kv = document.getElementById('chkKontoVorschau'), ko = document.getElementById('btnKontoOeffnen');
-    if(kv) kv.onchange = ()=>{ LS.set('konto_vorschau', kv.checked); if(ko) ko.hidden = !kv.checked; designGlobalNav(); };
+    if(kv) kv.onchange = ()=>{ LS.set('konto_vorschau', kv.checked); designGlobalNav(); ansichtEinstellungen('konto'); appToastAnzeigen(kv.checked ? 'Konto steht jetzt unten in der Leiste.' : 'Konto-Seite ist aus. Briefe laufen wieder über deinen eigenen Zugang.', 3000); };
+    { const bt = document.getElementById('chkBasisTest'); if(bt) bt.onchange = ()=>{ LS.set('basis_test', bt.checked); try{ proKurzMerken(); proPlaketteZeigen(); }catch(_){} appToastAnzeigen(bt.checked ? 'Dieses Gerät zeigt jetzt die Basis-Version.' : 'Dieses Gerät folgt wieder dem Konto.', 2500); }; }
     if(ko) ko.onclick = ()=>{ einstellungenOffen = false; ansichtKonto(); };
     { const ha = document.getElementById('chkHinweiseAus'); if(ha) ha.onchange = ()=>{ LS.set('konto_hinweise_aus', ha.checked); appToastAnzeigen(ha.checked ? 'Gelbe Hinweise sind aus.' : 'Gelbe Hinweise sind wieder an.', 2000); }; }
     { const sz = document.getElementById('btnKontoSchlZeigen'); if(sz) sz.onclick = ()=> kontoSchluesselZeigen(); }
