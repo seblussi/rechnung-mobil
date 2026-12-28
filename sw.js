@@ -25,7 +25,7 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'w5CViA2JI13boNCTRlx1zOmqjTVgVAeDZOvhDflTTBs=',
+  './Rechnungserfassung_Mobil.html': '2fGYiftxEBOObMFtGzDrhYK0FGBUsTMBCT7uMlu/gyM=',
   './manifest.json': 'BPNPQP0FXzE4+9UcV9mVOIHt5tfMUk0V/mxMTU0TNDI=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
