@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-WCNRzciBScu6gK1/ppbYeMS9qhpixEAIVxcICHAsrdE=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-IPJiwpjn/PnIz9o1FLKpveWgpjGBLwX5rRMmUpAuOhY=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -16849,8 +16849,13 @@ async function betaAktionLoeschen(eintraege, opt){
   const liste = eintraege.map(e=> '• ' + e.datei).join('\n');
   let mitZeile = !!opt.mitZeile;
   // Wunsch 28.12.2026: zu einer geloeschten Erinnerung auch den Vermerk (Datum, verschickt) loeschen -- sonst zaehlt die naechste weiter
-  // Nie verschickt = nur ein Entwurf: Das Datum geht ohne Rückfrage mit. Verschickt: Das Datum bleibt, außer man wählt es ausdrücklich ab.
-  let vermerkWeg = []; const vermerkt = eintraege.filter((e)=> !e.geplant && erinnerungVermerk(e)), entwuerfe = vermerkt.filter((e)=> !erinnerungVerschickt(e)), raus = vermerkt.filter(erinnerungVerschickt);
+  // PDF und Eintrag gehoeren zusammen: Beides wird immer gemeinsam geloescht. Verschickte Erinnerungen lassen sich nicht mehr loeschen.
+  const raus = opt.ohneFrage ? [] : eintraege.filter((e)=> !e.geplant && erinnerungVerschickt(e));
+  if(raus.length){
+    await betaOverlay.ergebnis('Schon verschickt', htmlEsc(raus.map((e)=> '• ' + erinnerungVermerk(e).replace(' (als verschickt vermerkt)', '') + (eintraege.length > 1 ? ' – ' + e.renu : '')).join('\n') + '\n\n' + (raus.length === 1 ? 'Diese Erinnerung wurde verschickt und lässt' : 'Diese Erinnerungen wurden verschickt und lassen') + ' sich nicht mehr löschen.' + (eintraege.length > raus.length ? ' Nimm sie aus der Auswahl, dann geht der Rest.' : '')).replace(/\n/g, '<br>'), [{ label: 'OK', akt: 'ok', primaer: true }]);
+    betaOverlay.schliessen(); return false;
+  }
+  const vermerkWeg = opt.ohneFrage ? [] : eintraege.filter((e)=> !e.geplant && erinnerungVermerk(e));
   if(opt.ohneFrage){ /* schon gefragt (z. B. beim Loeschen im Fahrtenbuch) */ }
   else if(orig.length){
     const akt = await betaOverlay.ergebnis('Endgültig löschen?', htmlEsc('Die erzeugten Dokumente (Word + PDF) wirklich löschen?\n\n' + liste).replace(/\n/g, '<br>') +
@@ -16858,14 +16863,8 @@ async function betaAktionLoeschen(eintraege, opt){
       [{ label:'Abbrechen', akt:'nein' }, { label:'Nur Dateien', akt:'dateien' }, { label:'Dateien + Zeile', akt:'zeile', primaer:true }]);
     if(akt === 'nein'){ betaOverlay.schliessen(); return false; }
     mitZeile = akt === 'zeile';
-  } else if(raus.length){
-    const akt = await betaOverlay.ergebnis('Erinnerung löschen?', htmlEsc(liste + '\n\nIn der Übersicht vermerkt:\n' + raus.map((e)=> '• ' + erinnerungVermerk(e)).join('\n') + '\n\nSie wurde verschickt. Bleibt der Vermerk stehen, zählt die nächste Erinnerung weiter. Ohne ihn beginnt sie wieder bei dieser Nummer.').replace(/\n/g, '<br>'),
-      [{ label: 'Abbrechen', akt: 'nein' }, { label: 'Datei + Vermerk', akt: 'vermerk' }, { label: 'Nur Datei', akt: 'dateien', primaer: true }]);
-    if(akt !== 'dateien' && akt !== 'vermerk'){ betaOverlay.schliessen(); return false; }
-    vermerkWeg = akt === 'vermerk' ? vermerkt : entwuerfe;
   } else {
-    vermerkWeg = entwuerfe;
-    if(!await betaFrage('Die erzeugten Dokumente (Word + PDF) wirklich löschen?\n\n' + liste + (entwuerfe.length ? '\n\nEin Versand über die App ist nicht vermerkt. Deshalb wird auch das Datum in der Übersicht gelöscht.' : ''), 'Löschen', 'Abbrechen')) return false;
+    if(!await betaFrage('Die erzeugten Dokumente (Word + PDF) wirklich löschen?\n\n' + liste + (vermerkWeg.length ? '\n\nDer Eintrag in der Übersicht wird mit gelöscht.' : ''), 'Löschen', 'Abbrechen')) return false;
   }
   // mit Zeile: alle Dateien dieser Rechnungen (auch Erinnerungen, 2. Adresse, Fassungen) und die Dokumentation
   if(mitZeile && orig.length){
@@ -27277,7 +27276,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v749';
+const APP_VERSION = 'v750';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
