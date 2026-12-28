@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-u5pojncFIJuJV2yPMagxLIR+vgGspUt86A6weNZdrXg=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-EbRAmB4dNJ5ALMCNNefCxPKVrQLnz3KTr7zMkWiq8rM=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -14788,7 +14788,7 @@ async function betaGesamtStillAktualisieren(ziel, zk, zeichnen, excelNeu){
       if(!sU || !sO) break;
       const alt = String(c.stempel || '').split('#');
       // nach eigener Aenderung die Excel immer neu lesen (OneDrive meldet die neue Fassung manchmal erst verzoegert)
-      const ueNeu = betaStillExcel || sU !== (c.stUe || alt[0]), ordNeu = sO !== (c.stOrd || alt[1]);
+      const ueNeu = betaStillExcel || sU !== (c.stUe || alt[0]), ordNeu = betaStillExcel || sO !== (c.stOrd || alt[1]);
       betaStillExcel = false;
       if(!ueNeu && !ordNeu) continue;
       const token = await msGraphTokenHolen(); if(!token) break;
@@ -14817,6 +14817,14 @@ async function betaGesamtStillAktualisieren(ziel, zk, zeichnen, excelNeu){
 }
 
 // ---------- Ordnerinhalt (welche PDFs gibt es?) ----------
+// Gerade geloeschte Dateien (OneDrive-Kennungen): OneDrive nennt sie in der Ordnerliste manchmal noch eine Weile, und der Ordner-Stempel aendert
+// sich verspaetet -- dann stand „Gelöscht“ da und die Datei blieb in der Liste (Fix 28.12.2026)
+const GELOESCHT_IDS = new Set();
+function ordnerDateiGeloescht(name){
+  const c = betaGesamtCache; if(!c || !c.dateien) return;
+  ['.pdf', '.docx'].forEach((x)=>{ const k = (name + x).toLowerCase(), it = c.dateien.get(k); if(it){ if(it.id) GELOESCHT_IDS.add(it.id); c.dateien.delete(k); } });
+  c.stOrd = '-';   // Ordner beim naechsten Abgleich auf jeden Fall neu lesen
+}
 async function ordnerDateien(token, pfad){
   const map = new Map();
   let url = msGraphPfadUrl(pfad) + '/children?$select=id,name,webUrl,lastModifiedDateTime,createdDateTime&$top=200';
@@ -14827,6 +14835,7 @@ async function ordnerDateien(token, pfad){
     ((d && d.value) || []).forEach(it=> map.set(String(it.name).toLowerCase(), it));
     url = d && d['@odata.nextLink'];
   }
+  if(GELOESCHT_IDS.size) [...map].forEach(([n, it])=>{ if(it && GELOESCHT_IDS.has(it.id)) map.delete(n); });
   return map;
 }
 
@@ -16762,10 +16771,13 @@ async function betaAktionLoeschen(eintraege, opt){
     const token = await msGraphTokenHolen();
     if(!token) throw new Error('Keine Microsoft-Anmeldung aktiv.');
     for(const e of eintraege){
+      const vorher = fehler.length, da = new Set();
       for(const endung of ['.docx', '.pdf']){
         try{ await gx(token, 'DELETE', msGraphPfadUrl(ziel.ordner + '/' + e.datei + endung)); }
-        catch(err){ if(err.status !== 404) fehler.push(e.datei + endung + ': ' + err.message); }
+        catch(err){ if(err.status !== 404) fehler.push(e.datei + endung + ': ' + err.message); else if(endung === '.pdf') da.add(404); }
       }
+      if(!ziel.echt && da.has(404) && e.pdf) fehler.push(e.datei + ': liegt im echten Rechnungsordner – aus der Testablage wird dort nichts gelöscht');
+      if(fehler.length === vorher) ordnerDateiGeloescht(e.datei);
     }
     if(vermerkWeg && !fehler.length){
       betaOverlay.schritt('Vermerk wird aus der Übersicht gelöscht …');
@@ -27152,7 +27164,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v735';
+const APP_VERSION = 'v738';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
