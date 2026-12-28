@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-lj40Y9iWfYIQmdWNhP0FtOFD1rXa+Efh3B2lPs90mjU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-fWuOpYsv2Q8YlqG9y8O2AR40MB3l4MhBygv1r5LLX3U=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -438,6 +438,8 @@ try{
   .faktor-chip.hoch{border-color:#e67e22; color:#d35400;}
   .beg-text{font-size:12px; color:var(--text-schwach); flex-basis:100%;}
   .pos-konflikt{display:block; font-size:12px; font-weight:600; color:#d35400; margin-top:2px;}
+  .pos-steuer{display:none; font-size:12px; margin-top:2px; opacity:.75;}
+  .position-zeile:has(input:checked) .pos-steuer{display:block;}
   .pos-konflikt:empty{display:none;}
   .beg-text.fehlt{color:var(--warnung-text, #8f4e05); font-weight:700;}
   .position-zeile.auto-gesperrt.mit-faktor{opacity:1;}
@@ -15358,6 +15360,11 @@ function betaBetragLesen(t){
   const n = Number(s.indexOf(',') >= 0 ? s.replace(/\./g, '').replace(',', '.') : s);
   return Math.round(n * 100) / 100;
 }
+// Bescheinigungen, Berichte, Gutachten (Wunsch 28.12.2026): nur ein Hinweis fuer den Arzt, nichts auf der Rechnung,
+// keine Umsatzsteuer-Funktion -- die Einordnung regelt jeder Nutzer selbst.
+const STEUER_HINWEIS_NR = ['70', '75', '80', '85'];
+const STEUER_HINWEIS = 'Ohne Behandlungszweck evtl. umsatzsteuerpflichtig – bitte selbst prüfen.';
+function steuerHinweis(nr){ return STEUER_HINWEIS_NR.includes(goaeNorm(nr)) ? STEUER_HINWEIS : ''; }
 async function betaEigenePositionDialog(art){
   let w = { ziffer: '', faktor: '', bez: '', betrag: '', punkte: null }, fehler = '', suche = '';
   for(;;){
@@ -15368,7 +15375,7 @@ async function betaEigenePositionDialog(art){
       '<label>Faktor (optional)<input id="eigFaktor" value="' + htmlEsc(w.faktor) + '" inputmode="decimal" autocomplete="off"></label>' +
       '<label>Bezeichnung<textarea id="eigBez" rows="3">' + htmlEsc(w.bez) + '</textarea></label>' +
       '<label>Betrag in €<input id="eigBetrag" value="' + htmlEsc(w.betrag) + '" inputmode="decimal" autocomplete="off"></label>' +
-      '<div class="beta-erg-klein" id="eigPunkte"></div></div>' +
+      '<div class="beta-erg-klein" id="eigPunkte"></div><div class="beta-erg-klein" id="eigSteuer"></div></div>' +
       '<div class="beta-erg-klein">Die Position bleibt dauerhaft in der Auswahl (' + (art === 'ls' ? 'Leichenschau' : 'Privatrechnung') + '). Löschen: in der Liste nach links wischen.</div>';
     const warte = betaOverlay.ergebnis('Eigene Position', html, [{ label:'Abbrechen', akt:'nein' }, { label:'Speichern', akt:'ja', primaer:true }]);
     const $ = id=> document.getElementById(id);
@@ -15376,6 +15383,7 @@ async function betaEigenePositionDialog(art){
     const punkteZeigen = ()=>{
       const e = w.punkte ? null : goaeEintrag($('eigZiffer').value);
       const pk = w.punkte || (e && e.punkte);
+      $('eigSteuer').textContent = steuerHinweis($('eigZiffer').value);
       $('eigPunkte').textContent = pk ? pk + ' Punkte · Einfachsatz ' + betaEuro(pk * GOAE_PW) : '';
       return pk;
     };
@@ -18234,7 +18242,7 @@ function ansichtPositionen(art, ausgewaehlteZiffern, betragSchaetzung, weiter, k
     const loeschbar = p.eigene && !p.fest;
     const label = `<label class="position-zeile${/^(W[TN]\d+|REISE)$/.test(p.ziffer)?' weg':''}${istAuto && !aus?' auto-gesperrt':''}${aus?' auto-aus':''}${mitFaktor?' mit-faktor':''}" data-auto-aus="${aus?'1':'0'}">
         <input type="checkbox" data-ziffer="${htmlEsc(p.ziffer)}" data-betrag="${betragVon(p)}" data-auto="${istAuto?'1':'0'}" ${checked} ${gesperrt}>
-        <div class="haupt"><span class="haupt-text"><span class="ziffer">${p.anzeigeZiffer!==undefined ? htmlEsc(p.anzeigeZiffer) : (p.ziffer||'')}</span> <span class="bez-text">${p.eigene ? htmlEsc(mitFaktor ? (p.eigeneBez || p.bez) : (p.fest ? p.eigeneBez : p.bez)) : betaBezMitVariante(p, det)}</span></span><span class="pos-konflikt" data-z="${htmlEsc(p.ziffer)}"></span>${aus ? '<span class="pos-abgewaehlt">automatisch – ' + (istWegegeld(p.ziffer) ? 'ohne Wegegeld (NEF)' : 'wegen GOÄ-Ausschluss abgewählt') + ' (anklicken = wieder rein)</span>' : ''}${mitFaktor ? `<div class="pos-zusatz" data-z="${htmlEsc(p.ziffer)}"></div>` : ''}</div>
+        <div class="haupt"><span class="haupt-text"><span class="ziffer">${p.anzeigeZiffer!==undefined ? htmlEsc(p.anzeigeZiffer) : (p.ziffer||'')}</span> <span class="bez-text">${p.eigene ? htmlEsc(mitFaktor ? (p.eigeneBez || p.bez) : (p.fest ? p.eigeneBez : p.bez)) : betaBezMitVariante(p, det)}</span></span><span class="pos-konflikt" data-z="${htmlEsc(p.ziffer)}"></span>${steuerHinweis(betaPosNr(p)) ? '<span class="pos-steuer">' + STEUER_HINWEIS + '</span>' : ''}${aus ? '<span class="pos-abgewaehlt">automatisch – ' + (istWegegeld(p.ziffer) ? 'ohne Wegegeld (NEF)' : 'wegen GOÄ-Ausschluss abgewählt') + ' (anklicken = wieder rein)</span>' : ''}${mitFaktor ? `<div class="pos-zusatz" data-z="${htmlEsc(p.ziffer)}"></div>` : ''}</div>
         <div class="betrag">${betragVon(p).toFixed(2).replace('.',',')} &euro;</div>
       </label>${lsKurzChip(p) && ausgewaehlteZiffern && ausgewaehlteZiffern.has(p.ziffer) ? '<div class="ls-kurz-reihe ls-assi-reihe">' + lsKurzChip(p) + '</div>' : ''}`;
     const innen = loeschbar ? `<div class="wisch-huelle" data-eigene="${htmlEsc(p.ziffer)}"><div class="wisch-hinter">&#128465; Löschen</div>${label}</div>` : label;
@@ -27243,7 +27251,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v746';
+const APP_VERSION = 'v747';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
