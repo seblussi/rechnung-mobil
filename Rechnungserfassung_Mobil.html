@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-mVuRldpKE5ZAGRpL749DgJZDRgRCIrz5lt4FV3DlLww=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-g3+gYZ2oKT6aMNUV88cufr/4MD8PYA89T/j5LDBFYsU=' 'sha256-menxAuCpLlmQygCfuXkAWR6zQM7wlxjsHANWyXtNvo8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -19257,10 +19257,11 @@ let meldeGeprueft = 0;
 try{ if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', (e)=>{ if(e.data === 'antwort-pruefen'){ meldeGeprueft = 0; setTimeout(()=>{ meldeAntwortPruefen().catch(()=>{}); }, 800); } }); }catch(_){}
 // Nach Antworten sieht die App nur, wenn schon einmal eine Nachricht geschickt wurde: beim Start und beim Zurückkommen, höchstens alle 5 Minuten
 async function meldeAntwortPruefen(){
-  if(!LS.get('melde_chat', false) || document.hidden || navigator.onLine === false || Date.now() - meldeGeprueft < 3e5 || meldeNurMail()) return; meldeGeprueft = Date.now();
+  if(!LS.get('melde_chat', false) || document.hidden || document.getElementById('meldeVerlauf') || navigator.onLine === false || Date.now() - meldeGeprueft < 3e5 || meldeNurMail()) return; meldeGeprueft = Date.now();
   try{ const r = await meldeHolen({ schritt: 'zahl' }), alt = document.getElementById('btnMelden').classList.contains('neu'); meldePunkt(r.neu); if(r.neu && !alt) appToastAnzeigen('Antwort auf deine Rückmeldung: oben auf die Sprechblase tippen.', 4500); }catch(_){}
 }
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(()=>{ meldeAntwortPruefen().catch(()=>{}); }, 1500); });
+setInterval(()=>{ meldeAntwortPruefen().catch(()=>{}); }, 60000);   // auch bei offener App (28.12.2026); gefragt wird weiterhin höchstens alle 5 Minuten
 // Benachrichtigung bei einer Antwort (Wunsch 24.12.2026), nur auf Wunsch und je Gerät: im Browser per Web Push, in der Android-App fragt das
 // Gerät stündlich mit einem Rufzeichen nach, das nur „neu: ja/nein“ liefert. Nie mit Inhalt.
 const meldePush = {
@@ -19295,7 +19296,8 @@ async function meldeDialog(){
     [{ label: mail ? 'Abbrechen' : 'Schließen', akt: 'nein' }, { label: los, akt: 'ja', primaer: true }]);
   const w = document.querySelector('.beta-overlay.aktiv .melde'), t = document.getElementById('meldeText'), info = document.getElementById('meldeInfo'), verlauf = document.getElementById('meldeVerlauf');
   const sagen = (text, gut)=>{ info.textContent = text; info.classList.toggle('gut', !!gut); }, ersatz = (an)=>{ document.getElementById('meldeErsatz').hidden = !an; };
-  const zeichnen = (liste)=>{ verlauf.hidden = !liste.length; verlauf.innerHTML = meldeVerlaufHtml(liste); verlauf.scrollTop = verlauf.scrollHeight; };
+  let stand = '', lauf = 0;
+  const zeichnen = (liste)=>{ stand = JSON.stringify(liste); verlauf.hidden = !liste.length; verlauf.innerHTML = meldeVerlaufHtml(liste); verlauf.scrollTop = verlauf.scrollHeight; };
   if(w){
     const waehlen = (a)=>{ meldeEntwurf.art = a; w.querySelectorAll('[data-melde]').forEach((x)=>{ const an = x.dataset.melde === a; x.classList.toggle('an', an); x.setAttribute('aria-pressed', an); }); };
     w.querySelectorAll('[data-melde]').forEach((b)=> b.onclick = ()=> waehlen(meldeEntwurf.art === b.dataset.melde ? '' : b.dataset.melde));
@@ -19304,11 +19306,14 @@ async function meldeDialog(){
     { const m = document.getElementById('meldeMail'); if(m) m.onclick = ()=> feedbackSenden(meldeEntwurf.art, t.value.trim(), seite); }
     if(chat) meldeHolen({ schritt: 'lesen' }).then((r)=>{ if(verlauf.isConnected){ zeichnen(r.liste); meldePunkt(0); meldePush.zeigen(); try{ if(window.Nativ && Nativ.an) Nativ.antwortGelesen(); }catch(_){} } }).catch((e)=>{ if(verlauf.isConnected) verlauf.innerHTML = '<p class="mc-leer">Verlauf nicht abrufbar. ' + htmlEsc(e.message) + '</p>'; });
     const ja = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> x.textContent === los);
+    // Wunsch 28.12.2026: Antworten erscheinen im offenen Fenster von selbst; der Text im Eingabefeld bleibt dabei unberührt
+    if(!mail){ const uhr = setInterval(async ()=>{ if(!verlauf.isConnected){ clearInterval(uhr); return; } if(document.hidden || navigator.onLine === false || !LS.get('melde_chat', false) || (ja && ja.disabled)) return;
+      const n = ++lauf; try{ const r = await meldeHolen({ schritt: 'lesen' }); if(n === lauf && verlauf.isConnected && JSON.stringify(r.liste) !== stand) zeichnen(r.liste); }catch(_){} }, 15000); }
     if(ja) ja.addEventListener('click', async (ev)=>{
       const halt = ()=>{ ev.stopImmediatePropagation(); ev.preventDefault(); };
       if(!t.value.trim()){ halt(); sagen('Bitte kurz schreiben, worum es geht.'); t.focus(); return; }
       if(mail) return;
-      halt(); ja.disabled = true; ja.textContent = 'wird gesendet …'; sagen(''); ersatz(false);
+      halt(); lauf++; ja.disabled = true; ja.textContent = 'wird gesendet …'; sagen(''); ersatz(false);
       try{
         const r = await meldeSiegel.senden({ art: meldeEntwurf.art, text: t.value.trim(), info: 'v' + String(APP_VERSION).replace(/^v/, '') + ' · ' + meldeGeraet() + (seite ? ' · ' + seite : '') });
         LS.set('melde_chat', true); meldeEntwurf = { art: '', text: '' }; if(!w.isConnected){ appToastAnzeigen('Rückmeldung gesendet.', 2500); return; }
@@ -27232,7 +27237,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v742';
+const APP_VERSION = 'v743';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
