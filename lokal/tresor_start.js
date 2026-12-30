@@ -753,14 +753,14 @@
       b.setAttribute('aria-label', 'Passwort anzeigen'); b.innerHTML = AUF;
       b.addEventListener('mousedown', (e)=> e.preventDefault());   // Fokus bleibt im Feld (Tastatur am Handy bleibt offen)
       b.addEventListener('click', (e)=>{ e.preventDefault(); e.stopPropagation();
-        const zeigen = i.type === 'password'; i.type = zeigen ? 'text' : 'password';
+        const g = i.classList.contains('geheim'), zeigen = g ? !i.classList.contains('offen') : i.type === 'password'; if(g) i.classList.toggle('offen', zeigen); else i.type = zeigen ? 'text' : 'password';   // .geheim: verdecktes Textfeld (Einstellungen)
         b.innerHTML = zeigen ? ZU : AUF; b.classList.toggle('an', zeigen); b.setAttribute('aria-label', zeigen ? 'Passwort verbergen' : 'Passwort anzeigen'); });
       h.appendChild(b);
     }
-    const alle = (w)=>{ if(w && w.querySelectorAll) w.querySelectorAll('input[type=password]').forEach(auge); };
+    const alle = (w)=>{ if(w && w.querySelectorAll) w.querySelectorAll('input[type=password], input.geheim').forEach(auge); };
     const los = ()=>{
       document.head.appendChild(st); alle(document);
-      new MutationObserver((ms)=> ms.forEach((m)=> m.addedNodes.forEach((n)=>{ if(n.nodeType !== 1) return; if(n.matches('input[type=password]')) auge(n); else alle(n); })))
+      new MutationObserver((ms)=> ms.forEach((m)=> m.addedNodes.forEach((n)=>{ if(n.nodeType !== 1) return; if(n.matches('input[type=password], input.geheim')) auge(n); else alle(n); })))
         .observe(document.body, { childList: true, subtree: true });
     };
     if(document.body) los(); else document.addEventListener('DOMContentLoaded', los);
