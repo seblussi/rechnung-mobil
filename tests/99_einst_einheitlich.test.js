@@ -4,7 +4,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }), Z = process.env.ZIEL; await oeffnen(p, basis); await appLaeuft(p); await p.waitForTimeout(1500);
   await p.evaluate(()=>{ LS.set('seitenhilfe', false); document.querySelectorAll('.beta-overlay.aktiv').forEach((o)=> o.classList.remove('aktiv')); const x = document.getElementById('alphaPflicht'); if(x) x.remove(); if(window.Tresor) Tresor.passkeyUnterstuetzt = async ()=> true; ansichtEinstellungen('bank'); }); await p.waitForTimeout(700);
   const titel = (k)=> p.evaluate((k)=> [...document.querySelectorAll('.e2-seite[data-kat="' + k + '"] .e2-block:not([hidden]) > .e2-btitel')].map((x)=> x.textContent), k);
-  const b = await titel('bank'), sp = b.map((x)=> /Leichenschau/.test(x) ? 1 : /Vertretungsärzte/.test(x) ? 2 : /Rechnungsnummer/.test(x) ? 3 : /Mahngebühr/.test(x) ? 4 : 0);
+  const b = await titel('bank'), sp = b.map((x)=> /Leichenschau/.test(x) ? 1 : /Vertretungsärzte/.test(x) ? 2 : /Rechnungsnummer/.test(x) ? 3 : /Mahngebühr/.test(x) ? 4 : /Wortwahl/.test(x) ? '' : 0);
   pr('Bank: Hauptkonto, Konto Vertretungsärzte, Rechnungsnummer, Mahngebühr ganz unten', sp.join('') === '1234', b);
   const k1 = await p.evaluate(()=>({ an: chkAerzteGleich.checked, zu: aerzteKonto.hidden }));
   await p.click('#chkAerzteGleich'); await p.waitForTimeout(150);
