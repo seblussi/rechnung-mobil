@@ -9,7 +9,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const r = await p.evaluate(async (ART)=>{
       for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> ART === 'ls');
       const token = await msGraphTokenHolen();
-      const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
+      const docm = await rechnungsVorlageLaden(token);
       const excel = await excelVorlageZeilenLaden(token, ART);
       const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
       if(ART === 'pt'){

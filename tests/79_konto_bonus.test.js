@@ -21,7 +21,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const zt = new Map();
   const zugriffe = { async ersetzen(e){ zt.set(e.partitionKey + '|' + e.rowKey, { ...e }); }, async abPartition(pk){ return [...zt.values()].filter((e)=> e.partitionKey >= pk); }, async loeschenVor(){} };
   const pp = new Map();
-  const kern = erstelleKern({ env, speicher, zugriffe, schlafen: ()=> Promise.resolve(), fetch: async (url, opt)=>{
+  const kern = erstelleKern({ testgeldBriefe: true, env, speicher, zugriffe, schlafen: ()=> Promise.resolve(), fetch: async (url, opt)=>{
     if(/paypal\.com/.test(url)){
       const ant = (j)=> ({ ok: true, status: 200, json: async ()=> j });
       if(/oauth2\/token$/.test(url)) return ant({ access_token: 'T', expires_in: 3000 });

@@ -9,7 +9,7 @@ module.exports = async ({ browser, basis, pr })=>{
     window.rechnungZeilenPruefen = ()=>{};   // Sperre vor der PDF hier aus: geprueft wird die Pruefung vor dem Versand
     const pdfAus = async (art, aendern)=>{
       const token = await msGraphTokenHolen();
-      const docm = await (await fetch('./starter/' + (art === 'pt' ? 'Vorlage_Abrechnung_Privatpatienten_Makros_v4.docm' : 'Vorlage_Abrechnung_Leichenschau_Makros_v4.docm'))).arrayBuffer();
+      const docm = await (await fetch('./starter/Vorlage_Rechnung.docx')).arrayBuffer();
       const excel = await excelVorlageZeilenLaden(token, art);
       const f = JSON.parse(JSON.stringify(ladeFaelle(art)[0])); f.art = art;
       const d = fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); if(aendern) aendern(d);
@@ -18,7 +18,7 @@ module.exports = async ({ browser, basis, pr })=>{
     };
     out.pt = await briefFensterPruefen(await pdfAus('pt'));
     // schon gespeicherte alte Vorlage (ohne Abstand): wird beim Erzeugen automatisch korrigiert
-    { const roh = await (await fetch('./starter/Vorlage_Abrechnung_Privatpatienten_Makros_v4.docm')).arrayBuffer();
+    { const roh = await (await fetch('./starter/Vorlage_Rechnung.docx')).arrayBuffer();
       const z = await JSZip.loadAsync(roh); let x = await z.file('word/document.xml').async('string');
       x = x.replace(/<w:spacing w:before="680"\/>/g, ''); out.altOhne = !/w:before="680"/.test(x); z.file('word/document.xml', x);
       const alt = await z.generateAsync({ type: 'arraybuffer' });

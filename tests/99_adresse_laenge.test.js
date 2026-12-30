@@ -31,7 +31,7 @@ module.exports = async ({ browser, basis, pr })=>{
   // Fehlermeldung vor dem Versand, so wie sie im Ergebnisfenster erscheint
   const f = await p.evaluate(async ()=>{
     const token = await msGraphTokenHolen();
-    const docm = await (await fetch('./starter/Vorlage_Abrechnung_Leichenschau_Makros_v4.docm')).arrayBuffer();
+    const docm = await (await fetch('./starter/Vorlage_Rechnung.docx')).arrayBuffer();
     const excel = await excelVorlageZeilenLaden(token, 'ls');
     const fall = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); fall.art = 'ls';
     const d = fallRechnungsdaten(fall, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())); d.bname = 'Bestattungshaus Mustermann-Müllerschön und Söhne GmbH & Co. KG';

@@ -32,7 +32,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return ant(404, {});
   };
   const sp = speicher(), env = { ERLAUBTE_HERKUNFT: 'https://a.test', ZUGANGSCODES: 'def-456,a02-aaaa-bbbb', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', PAYPAL_CLIENT_ID: 'i', PAYPAL_GEHEIM: 'g', KONTO_SPEICHER: 'x', LXP_BENUTZER: 'lx', LXP_APIKEY: 'ly', STATISTIK_SCHLUESSEL: 'stat', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0' };
-  const k = erstelleKern({ env, fetch: holen, schlafen: async ()=>{}, speicher: sp, jetzt: ()=> zeit }), ctx = { log: ()=>{} };
+  const k = erstelleKern({ testgeldBriefe: true, env, fetch: holen, schlafen: async ()=>{}, speicher: sp, jetzt: ()=> zeit }), ctx = { log: ()=>{} };
   const ruf = async (aktion, d, kopf)=>{ const r = await k.konto({ method: 'POST', params: { aktion }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, ctx); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); };
   const erst = (t, d)=> ruf('erstatten', Object.assign({ schluessel: 'stat', kennung: KID(t).slice(0, 12) }, d || {}));
   const webhook = async (type, o)=>{ const ts = Math.floor(zeit / 1000), roh = JSON.stringify({ id: 'e' + Math.random(), type, data: { object: o } }); return k.stripeWebhook({ method: 'POST', headers: new Map(Object.entries({ 'stripe-signature': 't=' + ts + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(ts + '.' + roh).digest('hex') })), text: async ()=> roh }, ctx); };

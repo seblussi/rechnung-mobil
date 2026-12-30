@@ -19,7 +19,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return { ok: false, status: 404, headers: new Map(), json: async ()=> ({}) }; };
   const env0 = { ERLAUBTE_HERKUNFT: 'https://a.test', ZUGANGSCODES: 'def-456', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'w', LXP_BENUTZER: 'x', LXP_APIKEY: 'y', KONTO_SPEICHER: 'x', STATISTIK_SCHLUESSEL: 'stat', GITHUB_TOKEN: 'github_pat_test' };
   const U = '11111111-2222-3333-4444-555555555555', env = Object.assign({}, env0, { EINSPIELEN_CLIENT: U, EINSPIELEN_TENANT: U, EINSPIELEN_ABO: U, EINSPIELEN_GRUPPE: 'rg', WEBSITE_SITE_NAME: 'lxp-x', EINRICHTUNG_STAND: '3' });
-  const bau = (e, sp)=>{ const k = erstelleKern({ env: e, fetch: holen, schlafen: async ()=>{}, speicher: sp }); return async (aktion, d)=>{ const r = await k.konto({ method: 'POST', params: { aktion }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, { log: ()=>{} }); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); }; };
+  const bau = (e, sp)=>{ const k = erstelleKern({ testgeldBriefe: true, env: e, fetch: holen, schlafen: async ()=>{}, speicher: sp }); return async (aktion, d)=>{ const r = await k.konto({ method: 'POST', params: { aktion }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, { log: ()=>{} }); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); }; };
   const sp = speicher(), ruf = bau(env, sp), S = { schluessel: 'stat' };
   pr('Einspielen/Bibliothek nur mit Statistik-Schlüssel', (await ruf('einspielen', { schluessel: 'falsch', los: true, stand: 'abcdefabcdef' })).s === 403 && !rufe.length);
   const a = await ruf('einspielen', S);

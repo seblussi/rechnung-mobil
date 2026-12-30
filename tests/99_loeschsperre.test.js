@@ -1,0 +1,13 @@
+// Löschsperre: verschickte Rechnung, Fassung, freigegebene, geplante; gemischte Auswahl
+const { geraet, oeffnen, appLaeuft } = require('./hilfe');
+module.exports = async ({ browser, basis, pr })=>{   // Wunsch 30.12.2026: verschickt ist verschickt, Rechnungen wie Erinnerungen
+  const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 860 }); await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p); await p.waitForTimeout(700);
+  await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); });
+  const e = await p.evaluate(()=>{ const b = (typ, u, x)=> Object.assign({ typ, renu: 'ME-1', datei: 'ME-1_x', z: { nr: 7, v: Object.assign([], { 20: u }) } }, x); const f = (typ, u)=> briefVerschickt(b(typ, u));
+    return { nie: f('ORIG', ''), fb: f('ORIG', 'OHNEFB'), orig: f('ORIG', 'LXP:1'), mitErin: f('ORIG', 'LXP:M1'), frei: f('ORIG', 'WEG:1 | NRFEST'), m1: f('M1', 'LXP:1'), m1w: f('M1', 'LXP:1 | LXP:M1'), m1f: f('M1', 'WEG:M1 | NRFEST'), a2: f('2A', 'LXP:2A'), a2n: f('2A', 'LXP:1'), fs: f('FS1', '') }; });
+  pr('Sperre gilt für Rechnung, Erinnerung, andere Adresse und frühere Fassung, auch nach „Freigeben“', !e.nie && !e.fb && e.orig && e.mitErin && e.frei && !e.m1 && e.m1w && e.m1f && e.a2 && !e.a2n && e.fs, e);
+  const lauf = async (liste)=>{ await p.evaluate((l)=>{ window.__del = 0; wordLoeschen = async ()=>{ window.__del++; }; const g = gx; gx = async (t, m, ...r)=>{ if(m === 'DELETE'){ window.__del++; return {}; } return g(t, m, ...r); }; window.__e = betaAktionLoeschen(l.map(([typ, u, geplant])=> ({ typ, renu: 'ME-1', datei: 'ME-1', geplant: geplant || null, z: { nr: 7, v: Object.assign([], { 20: u, 21: '10.12.2026' }) } }))); }, liste); await p.waitForSelector('.beta-overlay.aktiv button'); await p.waitForTimeout(200); const t = await p.evaluate(()=> document.querySelector('.beta-overlay.aktiv').innerText); if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/loeschsperre' + liste.length + '.png' }); await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].pop().click()); return { t, e: await p.evaluate(()=> window.__e), del: await p.evaluate(()=> window.__del) }; };
+  const a = await lauf([['ORIG', 'LXP:1']]); pr('Verschickte Rechnung: Hinweis statt Löschen', /Rechnung ME-1/.test(a.t) && /nicht mehr löschen/.test(a.t) && a.e === false && !a.del, a);
+  const b = await lauf([['ORIG', 'LXP:1', { datum: '2027-01-05' }]]); pr('Geplanter Brief: erst stornieren', /Termin stornieren/.test(b.t) && b.e === false && !b.del, b);
+  pr('keine Skriptfehler', !p.fehler.length, p.fehler.slice(0, 3)); await p.context().close();
+};

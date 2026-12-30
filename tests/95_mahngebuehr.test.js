@@ -8,7 +8,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const ART = 'pt';   // Leichenschau bekommt nie eine Mahngebuehr (Wunsch 11.12.2026)
     for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> false);
     const token = await msGraphTokenHolen();
-    const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
+    const docm = await rechnungsVorlageLaden(token);
     const excel = await excelVorlageZeilenLaden(token, ART);
     const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
     const daten = fallRechnungsdaten(f, Object.assign({}, ladeEinstellungen(), { name: 'Dr. Test', bank: 'Testbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' }));
@@ -31,7 +31,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const pg = await doc.getPage(1), vp = pg.getViewport({ scale: 1.6 });
     const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), gesamt: /102,40/.test(txt), alt: /99,40/.test(txt), lsKeine: await (async ()=>{ const t2 = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.ls), e2 = await excelVorlageZeilenLaden(token, 'ls'), f2 = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); f2.art = 'ls'; const z2 = await JSZip.loadAsync(await (await rechnungDocxErzeugen(t2, e2.zeilen, fallRechnungsdaten(f2, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob')).inhalt.arrayBuffer()), x2 = await z2.file('word/document.xml').async('string'); return (await mahngebuehrAnwenden(z2, x2, x2, 3, { art: 'ls', abgeschickt: '01.01.2026', renu: 'X' }, [])) === x2; })(), lsText: betaMahnungZahlungstext(1, '11.09.2026', [], true), lsText2: betaMahnungZahlungstext(2, '11.09.2026', ['20.10.2026'], true), ptText: betaMahnungZahlungstext(1, '11.09.2026', [], false), png: c.toDataURL('image/png').split(',')[1] };
+    return { standard, anz, w, zeile: /Mahngebühr\|3,00/.test(txt), gesamt: /102,40/.test(txt), alt: /99,40/.test(txt), lsKeine: await (async ()=>{ const t2 = await rechnungsVorlageLaden(token), e2 = await excelVorlageZeilenLaden(token, 'ls'), f2 = JSON.parse(JSON.stringify(ladeFaelle('ls')[0])); f2.art = 'ls'; const z2 = await JSZip.loadAsync(await (await rechnungDocxErzeugen(t2, e2.zeilen, fallRechnungsdaten(f2, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob')).inhalt.arrayBuffer()), x2 = await z2.file('word/document.xml').async('string'); return (await mahngebuehrAnwenden(z2, x2, x2, 3, { art: 'ls', abgeschickt: '01.01.2026', renu: 'X' }, [])) === x2; })(), lsText: betaMahnungZahlungstext(1, '11.09.2026', [], true), lsText2: betaMahnungZahlungstext(2, '11.09.2026', ['20.10.2026'], true), ptText: betaMahnungZahlungstext(1, '11.09.2026', [], false), png: c.toDataURL('image/png').split(',')[1] };
   });
   if(process.env.BILDER) fs.writeFileSync(process.env.BILDER + '/mahngebuehr.png', Buffer.from(r.png, 'base64'));
   pr('Anzahl: mit 30-Tage-Hinweis erst ab Tag 34, ohne Hinweis ab der 2. Erinnerung', JSON.stringify(r.anz) === JSON.stringify({ mitHinweisFrueh: 0, mitHinweis: 1, mitHinweis2: 2, ohne1: 0, ohne2: 1 }), r.anz);
@@ -46,7 +46,7 @@ module.exports = async ({ browser, basis, pr })=>{
     await p.evaluate(async (modus)=>{
       const e = ladeEinstellungen(); e.mahngebuehr = modus; speichereEinstellungen(e);
       const token = await msGraphTokenHolen();
-      const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.pt), excel = await excelVorlageZeilenLaden(token, 'pt');
+      const docm = await rechnungsVorlageLaden(token), excel = await excelVorlageZeilenLaden(token, 'pt');
       const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt';
       const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob');
       const zip = await JSZip.loadAsync(await erg.inhalt.arrayBuffer()), xml = await zip.file('word/document.xml').async('string');

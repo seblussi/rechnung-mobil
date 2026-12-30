@@ -51,10 +51,9 @@ module.exports = async ({ browser, basis, pr })=>{
   // Foto: Kamera-Knopf nimmt das Bild auf und oeffnet die Dokumentation mit dem Foto
   const bild = await p.evaluate(()=> new Promise(r=>{ const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#1565c0"; g.fillRect(0, 0, 400, 300); r(c.toDataURL("image/jpeg").split(",")[1]); }));
   await p.setInputFiles("#gkvDokuBox input[data-dokuschnell=foto]", { name: "kamera.jpg", mimeType: "image/jpeg", buffer: Buffer.from(bild, "base64") });
-  await p.waitForFunction(()=> document.querySelectorAll(".doku-overlay .doku-foto").length > 0, null, { timeout: 8000 }).catch(()=>{});
   await p.waitForSelector(".doku-gross [data-dg=fertig]"); await p.waitForSelector(".dg-schnitt"); await p.waitForTimeout(200); await p.click(".doku-gross [data-dg=fertig]"); await p.waitForFunction(()=> !document.querySelector(".doku-gross"));   // seit 27.12.2026: gleich Zuschneiden anbieten
-  const f = await p.evaluate(()=> ({ offen: !!document.querySelector(".doku-overlay"), fotos: document.querySelectorAll(".doku-overlay .doku-foto").length }));
-  pr("Kamera-Knopf: Foto landet direkt in der Dokumentation", f.offen && f.fotos === 1, f);
+  await p.waitForTimeout(500); const f = await p.evaluate(()=> ({ offen: !!document.querySelector(".doku-overlay"), kurz: document.getElementById("dokuKurz").textContent }));
+  pr("Kamera-Knopf: Foto gespeichert, zurück im Fall ohne Doku-Übersicht (Wunsch 30.12.2026)", !f.offen && /1 Foto/.test(f.kurz), f);
   await p.evaluate(()=>{ const z = document.querySelector(".doku-overlay .nfp-zu"); if(z) z.click(); }); await p.waitForTimeout(500);
   // Querformat: Dokumentation links unten
   await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(800);

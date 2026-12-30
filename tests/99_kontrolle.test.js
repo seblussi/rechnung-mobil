@@ -12,7 +12,7 @@ function speicher(){
 module.exports = async ({ browser, basis, pr })=>{
   let zeit = Date.parse('2026-12-21T12:00:00Z'); const TAG = 864e5, sp = speicher();
   const env = { ERLAUBTE_HERKUNFT: 'https://a.test', ZUGANGSCODES: 'def-456', STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'w', LXP_BENUTZER: 'x', LXP_APIKEY: 'y', KONTO_SPEICHER: 'x', STATISTIK_SCHLUESSEL: 'stat' };
-  const k = erstelleKern({ env, fetch: async ()=> ({ ok: false, status: 404, headers: new Map(), json: async ()=> ({}) }), schlafen: async ()=>{}, speicher: sp, jetzt: ()=> zeit }), ctx = { log: ()=>{} };
+  const k = erstelleKern({ testgeldBriefe: true, env, fetch: async ()=> ({ ok: false, status: 404, headers: new Map(), json: async ()=> ({}) }), schlafen: async ()=>{}, speicher: sp, jetzt: ()=> zeit }), ctx = { log: ()=>{} };
   const ruf = async (d)=>{ const r = await k.konto({ method: 'POST', params: { aktion: 'kontrolle' }, headers: new Map(Object.entries({ origin: 'https://a.test', 'x-client-ip': '1.1.1.1' })), text: async ()=> JSON.stringify(d) }, ctx); return Object.assign({ s: r.status }, JSON.parse(r.body || '{}')); };
   pr('Kontrolle nur mit Statistik-Schlüssel', (await ruf({ schluessel: 'falsch' })).s === 403);
   let x = await ruf({ schluessel: 'stat' });

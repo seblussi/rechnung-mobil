@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="cc98de3ee0e1"
+CODE_STAND="07d26cd186ed"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -1035,6 +1035,8 @@ function erstelleKern(deps) {
     if (pfad === 'printjobs' && methode === 'POST' && !test && !(await zahlartenFuer(kid)).length) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
     // Wunsch 28.12.2026: steht der Server auf Test, wird ein echter Brief abgelehnt statt still als Testbrief angenommen (und abgebucht)
     if (pfad === 'printjobs' && methode === 'POST' && !test && briefeNurTest()) return json(409, cors, { status: 409, message: 'Der Server steht auf Test und verschickt gerade keine echten Briefe. Es wurde nichts verschickt und nichts abgebucht. Testbriefe gehen weiterhin.', nurTest: true });
+    // Wunsch 30.12.2026: Zahlungen im Testmodus, Briefdienst live -> mit Spielgeld gibt es keine echten Briefe (sonst zahlt sie der Betreiber)
+    if (pfad === 'printjobs' && methode === 'POST' && !test && nurTest() && !deps.testgeldBriefe) return json(409, cors, { status: 409, message: 'Zahlungen laufen an diesem Server noch im Testmodus. Über das Guthaben gehen deshalb nur Testbriefe, echte Briefe nur über einen eigenen LetterXpress-Zugang. Es wurde nichts verschickt und nichts abgebucht.', nurTest: true });
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });
@@ -4216,7 +4218,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: 'cc98de3ee0e1' };
+module.exports = { code: '07d26cd186ed' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )

@@ -547,6 +547,8 @@ function erstelleKern(deps) {
     if (pfad === 'printjobs' && methode === 'POST' && !test && !(await zahlartenFuer(kid)).length) return json(403, cors, { status: 403, message: ZAHLEN_ZU_TEXT, zahlenZu: true });
     // Wunsch 28.12.2026: steht der Server auf Test, wird ein echter Brief abgelehnt statt still als Testbrief angenommen (und abgebucht)
     if (pfad === 'printjobs' && methode === 'POST' && !test && briefeNurTest()) return json(409, cors, { status: 409, message: 'Der Server steht auf Test und verschickt gerade keine echten Briefe. Es wurde nichts verschickt und nichts abgebucht. Testbriefe gehen weiterhin.', nurTest: true });
+    // Wunsch 30.12.2026: Zahlungen im Testmodus, Briefdienst live -> mit Spielgeld gibt es keine echten Briefe (sonst zahlt sie der Betreiber)
+    if (pfad === 'printjobs' && methode === 'POST' && !test && nurTest() && !deps.testgeldBriefe) return json(409, cors, { status: 409, message: 'Zahlungen laufen an diesem Server noch im Testmodus. Über das Guthaben gehen deshalb nur Testbriefe, echte Briefe nur über einen eigenen LetterXpress-Zugang. Es wurde nichts verschickt und nichts abgebucht.', nurTest: true });
     if (pfad === 'printjobs' && methode === 'POST') {
       const l = daten.letter;
       if (!l || typeof l.base64_file !== 'string' || !l.base64_file) return json(400, cors, { status: 400, message: 'Brief fehlt.' });

@@ -6,7 +6,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return [s([], []), s([1], [1]), s([], [1]), s([2], [1, 2]), s([], [1], [1])]; });
   pr('Stufen: erste, zweite, gelöschte 1. und noch geplanter Brief', JSON.stringify(st) === JSON.stringify(['1||', '2||', '2|1|', '3|1|', '2||1']), st);
   await p.evaluate(async ()=>{
-    const token = await msGraphTokenHolen(), docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.pt), excel = await excelVorlageZeilenLaden(token, 'pt');
+    const token = await msGraphTokenHolen(), docm = await rechnungsVorlageLaden(token), excel = await excelVorlageZeilenLaden(token, 'pt');
     const e0 = ladeEinstellungen(); e0.mahngebuehr = 'aus'; speichereEinstellungen(e0);
     const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt'; const d = fallRechnungsdaten(f, Object.assign({}, ladeEinstellungen(), { name: 'Dr. Test', bank: 'B', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' }));
     const buf = await (await rechnungDocxErzeugen(docm, excel.zeilen, d, 'blob')).inhalt.arrayBuffer(), basis = renuDateiname(d.renu);

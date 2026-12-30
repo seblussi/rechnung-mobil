@@ -6,7 +6,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const r = await p.evaluate(async ()=>{
     let msPdf = 0; const f0 = window.fetch; window.fetch = (u, o)=>{ if(/format=pdf/.test(String(u && u.url || u))) msPdf++; return f0(u, o); };
     const token = await msGraphTokenHolen();
-    const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE.pt);
+    const docm = await rechnungsVorlageLaden(token);
     const excel = await excelVorlageZeilenLaden(token, 'pt');
     const f = JSON.parse(JSON.stringify(ladeFaelle('pt')[0])); f.art = 'pt';
     const erg = await rechnungDocxErzeugen(docm, excel.zeilen, fallRechnungsdaten(f, Object.assign({ iban: 'DE89 3704 0044 0532 0130 00' }, ladeEinstellungen())), 'blob');

@@ -34,9 +34,8 @@ module.exports = async ({ browser, basis, pr })=>{
     // Statistik waehrend des Dienstes nur vormerken
     const h = new Date(), vor = new Date(h.getTime() - 2 * 3600000), bis = new Date(h.getTime() + 6 * 3600000), z = (d)=> String(d.getHours()).padStart(2, '0') + ':00';
     LS.set('live_dienst', { datum: liveIso(vor), von: z(vor), bis: z(bis), art: 'Fahrdienst', schicht: 'Nacht 1' });
-    window.__fbSpaeterTest = true; out.laeuft = fbDienstLaeuft(); out.wartetJetzt = fbWartet(h, ''); out.wartetFrueher = fbWartet(new Date(h.getTime() - 3 * 864e5), ''); window.__fbSpaeterTest = false; out.wartetLokal = typeof LokalGraph === 'undefined' ? false : fbWartet(h, '');
+    out.klar = fbDienstKlar(h, ''); out.klarKein = fbDienstKlar(h, 'kein');
     LS.set('live_dienst', null);
-    window.__fbSpaeterTest = true; out.ohneDienst = fbWartet(h, ''); window.__fbSpaeterTest = false;
     // Startkarte: Bezirk <-> alle Faelle
     skAnsichtModus = 'bezirk';
     const o = skBezirkOpt(3); out.modus0 = o.modus();
@@ -51,7 +50,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('weit außerhalb: keine Kandidaten', JSON.stringify(r.fern) === '[0,0]');
   pr('gewählter Dienst bleibt ohne Frage', r.gewaehlt === 'x|y|z');
   pr('„Keinem Dienst“: gehört zu keinem Dienst, LS/PT nicht ins Fahrtenbuch', r.keinZu === false && r.fbKein && r.fbKein.uebersprungen === true, r.fbKein);
-  pr('Laufender Dienst: seine Fälle warten mit der Excel, ältere nicht; ohne Dienst und bei lokalem Fahrtenbuch nie', r.laeuft && r.wartetJetzt && !r.wartetFrueher && !r.wartetLokal && !r.ohneDienst, r);
+  pr('Laufender Dienst: Zuordnung ohne Rückfrage, der Fall kann gleich im Hintergrund in die Excel; „keinem Dienst“ nicht', r.klar && !r.klarKein, r);
   pr('Startkarte: Bezirk → alle Fälle → Bezirk; ohne Fälle immer Bezirk', r.modus0 === 'bezirk' && r.modus1 === 'faelle' && r.modus2 === 'bezirk' && r.modusOhne === 'bezirk', r);
   // Plus-Menue neben der linken senkrechten Leiste
   await p.setViewportSize({ width: 1200, height: 760 });

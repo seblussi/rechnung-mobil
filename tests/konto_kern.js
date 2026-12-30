@@ -127,7 +127,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   // ---------- Weiterleitung wie Version 6 ----------
   let env = { ERLAUBTE_HERKUNFT: 'https://seblussi.github.io' };
   process.env.PDF_PRUEFUNG = 'aus';   // Attrappen-PDFs; die echte Pruefung testet der Block „Seitenzaehlung“
-  let k = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf });
+  let k = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf });
   let r = await k.lxp(anfrage('_version'), ctx); let j = JSON.parse(r.body);
   pr('_version meldet den Code-Stand (Feld "code")', 'code' in j, j);
   {
@@ -166,14 +166,14 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10',
     STATISTIK_SCHLUESSEL: 'stat-geheim', FIRMA_NAME: 'Muster UG' };
   let jetzt = Date.parse('2026-11-20T10:00:00Z');
-  k = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, zugriffe: zug, jetzt: ()=> jetzt, lxpGuthaben: async ()=> ({ balance: 12.5 }) });
+  k = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, zugriffe: zug, jetzt: ()=> jetzt, lxpGuthaben: async ()=> ({ balance: 12.5 }) });
   gesendet.length = 0;
   r = await k.lxp(anfrage('_version'), ctx); j = JSON.parse(r.body);
   pr('Version meldet Konto eingerichtet', j.konto === true, j);
   {
     // eigenes LetterXpress-Guthaben (Wunsch 04.12.2026): fragt mit den Zugangsdaten des Nutzers, nie mit denen des Betreibers
     let gefragt = null;
-    const kg = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, zugriffe: zug, jetzt: ()=> jetzt, lxpGuthaben: async (x)=>{ gefragt = x; return x.auth.apikey === 'richtig' ? { balance: '23.45', currency: 'EUR' } : { status: 401, message: 'Unauthorized' }; } });
+    const kg = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, zugriffe: zug, jetzt: ()=> jetzt, lxpGuthaben: async (x)=>{ gefragt = x; return x.auth.apikey === 'richtig' ? { balance: '23.45', currency: 'EUR' } : { status: 401, message: 'Unauthorized' }; } });
     const n0 = gesendet.length;
     let rg = await kg.lxp(anfrage('balance', { _zugang: ZUGANG, auth: { username: 'kollege', apikey: 'richtig', mode: 'test' } }), ctx), jg = JSON.parse(rg.body);
     pr('LetterXpress-Guthaben mit eigenen Zugangsdaten (live gefragt, nicht weitergeleitet)', rg.status === 200 && jg.guthaben === 23.45 && gefragt.auth.username === 'kollege' && gefragt.auth.mode === 'live' && gesendet.length === n0, { jg, gefragt });
@@ -255,7 +255,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
 
   // gleichzeitig: Guthaben fuer genau einen Brief
   const sp3 = speicherMock();
-  const k3 = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp3, jetzt: ()=> jetzt });
+  const k3 = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp3, jetzt: ()=> jetzt });
   const kid3 = crypto.createHash('sha256').update('konto|' + TOKEN).digest('hex');
   await sp3.anlegen({ partitionKey: kid3, rowKey: 'a-x', art: 'aufladung', betrag: 200, zeit: '2026-11-01T00:00:00Z', status: 'ok' });
   const zwei = await Promise.all([k3.lxp(anfrage('printjobs', await brief(1)), ctx), k3.lxp(anfrage('printjobs', await brief(1)), ctx)]);
@@ -264,7 +264,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
 
   // Wunsch 13.12.2026: NotarztDoc mit eigenem Briefpreis; ein Konto bleibt bei seiner App
   {
-    const spN = speicherMock(), kN = erstelleKern({ env: Object.assign({}, env, { PREIS_BRIEF_NOTARZT_CENT: '499' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spN, jetzt: ()=> jetzt });
+    const spN = speicherMock(), kN = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { PREIS_BRIEF_NOTARZT_CENT: '499' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spN, jetzt: ()=> jetzt });
     const TN = 'N'.repeat(40), TD = 'D'.repeat(40), kidN = crypto.createHash('sha256').update('konto|' + TN).digest('hex');
     const st = async (t, prod)=> JSON.parse((await kN.konto(anfrage('stand', Object.assign({ _zugang: ZUGANG, token: t }, prod ? { _produkt: prod } : {})), ctx)).body);
     const sN = await st(TN, 'notarztdoc'), sD = await st(TD);
@@ -292,7 +292,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     else {
       process.env.PDFJS_PFAD = pfadJs;
       const envS = Object.assign({}, env, { PDF_PRUEFUNG: 'an', EINKAUF_BRIEF_CENT: '100', EINKAUF_SEITE_CENT: '10' });
-      const spS = speicherMock(), kS = erstelleKern({ env: envS, fetch: fetchMock, schlafen: keinSchlaf, speicher: spS, jetzt: ()=> jetzt });
+      const spS = speicherMock(), kS = erstelleKern({ testgeldBriefe: true, env: envS, fetch: fetchMock, schlafen: keinSchlaf, speicher: spS, jetzt: ()=> jetzt });
       const TS = 'S'.repeat(40), kidS = crypto.createHash('sha256').update('konto|' + TS).digest('hex');
       await spS.anlegen({ partitionKey: kidS, rowKey: 'a-s', art: 'aufladung', betrag: 5000, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
       const senden = async (buf)=> kS.lxp(anfrage('printjobs', { _zugang: ZUGANG, _konto: TS, _modus: 'live', letter: { base64_file: Buffer.from(buf).toString('base64'), specification: { color: '1', mode: 'simplex', shipping: 'national' } } }), ctx);
@@ -322,7 +322,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   {
     const TG = 'G'.repeat(40), kidG = crypto.createHash('sha256').update('konto|' + TG).digest('hex');
     const envG = Object.assign({}, env, { ONEDRIVE_KONTEN: 'ab' + 'c'.repeat(62) + ',' + kidG.toUpperCase(), STATISTIK_SCHLUESSEL: 'stat-g' });
-    const spG = speicherMock(), kG = erstelleKern({ env: envG, fetch: fetchMock, schlafen: keinSchlaf, speicher: spG, jetzt: ()=> jetzt });
+    const spG = speicherMock(), kG = erstelleKern({ testgeldBriefe: true, env: envG, fetch: fetchMock, schlafen: keinSchlaf, speicher: spG, jetzt: ()=> jetzt });
     await spG.anlegen({ partitionKey: kidG, rowKey: 'a-g', art: 'aufladung', betrag: 5000, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
     await spG.anlegen({ partitionKey: 'pro', rowKey: kidG, vorgabe: 'pro' });
     const GA = 'a1'.repeat(8), GB = 'b2'.repeat(8);
@@ -350,7 +350,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   {
     const envA = Object.assign({}, env, { AKTION_AUFLADEN: '2500:1:2026-11-01:2026-11-30', AKTION_BRIEFPREIS: '99:2026-11-01:2026-11-30', AKTION_CODES: 'WINTER26:2:2026-12-31;ALT:1:2026-10-01',
       WERBEN_BRIEFE: '1', WERBEN_MAX: '1', AKTION_PRO: '0:1:2:2026-11-01:2026-11-30', ABO_MONAT_CENT: '500', ABO_QUARTAL_CENT: '1350', ABO_JAHR_CENT: '5000' });
-    const spA = speicherMock(), kA = erstelleKern({ env: envA, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetzt });
+    const spA = speicherMock(), kA = erstelleKern({ testgeldBriefe: true, env: envA, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetzt });
     const T_ = (c)=> c.repeat(40), KID_ = (t)=> crypto.createHash('sha256').update('konto|' + t).digest('hex');
     const st = async (t)=> JSON.parse((await kA.konto(anfrage('stand', { _zugang: ZUGANG, token: t }), ctx)).body);
     const auf = async (t, cent, rk)=> spA.anlegen({ partitionKey: KID_(t), rowKey: 'a-' + rk, art: 'aufladung', betrag: cent, zeit: new Date(jetzt).toISOString(), status: 'ok' });
@@ -367,7 +367,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Briefpreis-Aktion: 0,99 € statt 1,50 €, mit Ende zur Anzeige', sB.preise.brief === 99 && sB.preise.normal === 150 && sB.preise.aktion.bis === '2026-11-30' && sB.aktionen.briefpreis.preis === 99, sB.preise);
     const rbB = await kA.lxp(anfrage('printjobs', { _zugang: ZUGANG, _konto: TB, _modus: 'live', letter: { base64_file: Buffer.from('%PDF-1.4').toString('base64'), specification: { color: '1', mode: 'simplex', shipping: 'national' } } }), ctx);
     pr('Briefpreis-Aktion: Brief kostet 0,99 €', rbB.status === 200 && (await st(TB)).guthaben === 1000 - 99, rbB.status);
-    const kNach = erstelleKern({ env: envA, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> Date.parse('2026-12-01T12:00:00Z') });
+    const kNach = erstelleKern({ testgeldBriefe: true, env: envA, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> Date.parse('2026-12-01T12:00:00Z') });
     const sNach = JSON.parse((await kNach.konto(anfrage('stand', { _zugang: ZUGANG, token: TB }), ctx)).body);
     pr('nach dem Aktionszeitraum: wieder Normalpreis, keine Aktionen angezeigt', sNach.preise.brief === 150 && !sNach.preise.aktion && !sNach.aktionen.briefpreis && !sNach.aktionen.aufladen, sNach.preise);
     // Aktionscode
@@ -422,7 +422,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   // Wunsch 13.12.2026: Aushang-Code gehoert genau einem Konto (einer Person); eigene weitere Geraete ueber den Kontoschluessel
   {
     const A1 = 'a26-tttt-aaaa';
-    const spA = speicherMock(), kA = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3', ZUGANGSCODES: ZUGANG + ',' + A1 }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetzt });
+    const spA = speicherMock(), kA = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3', ZUGANGSCODES: ZUGANG + ',' + A1 }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetzt });
     const pruef = async (code, k)=>{ const rr = await kA.lxp(anfrage('_code', Object.assign({ _zugang: code }, k ? { _kontoSchluessel: k } : {})), ctx); return { st: rr.status, j: JSON.parse(rr.body || '{}') }; };
     const T1 = 'A'.repeat(40), T2 = 'B'.repeat(40);
     const a = await pruef(A1, T1), b = await pruef(A1, T1), c = await pruef(A1, T2), o = await pruef(A1);
@@ -438,7 +438,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   // Wunsch 13.12.2026: Testerpreis -- Konten mit Testcode: erst Freibriefe, dann bis zu TESTER_BRIEFE Briefe zum Portopreis, danach Normalpreis
   {
     const A1 = 'a26-tttt-pppp';
-    const spT = speicherMock(), kT = erstelleKern({ env: Object.assign({}, env, { PREIS_BRIEF_CENT: '295', TESTER_PREIS_CENT: '149', TESTER_BRIEFE: '2', ZUGANGSCODES: ZUGANG + ',' + A1 }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spT, jetzt: ()=> jetzt });
+    const spT = speicherMock(), kT = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { PREIS_BRIEF_CENT: '295', TESTER_PREIS_CENT: '149', TESTER_BRIEFE: '2', ZUGANGSCODES: ZUGANG + ',' + A1 }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spT, jetzt: ()=> jetzt });
     const TT = 'T'.repeat(40), TN = 'U'.repeat(40);
     const kidT = crypto.createHash('sha256').update('konto|' + TT).digest('hex'), kidN = crypto.createHash('sha256').update('konto|' + TN).digest('hex');
     const st = async (code, t)=> JSON.parse((await kT.konto(anfrage('stand', { _zugang: code, token: t }), ctx)).body);
@@ -453,7 +453,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   }
   // Wunsch 06.12.2026: Willkommensbonus (3 Freibriefe ab der ersten Aufladung von 15 €)
   {
-    const spB = speicherMock(), kB = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spB, jetzt: ()=> jetzt });
+    const spB = speicherMock(), kB = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spB, jetzt: ()=> jetzt });
     const kidB = crypto.createHash('sha256').update('konto|' + TOKEN).digest('hex');
     const standB = async ()=> JSON.parse((await kB.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
     await spB.anlegen({ partitionKey: kidB, rowKey: 'a-klein', art: 'aufladung', betrag: 1000, zeit: '2026-11-01T00:00:00Z', status: 'ok' });
@@ -470,7 +470,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Freibriefe verbraucht: der vierte Brief kostet normal', jB.konto.preis === 150 && !jB.konto.frei && sB.freibriefe === 0 && sB.guthaben === 2480 - 150, { k: jB.konto, f: sB.freibriefe, g: sB.guthaben });
     // Freibriefe gelten ein Jahr
     {
-      let uhr2 = jetzt; const spJ = speicherMock(), kJ = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spJ, jetzt: ()=> uhr2 });
+      let uhr2 = jetzt; const spJ = speicherMock(), kJ = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spJ, jetzt: ()=> uhr2 });
       await spJ.anlegen({ partitionKey: kidB, rowKey: 'a-gross', art: 'aufladung', betrag: 1500, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
       let sJ = JSON.parse((await kJ.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
       const bis = Date.parse(sJ.bonus.bis);
@@ -479,14 +479,14 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('Freibriefe gelten ein Jahr: „bis“ gemeldet, danach 0', sJ.freibriefe === 3 && Math.abs(bis - (jetzt + 365 * 864e5)) < 864e5 && sJ2.freibriefe === 0, { a: sJ.freibriefe, bis: sJ.bonus.bis, b: sJ2.freibriefe });
     }
     // Ruecklastschrift -> offene Freibriefe entfallen
-    const spC = speicherMock(), kC = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spC, jetzt: ()=> jetzt });
+    const spC = speicherMock(), kC = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spC, jetzt: ()=> jetzt });
     await spC.anlegen({ partitionKey: kidB, rowKey: 'a-gross', art: 'aufladung', betrag: 2000, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
     let sC = JSON.parse((await kC.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
     await spC.anlegen({ partitionKey: kidB, rowKey: 'r-x', art: 'rueckbuchung', betrag: -2000, zeit: '2026-11-03T00:00:00Z', status: 'ok' });
     sC = JSON.parse((await kC.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
     pr('Rücklastschrift: offene Freibriefe entfallen (Buchung „bonus-entfallen“)', sC.freibriefe === 0 && sC.bonus.entfallen && sC.buchungen.some((b)=> b.art === 'bonus-entfallen'), sC);
     // verbrauchte Freibriefe werden nach einer Ruecklastschrift nachberechnet
-    const spE = speicherMock(), kE = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spE, jetzt: ()=> jetzt });
+    const spE = speicherMock(), kE = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spE, jetzt: ()=> jetzt });
     await spE.anlegen({ partitionKey: kidB, rowKey: 'a-gross', art: 'aufladung', betrag: 1500, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
     await kE.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx);
     await kE.lxp(anfrage('printjobs', await brief(1)), ctx); await kE.lxp(anfrage('printjobs', await brief(1)), ctx);
@@ -494,7 +494,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const sE = JSON.parse((await kE.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
     pr('Rücklastschrift nach 2 genutzten Freibriefen: 2 × 1,50 € nachberechnet, Guthaben −3,00 €', sE.guthaben === -300 && sE.buchungen.some((b)=> b.art === 'bonus-nachberechnet' && b.betrag === -300 && b.briefe === 2), sE);
     // gleiches Zahlungsmittel auf einem neuen Konto: kein zweiter Bonus
-    const spF = speicherMock(), kF = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spF, jetzt: ()=> jetzt });
+    const spF = speicherMock(), kF = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spF, jetzt: ()=> jetzt });
     const kidF2 = crypto.createHash('sha256').update('konto|' + TOKEN2).digest('hex');
     await spF.anlegen({ partitionKey: 'zm', rowKey: 'karte1', art: 'zm', typ: 'karte', konten: JSON.stringify([kidB, kidF2]), sperre: '' });
     await spF.anlegen({ partitionKey: kidB, rowKey: 'a-1', art: 'aufladung', betrag: 1500, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
@@ -503,7 +503,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const sF2 = JSON.parse((await kF.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN2 }), ctx)).body);
     pr('Bonus je Zahlungsmittel: neues Konto mit derselben Karte bekommt keinen zweiten Bonus', sF1.freibriefe === 3 && sF2.freibriefe === 0 && !sF2.bonus.erhalten, { a: sF1.freibriefe, b: sF2.freibriefe });
     // nach Ruecklastschrift gibt es fuer dieses Konto keinen Bonus mehr
-    const spD = speicherMock(), kD = erstelleKern({ env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spD, jetzt: ()=> jetzt });
+    const spD = speicherMock(), kD = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { BONUS_BRIEFE: '3' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spD, jetzt: ()=> jetzt });
     await spD.anlegen({ partitionKey: kidB, rowKey: 'r-y', art: 'rueckbuchung', betrag: -500, zeit: '2026-11-01T00:00:00Z', status: 'ok' });
     await spD.anlegen({ partitionKey: kidB, rowKey: 'a-gross', art: 'aufladung', betrag: 2000, zeit: '2026-11-02T00:00:00Z', status: 'ok' });
     const sD = JSON.parse((await kD.konto(anfrage('stand', { _zugang: ZUGANG, token: TOKEN }), ctx)).body);
@@ -593,7 +593,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const TU = 'U'.repeat(43), kidU = crypto.createHash('sha256').update('konto|' + TU).digest('hex');
     const spU = speicherMock(), envU = { ERLAUBTE_HERKUNFT: 'https://seblussi.github.io', ZUGANGSCODES: ZUGANG, LXP_BENUTZER: 'betreiber', LXP_APIKEY: 'geheimkey',
       STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10', SEPA_LIMIT_CENT: '100000' };
-    const kU = erstelleKern({ env: envU, fetch: fetchMock, schlafen: keinSchlaf, speicher: spU, jetzt: ()=> jetzt });
+    const kU = erstelleKern({ testgeldBriefe: true, env: envU, fetch: fetchMock, schlafen: keinSchlaf, speicher: spU, jetzt: ()=> jetzt });
     const tsU = Math.floor(jetzt / 1000), sigU = (roh)=> 't=' + tsU + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(tsU + '.' + roh).digest('hex');
     const evU = async (type, obj)=>{ const roh = JSON.stringify({ id: 'evt_' + Math.random(), type, data: { object: obj } }); return kU.stripeWebhook(anfrage('', null, null, roh, { 'stripe-signature': sigU(roh) }), ctx); };
     const standU = async ()=> JSON.parse((await kU.konto(anfrage('stand', { _zugang: ZUGANG, token: TU }), ctx)).body);
@@ -618,7 +618,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const sp3 = speicherMock(), env3 = { ERLAUBTE_HERKUNFT: 'https://seblussi.github.io', ZUGANGSCODES: ZUGANG, LXP_BENUTZER: 'betreiber', LXP_APIKEY: 'geheimkey',
       STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10', STATISTIK_SCHLUESSEL: 'stat-geheim',
       PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', PAYPAL_WEBHOOK_ID: 'WH-1', SEPA_LIMIT_CENT: '100000' };   // SEPA-Limit eigens geprüft
-    const k3 = erstelleKern({ env: env3, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp3, jetzt: ()=> jetzt });
+    const k3 = erstelleKern({ testgeldBriefe: true, env: env3, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp3, jetzt: ()=> jetzt });
     const ts3 = Math.floor(jetzt / 1000), sig3 = (roh)=> 't=' + ts3 + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(ts3 + '.' + roh).digest('hex');
     const stripeEv = async (type, obj)=>{ const roh = JSON.stringify({ id: 'evt_' + Math.random(), type, data: { object: obj } }); return k3.stripeWebhook(anfrage('', null, null, roh, { 'stripe-signature': sig3(roh) }), ctx); };
     const stand3 = async ()=> JSON.parse((await k3.konto(anfrage('stand', { _zugang: ZUGANG, token: T3 }), ctx)).body);
@@ -680,7 +680,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10',
       PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', AUFLADE_BETRAEGE: '1000,2000,2500,5000', ALPHA_HERKUNFT: 'https://alpha.example' };
     let zeit5 = Date.parse('2026-12-03T10:00:00Z');
-    const k5 = erstelleKern({ env: env5, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp5, jetzt: ()=> zeit5 });
+    const k5 = erstelleKern({ testgeldBriefe: true, env: env5, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp5, jetzt: ()=> zeit5 });
     const ev5 = async (type, obj)=>{ const ts = Math.floor(zeit5 / 1000), roh = JSON.stringify({ id: 'evt_' + Math.random(), type, data: { object: obj } });
       return k5.stripeWebhook(anfrage('', null, null, roh, { 'stripe-signature': 't=' + ts + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(ts + '.' + roh).digest('hex') }), ctx); };
     const st5 = async (t)=> JSON.parse((await k5.konto(anfrage('stand', { _zugang: ZUGANG, token: t }), ctx)).body);
@@ -745,7 +745,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10', STATISTIK_SCHLUESSEL: 'stat-geheim',
       PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim', AUFLADE_BETRAEGE: '1000,2000,2500,5000' };
     let zeit6 = Date.parse('2026-12-03T12:00:00Z');
-    const k6 = erstelleKern({ env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 });
+    const k6 = erstelleKern({ testgeldBriefe: true, env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 });
     const ev6 = async (type, obj)=>{ const ts = Math.floor(zeit6 / 1000), roh = JSON.stringify({ id: 'evt_' + Math.random(), type, data: { object: obj } });
       return k6.stripeWebhook(anfrage('', null, null, roh, { 'stripe-signature': 't=' + ts + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(ts + '.' + roh).digest('hex') }), ctx); };
     const st6 = async (t)=> JSON.parse((await k6.konto(anfrage('stand', { _zugang: ZUGANG, token: t }), ctx)).body);
@@ -781,7 +781,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     await zahle(E, 2500, 'karte', 'karte_3');
     pr('Sperren nur mit Statistik-Schlüssel', (await k6.konto(anfrage('sperren', { schluessel: 'falsch', kennung: KID(E).slice(0, 12) }), ctx)).status === 403);
     { // Wunsch 19.12.2026: das eigene Konto des Betreibers (ONEDRIVE_KONTEN) laesst sich nicht sperren
-      const O = T('Q'), spO = speicherMock(), kO = erstelleKern({ env: Object.assign({}, env6, { ONEDRIVE_KONTEN: KID(O) }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spO, jetzt: ()=> zeit6 });
+      const O = T('Q'), spO = speicherMock(), kO = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env6, { ONEDRIVE_KONTEN: KID(O) }), fetch: fetchMock, schlafen: keinSchlaf, speicher: spO, jetzt: ()=> zeit6 });
       await kO.konto(anfrage('stand', { _zugang: ZUGANG, token: O }), ctx);
       const r = JSON.parse((await kO.konto(anfrage('sperren', { schluessel: 'stat-geheim', kennung: KID(O).slice(0, 12) }), ctx)).body);
       const st = JSON.parse((await kO.konto(anfrage('stand', { _zugang: ZUGANG, token: O }), ctx)).body);
@@ -815,7 +815,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Leere Notiz löscht sie', !st7.kontenDetail.find((k)=> k.pseudonym === KID(E).slice(0, 12)).notiz);
     // Wunsch 20.12.2026: Reiter Codes -- Gruppen Alpha/Launch, Notiz je Code, nur mit Statistik-Schluessel
     {
-      const kC = erstelleKern({ env: Object.assign({}, env, { ZUGANGSCODES_LAUNCH: 'l26-aaaa-bbbb,l26-cccc-dddd' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
+      const kC = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { ZUGANGSCODES_LAUNCH: 'l26-aaaa-bbbb,l26-cccc-dddd' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
       const cl = async (akt, o)=> { const r = await kC.konto(anfrage(akt, o), ctx); return { status: r.status, j: JSON.parse(r.body || '{}') }; };
       pr('Codes nur mit Statistik-Schlüssel', (await cl('codes', { schluessel: 'falsch' })).status === 403);
       let c = (await cl('codes', { schluessel: 'stat-geheim' })).j;
@@ -869,7 +869,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('und wieder auf 12,34 €', g.ok && e2.guthaben === 1234, e2.guthaben);
       const falsch = await k6.konto(anfrage('guthaben', { schluessel: 'falsch', kennung: KID(E).slice(0, 12), guthaben: 0 }), ctx);
       pr('ohne Statistik-Schlüssel abgelehnt', falsch.status === 403);
-      const kLive = erstelleKern({ env: Object.assign({}, env6, { STRIPE_GEHEIM: 'sk_live_x' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 });
+      const kLive = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env6, { STRIPE_GEHEIM: 'sk_live_x' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 });
       g = await gh(KID(E).slice(0, 12), 0, null, kLive);
       pr('im Live-Betrieb abgelehnt', !g.ok && /Testmodus/.test(g.message), g); }
     // Wunsch 07.12.2026: Pro -- Test 30 Tage einmal je Konto, Vorgabe pro/basis durch den Betreiber (Statistik)
@@ -880,7 +880,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('Pro testen: Stufe „test“ bis in 30 Tagen', t1.status === 200 && t1.j.pro.stufe === 'test' && Math.abs(Date.parse(t1.j.pro.testBis) - (zeit6 + 30 * 864e5)) < 1000, t1);
       const t2 = await pt();
       pr('Pro testen ein zweites Mal: abgelehnt (409)', t2.status === 409 && t2.j.pro.testGenutzt, t2);
-      const kSpaet = erstelleKern({ env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 + 31 * 864e5 });
+      const kSpaet = erstelleKern({ testgeldBriefe: true, env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> zeit6 + 31 * 864e5 });
       const sSpaet = JSON.parse((await kSpaet.konto(anfrage('stand', { _zugang: ZUGANG, token: E }), ctx)).body);
       pr('nach 31 Tagen wieder Basis (Test endet von selbst)', sSpaet.pro.stufe === 'basis' && sSpaet.pro.testGenutzt, sSpaet.pro);
       const stufe = async (st, schl)=> { const r = await k6.konto(anfrage('stufe', { schluessel: schl || 'stat-geheim', kennung: KID(E).slice(0, 12), stufe: st }), ctx); return { status: r.status, j: JSON.parse(r.body) }; };
@@ -916,7 +916,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
         await z(B, 'k-zuletzt', { art: 'kontakt', zeit: neu, tage: '{"2026-11":2}' }); await z(B, 'a-1', { art: 'aufladung', betrag: 1000, zeit: alt });
         await z('briefstat', '2024-10-01-' + B.slice(0, 12) + '-def', { inhalt: JSON.stringify({ art: 'pt' }) });
         await z(W, 'k-zuletzt', { art: 'kontakt', widerspruch: '2024-01-01', tage: '{"2024-03":2}', version: 'v400' });
-        const kA = erstelleKern({ env: { ...env6 }, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetztA });
+        const kA = erstelleKern({ testgeldBriefe: true, env: { ...env6 }, fetch: fetchMock, schlafen: keinSchlaf, speicher: spA, jetzt: ()=> jetztA });
         const r = await kA.statistikAufraeumen(()=>{});
         const hat = (pk, rk)=> spA.t.has(pk + '|' + rk), sum = (rk)=> spA.t.get('summe|' + rk) || {};
         pr('Inaktiv seit 24 Monaten: Kontakt-Einzeldaten, Notiz, Abo-Verlauf, Brief-Statistik gelöscht', r.geloescht >= 5 && !hat(A, 'k-erst') && !hat(A, 'k-zuletzt') && !hat('notiz', A) && !spA.t.has('aboverlauf|' + A.slice(0, 24) + '-1') && !hat('briefstat', '2024-10-01-' + A.slice(0, 12) + '-abc'), r);
@@ -957,7 +957,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('gekündigt: bleibt Pro bis Laufzeitende', sg.pro.stufe === 'pro' && sg.pro.abo.kuendigt, sg.pro);
       const stA = JSON.parse((await k6.konto(anfrage('statistik', { schluessel: 'stat-geheim' }), ctx)).body);
       pr('Statistik: Abos je Laufzeit, gekündigt, Verlauf', stA.abos && stA.abos.jahr === 1 && stA.abos.gekuendigt === 1 && stA.abos.verlauf.length >= 3 && stA.kontenDetail.find((k)=> k.pseudonym === kidG.slice(0, 12)).aboTakt === 'jahr', stA.abos);
-      const kNach = erstelleKern({ env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> ende * 1000 + 2 * 864e5 });
+      const kNach = erstelleKern({ testgeldBriefe: true, env: env6, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp6, jetzt: ()=> ende * 1000 + 2 * 864e5 });
       const sN = JSON.parse((await kNach.konto(anfrage('stand', { _zugang: ZUGANG, token: G }), ctx)).body);
       pr('nach Laufzeitende: wieder Basis, Abo-Freibriefe verfallen', sN.pro.stufe === 'basis' && sN.freibriefe === 0, { pro: sN.pro, f: sN.freibriefe });
       await ev6('customer.subscription.deleted', { id: 'sub_1', customer: 'cus_abo', status: 'canceled', current_period_end: ende, metadata: {}, livemode: false });
@@ -968,7 +968,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('Abo beendet (Webhook ohne Metadaten, über die Abo-Nummer gefunden): Basis', sg.pro.stufe === 'basis' && sg.pro.abo.status === 'canceled', sg.pro); }
     // Umsatz/Gewinn (Wunsch 03.12.2026): eigenes Konto mit bekannten Buchungen
     { const sp8 = speicherMock(), env8 = Object.assign({}, env6, { EINKAUF_BRIEF_CENT: '100', EINKAUF_SEITE_CENT: '10' });
-      const k8 = erstelleKern({ env: env8, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp8, jetzt: ()=> zeit6 });
+      const k8 = erstelleKern({ testgeldBriefe: true, env: env8, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp8, jetzt: ()=> zeit6 });
       const K = KID(T('Q')), z = new Date(zeit6).toISOString(), e = (rk, art, betrag, x)=> sp8.anlegen(Object.assign({ partitionKey: K, rowKey: rk, art, betrag, zeit: z, seiten: 1, ref: '', status: 'ok', test: false }, x || {}));
       await e('a1', 'aufladung', 5000); await e('a2', 'aufladung', 2500); await e('r1', 'rueckbuchung', -2500);
       await e('b1', 'brief', -150, { ref: '11', einkauf: 95 }); await e('b2', 'brief', -170, { ref: '12', seiten: 3 }); await e('b3', 'brief', -150, { ref: '13' }); await e('s3', 'storno', 150, { ref: '13' });
@@ -977,7 +977,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       pr('Statistik: Umsatz 50 €, verbraucht 3,20 €, offen 46,80 €, LetterXpress 2,15 € (0,95 gemeldet + 1,20 geschätzt), Gewinn 1,05 €',
         f.umsatz === 5000 && f.zurueckgebucht === 2500 && f.verbraucht === 320 && f.offen === 4680 && f.briefe === 2 && f.einkauf === 215 && f.einkaufGeschaetzt === 1 && f.gewinn === 105, f);
       pr('Statistik: Gewinn netto mit 19 % USt 0,88 €, USt aus verbraucht 0,51 €', f.ustSatz === 19 && f.gewinnNetto === 88 && f.ustAusVerbraucht === 51, f);
-      const k8b = erstelleKern({ env: Object.assign({}, env8, { KLEINUNTERNEHMER: 'ja' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: sp8, jetzt: ()=> zeit6 });
+      const k8b = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env8, { KLEINUNTERNEHMER: 'ja' }), fetch: fetchMock, schlafen: keinSchlaf, speicher: sp8, jetzt: ()=> zeit6 });
       const fk = JSON.parse((await k8b.konto(anfrage('statistik', { schluessel: 'stat-geheim' }), ctx)).body).finanzen;
       pr('Statistik als Kleinunternehmer: netto = brutto', fk.ustSatz === 0 && fk.gewinnNetto === 105 && fk.ustAusVerbraucht === 0, fk);
       const st = JSON.parse((await k8.konto(anfrage('stand', { _zugang: ZUGANG, token: T('Q') }), ctx)).body);
@@ -1000,7 +1000,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     const sp9 = speicherMock(), env9 = { ERLAUBTE_HERKUNFT: 'https://seblussi.github.io', ZUGANGSCODES: ZUGANG, LXP_BENUTZER: 'b', LXP_APIKEY: 'k',
       STRIPE_GEHEIM: 'sk_test_x', STRIPE_WEBHOOK_GEHEIM: 'whsec_test', KONTO_SPEICHER: 'mock', PREIS_BRIEF_CENT: '150', BONUS_BRIEFE: '0', PREIS_SEITE_CENT: '10', AUFLADE_BETRAEGE: '1500,2500,5000', ALPHA_HERKUNFT: 'https://alpha.example' };
     let zeit9 = Date.parse('2026-12-04T10:00:00Z');
-    const k9 = erstelleKern({ env: env9, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp9, jetzt: ()=> zeit9 });
+    const k9 = erstelleKern({ testgeldBriefe: true, env: env9, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp9, jetzt: ()=> zeit9 });
     const ev9 = async (type, obj)=>{ const ts = Math.floor(zeit9 / 1000), roh = JSON.stringify({ id: 'evt_' + Math.random(), type, data: { object: obj } });
       return k9.stripeWebhook(anfrage('', null, null, roh, { 'stripe-signature': 't=' + ts + ',v1=' + crypto.createHmac('sha256', 'whsec_test').update(ts + '.' + roh).digest('hex') }), ctx); };
     const A = T('U'), K = KID(A);
@@ -1049,7 +1049,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Ausgeschaltet: keine Abbuchung, Brief abgelehnt', b.status === 402 && stripeAuto.abbuchungen.length === vor);
     // Wunsch 09.12.2026: automatisch aufladen mit PayPal (PayPal-Tresor)
     { const sp10 = speicherMock(), env10 = Object.assign({}, env9, { PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim' });
-      const k10 = erstelleKern({ env: env10, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp10, jetzt: ()=> zeit9 });
+      const k10 = erstelleKern({ testgeldBriefe: true, env: env10, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp10, jetzt: ()=> zeit9 });
       const P = T('P'), KP = KID(P);
       const pk = async (aktion, d)=>{ const x = await k10.konto(anfrage(aktion, Object.assign({ _zugang: ZUGANG, token: P, zurueck: 'https://seblussi.github.io/app/' }, d || {})), ctx); return { status: x.status, j: JSON.parse(x.body) }; };
       const brief10 = ()=> k10.lxp(anfrage('printjobs', { _zugang: ZUGANG, _konto: P, letter: { base64_file: Buffer.from('%PDF-1.4').toString('base64'), specification: { color: '1', mode: 'simplex', shipping: 'national' } } }), ctx);
@@ -1074,7 +1074,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     // Wunsch 11.12.2026: Pro-Abo mit PayPal (Tresor, Abbuchung durch den Server, Verlaengerung im taeglichen Lauf)
     { const sp11 = speicherMock(), env11 = Object.assign({}, env9, { PAYPAL_CLIENT_ID: 'pp-id', PAYPAL_GEHEIM: 'pp-geheim' });
       let zeit11 = Date.parse('2027-01-10T10:00:00Z');
-      const k11 = erstelleKern({ env: env11, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp11, jetzt: ()=> zeit11 });
+      const k11 = erstelleKern({ testgeldBriefe: true, env: env11, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp11, jetzt: ()=> zeit11 });
       const Q = T('Q'), KQ = KID(Q);
       const qk = async (aktion, d)=>{ const x = await k11.konto(anfrage(aktion, Object.assign({ _zugang: ZUGANG, token: Q, zurueck: 'https://seblussi.github.io/app/' }, d || {})), ctx); return { status: x.status, j: JSON.parse(x.body) }; };
       let e = await qk('abo-start', { takt: 'jahr', zahlart: 'paypal' });
@@ -1129,7 +1129,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
 
   // Speicher weg -> sauberer Fehler, nichts verschickt
   sp.fehler = true; gesendet.length = 0;
-  const kF = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, jetzt: ()=> jetzt });
+  const kF = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: sp, jetzt: ()=> jetzt });
   r = await kF.lxp(anfrage('printjobs', await brief(1)), ctx);
   pr('Speicher nicht erreichbar: 500, nichts verschickt', r.status === 500 && gesendet.length === 0, { status: r.status });
 
@@ -1186,7 +1186,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     // Wunsch 17.12.2026: Alarm + Sperre bei Zugriffsversuchen (eigener Speicher, Auftrag 4711 gehoert TOKEN)
     const spAl = speicherMock(), kidEig = crypto.createHash('sha256').update('konto|' + TOKEN).digest('hex');
     await spAl.anlegen({ partitionKey: kidEig, rowKey: 'b-4711', art: 'brief', betrag: -170, zeit: '2026-11-20T10:00:00Z', seiten: 1, ref: '4711', status: 'ok', test: false });
-    const k = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: spAl, jetzt: ()=> jetzt }), sp = spAl;
+    const k = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: spAl, jetzt: ()=> jetzt }), sp = spAl;
     let r;
     const TOKEN3 = 'C'.repeat(43), kidAl3 = crypto.createHash('sha256').update('konto|' + TOKEN3).digest('hex');
     gesendet.length = 0;
@@ -1248,7 +1248,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   }  {
     // Wunsch 18.12.2026: Adresssuche/Routen ueber Azure Maps, Antwort im alten Nominatim-/OSRM-Format
     const envG = Object.assign({}, env, { AZURE_MAPS_SCHLUESSEL: 'maps-geheim' }), logs = [];
-    const kG = erstelleKern({ env: envG, fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
+    const kG = erstelleKern({ testgeldBriefe: true, env: envG, fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
     const ctxG = { log: (...a)=> logs.push(a.join(' ')) };
     const geo = async (url)=>{ gesendet.length = 0; const r = await kG.konto(Object.assign(anfrage('geo', { _zugang: ZUGANG, _geraet: '0123456789abcdef', url }), {}), ctxG); return { status: r.status, j: JSON.parse(r.body), an: gesendet.slice() }; };
     let g = await geo('https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&countrycodes=de&q=' + encodeURIComponent('Hauptstraße 5, Offenburg') + '&viewbox=7.5,48.8,8.3,48.2&bounded=1');
@@ -1280,7 +1280,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
           { metadatavalues: [{ name: { value: 'apicategory' }, value: 'Search' }, { name: { value: 'apiname' }, value: 'Geocode' }], data: [{ timeStamp: '2026-12-22T04:00:00Z', count: 5 }] }] }] }) };
         return fetchMock(u, o); };
       const E = Object.assign({}, envG, { STATISTIK_SCHLUESSEL: 'stat-b', AZURE_MAPS_RESSOURCE: RES, IDENTITY_ENDPOINT: 'http://identitaet/token', IDENTITY_HEADER: 'geheim-kopf' });
-      const hole = async (env2, schl)=>{ const k = erstelleKern({ env: env2, fetch: f, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt }), r = await k.konto(anfrage('karten-beleg', { schluessel: schl || 'stat-b' }), ctxG); return { s: r.status, j: JSON.parse(r.body), t: r.body }; };
+      const hole = async (env2, schl)=>{ const k = erstelleKern({ testgeldBriefe: true, env: env2, fetch: f, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt }), r = await k.konto(anfrage('karten-beleg', { schluessel: schl || 'stat-b' }), ctxG); return { s: r.status, j: JSON.parse(r.body), t: r.body }; };
       const b1 = await hole(E), arm = rufe.find((x)=> x.u.startsWith('https://management')) || { u: '', h: {} };
       pr('Karten-Beleg: Microsofts Zähler nach Routen und Suchen, mit letzter Uhrzeit', b1.j.ok && b1.j.route === 3 && b1.j.suche === 5 && b1.j.letzte === '2026-12-22T05:55:00Z', b1.j);
       pr('Karten-Beleg: nur das Karten-Konto wird gefragt, Token bleibt auf dem Server', arm.u.startsWith('https://management.azure.com' + RES + '/providers/Microsoft.Insights/metrics?') && arm.h.Authorization === 'Bearer arm-token' && !/arm-token|geheim-kopf/.test(b1.t), arm);
@@ -1291,7 +1291,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     mapsAus = 500; g = await geo('https://nominatim.openstreetmap.org/search?format=json&q=x'); mapsAus = 0;
     pr('Geo: Azure-Maps-Fehler -> 502 mit Hinweis', g.status === 502 && /Azure Maps/.test(g.j.message));
     pr('Geo: keine Adresse und keine Koordinate im Protokoll', !logs.some((l)=> /Hauptstra|Offenburg|48\.47|7\.94/.test(l)), logs);
-    const kOhne = erstelleKern({ env, fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
+    const kOhne = erstelleKern({ testgeldBriefe: true, env, fetch: fetchMock, schlafen: keinSchlaf, speicher: speicherMock(), jetzt: ()=> jetzt });
     const r0 = await kOhne.konto(anfrage('geo', { _zugang: ZUGANG, url: 'https://nominatim.openstreetmap.org/search?q=x' }), ctx);
     pr('Geo: ohne Azure-Maps-Schlüssel -> 503 mit Hinweis', r0.status === 503 && /nicht eingerichtet/.test(JSON.parse(r0.body).message));
     let n429 = 0; for(let i = 0; i < 125; i++){ const r = await kG.konto(anfrage('geo', { _zugang: ZUGANG, _geraet: 'fedcba9876543210', url: 'https://nominatim.openstreetmap.org/search?q=x' }), ctxG); if(r.status === 429) n429++; }
@@ -1300,7 +1300,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
     pr('Geo: nur mit gültigem Zugangscode', rz.status === 403);
     // Wunsch 19.12.2026: Abfragen je Monat und Nutzer zählen (ohne Adressen), Matrix = 1 je 4 Felder
     const envZ = Object.assign({}, env, { AZURE_MAPS_SCHLUESSEL: 'maps-geheim', STATISTIK_SCHLUESSEL: 'stat-z' }), spZ = speicherMock();
-    const kZ = erstelleKern({ env: envZ, fetch: fetchMock, schlafen: keinSchlaf, speicher: spZ, jetzt: ()=> jetzt });
+    const kZ = erstelleKern({ testgeldBriefe: true, env: envZ, fetch: fetchMock, schlafen: keinSchlaf, speicher: spZ, jetzt: ()=> jetzt });
     const TZ = 'Z'.repeat(43), q = (u, extra)=> kZ.konto(anfrage('geo', Object.assign({ _zugang: ZUGANG, _geraet: 'aaaabbbbccccdddd', url: u }, extra || {})), ctxG);
     await q('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=Hauptstra%C3%9Fe%201', { token: TZ, zweck: 'km' });
     await q('https://nominatim.openstreetmap.org/reverse?format=json&lat=48.47&lon=7.94', { token: TZ });
@@ -1317,7 +1317,7 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
   {
     // Globale Schalter (Wunsch 19.12.2026): nur mit Statistik-Schlüssel setzen, jede App liest ohne Konto
     const envS = Object.assign({}, env, { STATISTIK_SCHLUESSEL: 'stat-s' }), spS = speicherMock();
-    const kS = erstelleKern({ env: envS, fetch: fetchMock, schlafen: keinSchlaf, speicher: spS, jetzt: ()=> jetzt });
+    const kS = erstelleKern({ testgeldBriefe: true, env: envS, fetch: fetchMock, schlafen: keinSchlaf, speicher: spS, jetzt: ()=> jetzt });
     const lies = async ()=> JSON.parse((await kS.konto(anfrage('schalter-lesen', { _zugang: ZUGANG }), ctx)).body).schalter;
     const leer = await lies();
     const ohne = await kS.konto(anfrage('schalter', { schluessel: 'falsch', schalter: { geoAzure: true } }), ctx);
@@ -1338,13 +1338,13 @@ const TOKEN = 'A'.repeat(43), TOKEN2 = 'B'.repeat(43);
       if(/pulls/.test(u)) return new Response(JSON.stringify([{ title: 'build(deps): bump maplibre-gl from 6.20.0 to 6.22.0', html_url: 'https://github.com/x/pr/12', created_at: '2026-12-18T00:00:00Z', user: { login: 'dependabot[bot]' } }, { title: 'eigener PR', user: { login: 'seblussi' } }]), { status: 200 });
       return new Response('[]', { status: 200 }); };
     const spD = speicherMock();
-    const kD = erstelleKern({ env: Object.assign({}, env, { STATISTIK_SCHLUESSEL: 'stat-d', GITHUB_TOKEN: 'github_pat_test' }), fetch: ghFetch, schlafen: keinSchlaf, speicher: spD });
+    const kD = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { STATISTIK_SCHLUESSEL: 'stat-d', GITHUB_TOKEN: 'github_pat_test' }), fetch: ghFetch, schlafen: keinSchlaf, speicher: spD });
     const rD = await kD.konto(anfrage('statistik', { schluessel: 'stat-d' }), ctx), jD = JSON.parse(rD.body), dep = jD.dependabot || {};
     const app = (dep.repos || []).find((r)=> r.repo === 'seblussi/rechnung-app') || {}, alp = (dep.repos || []).find((r)=> r.repo === 'seblussi/rechnung-mobil') || {};
     pr('Dependabot: Warnungen + Vorschläge beider Repos mit Token aus dem Key Vault, fehlende Rechte verständlich gemeldet', rD.status === 200 && dep.eingerichtet && app.warnungen.length === 1 && app.warnungen[0].paket === 'xlsx' && app.warnungen[0].behoben === '0.19.3' && app.vorschlaege.length === 1 && /maplibre-gl/.test(app.vorschlaege[0].titel) && /Dependabot alerts/.test(alp.fehlerWarnungen || '') && gefragt.every((g)=> g.auth === 'Bearer github_pat_test'), dep);
     const n1 = gefragt.length; await kD.konto(anfrage('statistik', { schluessel: 'stat-d' }), ctx);
     pr('Dependabot: eine Stunde zwischengespeichert (keine neuen GitHub-Abfragen)', gefragt.length === n1, gefragt.length - n1);
-    const kO = erstelleKern({ env: Object.assign({}, env, { STATISTIK_SCHLUESSEL: 'stat-d' }), fetch: ghFetch, schlafen: keinSchlaf, speicher: speicherMock() });
+    const kO = erstelleKern({ testgeldBriefe: true, env: Object.assign({}, env, { STATISTIK_SCHLUESSEL: 'stat-d' }), fetch: ghFetch, schlafen: keinSchlaf, speicher: speicherMock() });
     const jO = JSON.parse((await kO.konto(anfrage('statistik', { schluessel: 'stat-d' }), ctx)).body);
     pr('Dependabot ohne Token: „nicht eingerichtet“, keine Abfrage', jO.dependabot && jO.dependabot.eingerichtet === false, jO.dependabot);
   }

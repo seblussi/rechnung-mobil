@@ -10,7 +10,7 @@ module.exports = async ({ browser, basis, pr })=>{
       for(const s of ['lib/pdf-lib.min.js', 'lokal/docxpdf.js']) await libSkriptLaden(s, ()=> false);
       const e = ladeEinstellungen(); if(LAGE) e.rechnungQrLage = LAGE; else delete e.rechnungQrLage; speichereEinstellungen(e);
       const token = await msGraphTokenHolen();
-      const docm = await graphDateiLaden(token, MSGRAPH_PFAD_WORDVORLAGE[ART]);
+      const docm = await rechnungsVorlageLaden(token);
       const excel = await excelVorlageZeilenLaden(token, ART);
       const f = JSON.parse(JSON.stringify(ladeFaelle(ART)[0])); f.art = ART;
       const daten = fallRechnungsdaten(f, Object.assign({}, ladeEinstellungen(), { name: 'Dr. Test', bank: 'Testbank', bic: 'COBADEFFXXX', iban: 'DE89370400440532013000', kontoinhaber: 'Dr. Test' }));

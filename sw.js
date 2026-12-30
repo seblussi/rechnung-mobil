@@ -12,7 +12,7 @@
 //
 // Bei JEDER Veröffentlichung: CACHE_NAME erhöhen und danach „node werkzeuge/sw_dateien.js“ ausführen (trägt die
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
-const CACHE_NAME = 'rechnungserfassung-v752';
+const CACHE_NAME = 'rechnungserfassung-v758';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 // Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
 // werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
@@ -25,7 +25,7 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'fyWKPGA/T2wg3/bQMIydwOscYWOZTWuJE+lp9/pi3II=',
+  './Rechnungserfassung_Mobil.html': 'A3bnvgGr81ry/ssI76KHF9VZnO6OYuxTAln3xZX4seQ=',
   './manifest.json': 'BPNPQP0FXzE4+9UcV9mVOIHt5tfMUk0V/mxMTU0TNDI=',
   './': 'HAHncj5UelMdOHtP3EGp0CI7BT/TzLQ7grnGteDXT60=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
@@ -124,6 +124,7 @@ self.addEventListener('fetch', (event) => {
 // Antwort auf eine Rückmeldung (24.12.2026, nur wer es eingeschaltet hat): kurzer Hinweis ohne Inhalt, Tippen öffnet die App
 self.addEventListener('push', (event) => {
   let d = {}; try{ d = event.data ? event.data.json() : {}; }catch(_){}
+  try{ if(self.navigator.setAppBadge) event.waitUntil(self.navigator.setAppBadge().catch(() => {})); }catch(_){}   // Punkt am App-Symbol; die App nimmt ihn beim Lesen weg
   event.waitUntil(self.registration.showNotification(String(d.titel || 'DienstDoc').slice(0, 80), { body: String(d.text || '').slice(0, 200), icon: 'icon-192-maskable.png', tag: 'dienstdoc-' + (d.ziel || 'hinweis'), data: { ziel: d.ziel || '' } }));
 });
 self.addEventListener('notificationclick', (event) => {

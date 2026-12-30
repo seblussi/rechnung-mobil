@@ -23,6 +23,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('Nichts an LetterXpress, nichts gebucht', !lxp.length && !briefe().length, { lxp, b: briefe().length });
   const tb = await senden(true); pr('Testbriefe gehen weiterhin', tb === 'gesendet' && lxp.join() === 'test', { tb, lxp });
   const st = JSON.parse((await kern.konto({ method: 'POST', headers: new Map([['origin', herkunft], ['x-forwarded-for', '9.9.9.8']]), params: { aktion: 'statistik' }, text: async ()=> JSON.stringify({ schluessel: 'stat-1' }) }, { log: ()=>{} })).body); pr('Die Konsole erfährt den Zustand', st.briefeNurTest === true);
-  env.LXP_MODUS = 'live'; const live = await senden(false); pr('Server auf live: Brief geht echt raus und wird abgebucht', live === 'gesendet' && lxp.join() === 'test,live' && briefe().some((e)=> e.betrag === -150), { live, lxp, b: briefe() });
+  env.LXP_MODUS = 'live'; const spiel = await senden(false); pr('Briefdienst live, aber Zahlungen im Testmodus: kein echter Brief über das Guthaben (Wunsch 30.12.2026)', /Zahlungen laufen .* im Testmodus/.test(spiel) && lxp.join() === 'test' && !briefe().some((e)=> e.betrag < 0), { spiel, lxp });
+  env.STRIPE_GEHEIM = 'sk_live_x'; const live = await senden(false); pr('Server ganz auf live: Brief geht echt raus und wird abgebucht', live === 'gesendet' && lxp.join() === 'test,live' && briefe().some((e)=> e.betrag === -150), { live, lxp, b: briefe() });
   pr('keine Skriptfehler', !p.fehler.filter((x)=> !/409/.test(x)).length, p.fehler.slice(0, 3)); await p.context().close();
 };
