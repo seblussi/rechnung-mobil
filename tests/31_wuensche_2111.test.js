@@ -28,14 +28,7 @@ module.exports = async ({ browser, basis, pr })=>{
   // ---------- 2. Firmenname auf der Arztrechnung ----------
   const firma = await p.evaluate(async ()=>{
     const e = ladeEinstellungen(); e.rechnungQr = false; speichereEinstellungen(e);
-    const w = (t)=> '<w:p><w:r><w:t>' + t + '</w:t></w:r></w:p>';
-    const zeile = (t)=> '<w:tr><w:tc><w:p><w:r><w:t>' + t + '</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc></w:tr>';
-    const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
-      w('VNAME') + w('PADRESSE1') + w('PADRESSE2') + '<w:tbl><w:tblGrid><w:gridCol w:w="5000"/><w:gridCol w:w="2000"/></w:tblGrid>' + zeile('DIENSTDAT') + zeile('SUMME') + '</w:tbl>' + w('RENU') + '</w:body></w:document>';
-    const z = new JSZip();
-    z.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
-    z.file('word/document.xml', doc);
-    const vorlage = await z.generateAsync({ type: 'arraybuffer' });
+    const vorlage = await (await fetch('./starter/Vorlage_Rechnung.docx')).arrayBuffer();   // die eine Vorlage für alle Rechnungen (30.12.2026)
     const daten = { arzt: { iban: 'DE89 3704 0044 0532 0130 00' }, vname: 'Dr. Max Muster', adr1: 'Hauptstr. 1', adr2: '79100 Freiburg', datum: '21.11.2026', renu: 'MM-001', quartalText: '4. Quartals 2026',
       dienste: [{ text: '02.10.2026, 18–23 Uhr', datum: '02.10.2026', zeit: '18–23 Uhr', art: 'Fahrdienst' }], summe: 100 };
     const lies = async (blob)=> (await JSZip.loadAsync(blob)).file('word/document.xml').async('string');
@@ -56,7 +49,7 @@ module.exports = async ({ browser, basis, pr })=>{
     return { mit: text(mit), ohne: text(ohne), vor, lblOben: !!lblOben, st: st && st.firma };
   });
   pr('Arztrechnung: Firmenname als eigene Zeile über dem Namen', /MVZ Ullingen\nDr\. Max Muster\n/.test(firma.mit), firma.mit.slice(0, 120));
-  pr('Ohne Firmenname: keine Leerzeile', /^Dr\. Max Muster\n/.test(firma.ohne), firma.ohne.slice(0, 60));
+  pr('Ohne Firmenname: keine Leerzeile', firma.mit.replace('MVZ Ullingen\n', '') === firma.ohne && /Dr\. Max Muster\nHauptstr/.test(firma.ohne), firma.ohne.slice(0, 60));
   pr('Dialog: Feld „Firma / Praxis“ über dem Namen, aus der Adresse vorbelegt, wird übernommen', firma.vor === 'OrthoDocs GmbH' && firma.lblOben && firma.st === 'MVZ Ullingen', firma);
 
   // ---------- 4. Startkarte <-> Fälle ----------

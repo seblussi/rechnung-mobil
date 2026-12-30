@@ -17,7 +17,7 @@ module.exports = async ({ browser, basis, pr })=>{
       const alt0 = fallRechnungsdaten(f, arztAlt), e1 = ladeEinstellungen(); e1.rechnungQr = false; speichereEinstellungen(e1); const altDoc = await (await rechnungDocxErzeugen(docm, excel.zeilen, alt0, 'blob')).inhalt.arrayBuffer(); e1.rechnungQr = true; speichereEinstellungen(e1);
       const morgen = betaMorgenText(), soll = await rechnungDocxErzeugen(docm, excel.zeilen, Object.assign(fallRechnungsdaten(f, arztNeu), { rechnungsdatum: morgen }), 'blob');
       const v = []; v[15] = soll.summe; v[20] = '';
-      const l = {}; vorlageLaden = async ()=> docm; excelVorlageZeilenLaden = async ()=> excel; graphItemLaden = async ()=> altDoc.slice(0);
+      const l = {}; rechnungsVorlageLaden = async ()=> docm; excelVorlageZeilenLaden = async ()=> excel; graphItemLaden = async ()=> altDoc.slice(0);
       betaDateienAlle = async ()=> new Map([[(renuDateiname(f.rechnungsnummer) + '.docx').toLowerCase(), { id: 'x' }]]); docxHochladenMitPdf = async (t, o, n, b)=>{ l.b = b; l.n = n; return { pdfBlob: null, pdfItem: { id: 'y' } }; }; betaDokumentFertig = async (t, x, w)=>{ l.w = w; betaOverlay.schliessen(); return true; }; betaUebersichtDatumSetzen = async ()=> true;
       const ab = new Date(Date.now() - 50 * 864e5), abT = zz2(ab.getDate()) + '.' + zz2(ab.getMonth() + 1) + '.' + ab.getFullYear();
       const x = { renu: f.rechnungsnummer, art, abgeschickt: abT, z: { nr: 5, v } };
