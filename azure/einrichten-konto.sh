@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="07d26cd186ed"
+CODE_STAND="07365eeffe8a"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -2908,18 +2908,18 @@ function erstelleKern(deps) {
     if (!t.an) { await speicher().loeschen('tester', ps); await speicher().loeschen('testerweg', ps); return { ok: true, an: false }; }
     const weg = (await speicher().partition('testerweg')).some((x) => x.rowKey === ps);
     if (weg && !t.neu) return { ok: true, an: false, beendet: true };   // vom Betreiber geloescht: erst nach neuer Einwilligung wieder
-    const name = einzeilig(t.name, 80), mail = einzeilig(t.mail, 120);
+    const name = einzeilig(t.name, 80), mail = einzeilig(t.mail, 120), m2 = einzeilig(t.mail2, 120), mail2 = /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(m2) && m2.toLowerCase() !== mail.toLowerCase() ? m2 : '';
     if (name.length < 2 || !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(mail)) return { ok: false, message: 'Name oder E-Mail fehlt.' };
     if (weg) await speicher().loeschen('testerweg', ps);
     const alt = (await speicher().partition('tester')).find((x) => x.rowKey === ps);
     let am = heute(); if (alt && !t.neu) { try { am = JSON.parse(alt.inhalt).am || am; } catch (_) {} }
     await speicher().ersetzen({ partitionKey: 'tester', rowKey: ps, art: 'tester', betrag: 0, zeit: heute(), seiten: 0, ref: '', status: 'ok', test: false,
-      inhalt: JSON.stringify({ name, mail, am, fassung: einzeilig(t.fassung, 30), konto: kid ? kid.slice(0, 12) : '', daten: testerDaten(t.daten) }) });
+      inhalt: JSON.stringify({ name, mail, mail2, am, fassung: einzeilig(t.fassung, 30), konto: kid ? kid.slice(0, 12) : '', daten: testerDaten(t.daten) }) });
     if (!alt) try { await pushAnAlle('DienstDoc: neuer Tester', name + ' macht mit.', log); } catch (_) {}
     return { ok: true, an: true };
   }
   function testerListe(zeilen) {
-    return zeilen.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { ps: e.rowKey, zuletzt: e.zeit, name: x.name || '', mail: x.mail || '', am: x.am || '', fassung: x.fassung || '', konto: x.konto || '', daten: x.daten || {} }; })
+    return zeilen.map((e) => { let x = {}; try { x = JSON.parse(e.inhalt || '{}') || {}; } catch (_) {} return { ps: e.rowKey, zuletzt: e.zeit, name: x.name || '', mail: x.mail || '', mail2: x.mail2 || '', am: x.am || '', fassung: x.fassung || '', konto: x.konto || '', daten: x.daten || {} }; })
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
   // ---------- Rueckmeldungen als Nachrichten (Wunsch 24.12.2026) ----------
@@ -4218,7 +4218,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '07d26cd186ed' };
+module.exports = { code: '07365eeffe8a' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
