@@ -22,7 +22,7 @@
   const UMZUG_PFLICHT = false;            // Stufe 1: freiwillig (Einstellungen). Stufe 2: true = beim naechsten Start
   const ALT_DB = 'rechnung-daten', UMZUG_KEY = 'privat_umzug';
   const FEHL_KEY = 'tresor_privat_fehlversuche';
-  const APP_NAME = 'Rechnungserfassung';
+  const APP_NAME = 'DienstDoc';
   let cfg = null, gestartet = false;
 
   // Höhe des Fingersymbols, gemessen zwischen den Leisten des Handys: Vorgabe vom Galaxy S23 des Betreibers (76,8 %, 25.12.2026); gedrückt halten und schieben passt sie an jeden Sensor an, gemerkt je Gerät (Wunsch 25.12.2026)
@@ -152,7 +152,7 @@
   const STAERKE = ['', 'schwach', 'ausreichend', 'gut', 'sehr gut'];
   // Wunsch 24.12.2026: Passwortmanager. Das Namensfeld gehoert zum Formular (sonst speichern viele Manager nichts), ist aber unsichtbar; Chrome und
   // Edge werden nach dem Festlegen zusaetzlich direkt gefragt. Die App selbst hebt das Passwort nirgends auf.
-  const NUTZER_NAME = APP_NAME + ' (privat)';
+  const NUTZER_NAME = 'Rechnungserfassung (privat)';   // Kennung im Passwort-Manager: unveraendert, sonst wird das gespeicherte Passwort nicht mehr gefunden
   const nutzerFeld = ()=> '<input type="text" name="username" class="ts-nutzer" value="' + NUTZER_NAME + '" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>';
   function passwortMerken(pw){ try{ if(!Tresor.demo && global.PasswordCredential && navigator.credentials && navigator.credentials.store) navigator.credentials.store(new PasswordCredential({ id: NUTZER_NAME, name: NUTZER_NAME, password: pw })).catch(()=>{}); }catch(_){} }
   function passwortFelder(){
