@@ -25,11 +25,13 @@ const kern = erstelleKern({
   speicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungen') : null,
   probeSpeicher: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'buchungenprobe') : null,   // nur fuer die Notfalluebung
   zugriffe: () => process.env.KONTO_SPEICHER ? require('../speicher').tabelle(process.env.KONTO_SPEICHER, 'zugriffe') : null,
+  ablage: process.env.KONTO_SPEICHER ? require('../speicher').ablage(process.env.KONTO_SPEICHER) : null,   // eigene Karte und AED-Bestand
   lxpGuthaben
 });
 
 app.http('lxp', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'v3/{*pfad}', handler: kern.lxp });
 app.http('konto', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'konto/{aktion}', handler: kern.konto });
+app.http('karte', { methods: ['GET', 'POST', 'OPTIONS'], authLevel: 'anonymous', route: 'karte/{*pfad}', handler: kern.karte });   // Karten und AED, 01.01.2027: ohne Code, ohne Protokoll
 app.http('umfrage', { methods: ['POST'], authLevel: 'anonymous', route: 'umfrage', handler: kern.umfrage });   // Google Apps Script der Umfrage, eigener Schluessel
 app.http('zurueck', { methods: ['GET'], authLevel: 'anonymous', route: 'zurueck', handler: kern.zurueckSeite });
 app.http('stripe', { methods: ['POST'], authLevel: 'anonymous', route: 'stripe/webhook', handler: kern.stripeWebhook });
@@ -38,6 +40,12 @@ app.http('paypal', { methods: ['POST'], authLevel: 'anonymous', route: 'paypal/w
 // EBM-Werte (Orientierungswert, Wegepauschalen KVBW) -- ohne Zugangscode, keine personenbezogenen Daten
 const ebm = require('../ebm').erstelleEbm({ herkunftListe: () => String(process.env.ERLAUBTE_HERKUNFT || 'https://seblussi.github.io').split(',').map((s) => s.trim()).filter(Boolean).concat(['https://localhost', 'capacitor://localhost']) });
 app.http('ebm', { methods: ['POST', 'OPTIONS'], authLevel: 'anonymous', route: 'ebm/werte', handler: ebm.handler });
+
+// alle 10 Minuten: neue Deutschlandkarte abholen (hoechstens 6 Teile je Lauf) und AED-Bestand erneuern (hoechstens zwei Felder) (01.01.2027)
+app.timer('kartenbestand', { schedule: '0 */10 * * * *', handler: async (_t, context) => {
+  try { await kern.kartePflegen((t) => context.log(t)); } catch (e) { context.log('Karte: Fehler'); }
+  try { await kern.aedPflegen((t) => context.log(t)); } catch (e) { context.log('AED-Bestand: Fehler'); }
+} });
 
 // taeglich 03:30 UTC: Zugriffsprotokoll aelter als 14 Tage loeschen, Einzeldaten inaktiver Pseudonyme (24 Monate) in Monatssummen, Sicherung der Buchungen
 app.timer('sicherung', {
@@ -50,6 +58,7 @@ app.timer('sicherung', {
     try { await kern.sperrfristErinnern((t) => context.log(t)); } catch (e) { context.log('Sperrfrist: Erinnerung fehlgeschlagen'); }
     try { await kern.kontrolleErinnern((t) => context.log(t)); } catch (e) { context.log('Sicherheitskontrolle: Erinnerung fehlgeschlagen'); }
     try { await kern.karteWaechter((t) => context.log(t)); } catch (e) { context.log('Karte: Pruefung fehlgeschlagen'); }
+    try { await kern.kartenKostenWarnen((t) => context.log(t)); } catch (e) { context.log('Karten: Kostenwarnung fehlgeschlagen'); }
     try { await kern.naechtlicheKopie((t) => context.log(t)); } catch (e) { context.log('Naechtliche Kopie fehlgeschlagen'); }
     try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {

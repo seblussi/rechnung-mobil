@@ -49,3 +49,16 @@ async function sichern(verbindung, buchungen, jetzt) {
   for await (const b of c.listBlobsFlat({ prefix: 'buchungen-' })) if (b.name < grenze) await c.deleteBlob(b.name);
 }
 module.exports.sichern = sichern;
+
+// Kartendaten (Container "karten", nur oeffentliche Daten): eigene Deutschlandkarte in Teilen, AED-Bestand, Stil und Schriften
+function ablage(verbindung) {
+  let c = null;
+  const auf = async () => { if (!c) { const { BlobServiceClient } = require('@azure/storage-blob'); const x = BlobServiceClient.fromConnectionString(verbindung).getContainerClient('karten'); await x.createIfNotExists(); c = x; } return c; };
+  return {
+    async lesen(name, ab, laenge) { try { return await (await auf()).getBlobClient(name).downloadToBuffer(ab || 0, laenge); } catch (e) { if (e && e.statusCode === 404) return null; throw e; } },
+    async schreiben(name, daten) { await (await auf()).getBlockBlobClient(name).uploadData(daten); },
+    async loeschen(name) { await (await auf()).deleteBlob(name).catch((e) => { if (!(e && e.statusCode === 404)) throw e; }); },
+    async liste(vor) { const aus = []; for await (const b of (await auf()).listBlobsFlat({ prefix: vor })) aus.push({ name: b.name, zeit: +new Date(b.properties.lastModified), groesse: b.properties.contentLength }); return aus; }
+  };
+}
+module.exports.ablage = ablage;

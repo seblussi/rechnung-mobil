@@ -3340,16 +3340,50 @@ function erstelleKern(deps) {
     const tage = Math.floor((jetzt() - Date.parse(stand + 'T00:00:00Z')) / 864e5);
     return { art: tage > KARTE_MAX_TAGE ? 'alt' : '', stand, problem: tage > KARTE_MAX_TAGE ? 'seit ' + tage + ' Tagen nicht erneuert, der monatliche Bau bei GitHub ist ausgefallen' : '' };
   }
+  // Verbrauch der Karten (Konsole, 01.01.2027), analog zu Azure Maps: je Monat, Bereich und Quelle; ohne Nutzer, weil Kartenabrufe keine Kennung tragen
+  function kartenAuswerten(zeilen) {
+    const mon = {}, tage = {};
+    for (const z of zeilen) { let w = {}; try { w = JSON.parse(z.inhalt || '{}') || {}; } catch (_) {} const tag = String(z.rowKey).slice(0, 10), m = mon[tag.slice(0, 7)] = mon[tag.slice(0, 7)] || { monat: tag.slice(0, 7), n: 0, bytes: 0, ms: 0, was: {}, von: {} }, t = tage[tag] = tage[tag] || { tag, n: 0, bytes: 0 };
+      for (const [k, [n, b, ms]] of Object.entries(w)) { const [was, von] = k.split('|'), q = m.was[was] = m.was[was] || { n: 0, bytes: 0 }; q.n += n; q.bytes += b; m.von[von] = (m.von[von] || 0) + n; m.n += n; m.bytes += b; m.ms += ms || 0; t.n += n; t.bytes += b; } }
+    return { monate: Object.values(mon).sort((a, b) => b.monat.localeCompare(a.monat)).slice(0, 13), tage: Object.values(tage).sort((a, b) => b.tag.localeCompare(a.tag)).slice(0, 14) };
+  }
+  // grob in Euro: Datenverkehr ueber 100 GB, Aufrufe ueber 250.000, Rechenzeit ueber 100.000 GB-s (2-GB-Instanz, jeder Abruf einzeln gerechnet = Obergrenze)
+  const kartenKosten = (m) => Math.max(0, m.bytes / 1073741824 - 100) * 0.0816 + Math.max(0, m.n - 250000) / 1e6 * 0.37 + Math.max(0, m.ms / 1000 * 2 - 100000) * 0.000024;
+  const KARTEN_WARNUNG = 10;
+  async function kartenKostenWarnen(log) {   // nachts: einmal je Monat Push, wenn die Karten mehr als 10 Euro kosten duerften; alte Zaehler (ueber 400 Tage) loeschen
+    if (!speicherAn()) return false; const z = await speicher().partition('kartenverbrauch'), grenze = new Date(jetzt() - 400 * 864e5).toISOString().slice(0, 10), monat = new Date(jetzt()).toISOString().slice(0, 7);
+    for (const e of z) if (String(e.rowKey) < grenze) await speicher().loeschen('kartenverbrauch', e.rowKey);
+    const m = kartenAuswerten(z).monate.find((x) => x.monat === monat); if (!m || kartenKosten(m) < KARTEN_WARNUNG) return false;
+    if (!await speicher().anlegen({ partitionKey: 'kartenwarnung', rowKey: monat, art: 'kartenwarnung', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false })) return false;
+    await pushAnAlle('DienstDoc: Kartenkosten', 'Diesen Monat geschätzt schon ' + kartenKosten(m).toFixed(2).replace('.', ',') + ' € für Karten (' + (m.bytes / 1073741824).toFixed(0) + ' GB). Einzelheiten: Konsole › Finanzen.', log || (() => {})); return true;
+  }
+  let aedStandHolen = async () => null, karteStandHolen = async () => null;   // werden unten gesetzt (karte.js)
+  const DE_KARTE = { id: 'de', name: 'Deutschlandkarte' };
+  async function deAnsehen() {
+    let s; try { s = await karteStandHolen(); } catch (_) { return { art: 'weg', problem: 'Speicher nicht lesbar' }; } if (!s) return null;
+    if (s.tage < 0) return { art: 'weg', stand: '', problem: 'noch nicht im Speicher des Servers' };
+    return s.tage > 25 ? { art: 'alt', stand: s.stand, problem: 'seit ' + s.tage + ' Tagen nicht erneuert, der Bau bei GitHub oder das Abholen ist ausgefallen' } : { art: '', stand: s.stand, problem: '' };
+  }
+  const AED_KARTE = { id: 'aed', name: 'AED-Bestand Deutschland' };
+  async function aedAnsehen() {
+    let s; try { s = await aedStandHolen(); } catch (_) { return { art: 'weg', problem: 'Speicher nicht lesbar' }; } if (!s) return null;
+    const stand = s.aeltester ? new Date(s.aeltester).toISOString().slice(0, 10) : '', tage = Math.floor((jetzt() - s.aeltester) / 864e5);
+    if (s.da < s.soll) return { art: 'weg', stand, problem: 'noch nicht vollständig (' + s.da + ' von ' + s.soll + ' Feldern)' };
+    return tage > 21 ? { art: 'alt', stand, problem: 'seit ' + tage + ' Tagen nicht erneuert, Overpass antwortet dem Server nicht' } : { art: '', stand, problem: '' };
+  }
   const karteLesen = (e) => { try { return JSON.parse((e && e.inhalt) || '{}') || {}; } catch (_) { return {}; } };
   async function karteWaechter(log) {
     if (!speicherAn()) return false;
     const alt = await speicher().partition('karte'), zeit = new Date(jetzt()).toISOString();
-    for (const k of KARTEN) {
-      const x = karteLesen(alt.find((e) => e.rowKey === k.id)), b = await karteAnsehen(k), neu = { geprueft: zeit, stand: b.stand || x.stand || '', art: b.art, problem: b.problem, seit: '', gemeldet: '', gemeldetArt: '' };
+    const de = await deAnsehen();
+    for (const k of [DE_KARTE].concat(KARTEN, AED_KARTE)) {
+      if (k.id === 'bw' && de && de.stand) { if (alt.some((e) => e.rowKey === 'bw')) await speicher().loeschen('karte', 'bw'); continue; }   // abgeloest durch die Deutschlandkarte
+      const x = karteLesen(alt.find((e) => e.rowKey === k.id)), b = k.id === 'aed' ? await aedAnsehen() : k.id === 'de' ? de : await karteAnsehen(k); if (!b) continue;
+      const neu = { geprueft: zeit, stand: b.stand || x.stand || '', art: b.art, problem: b.problem, seit: '', gemeldet: '', gemeldetArt: '' };
       if (b.art) {
         neu.seit = x.art ? x.seit || zeit : zeit; neu.gemeldet = x.gemeldet || ''; neu.gemeldetArt = x.gemeldetArt || '';
         const warten = b.art === 'weg' && jetzt() - Date.parse(neu.seit) < 20 * 36e5, faellig = !neu.gemeldet || neu.gemeldetArt !== b.art || jetzt() - Date.parse(neu.gemeldet) > 6.9 * 864e5;
-        if (!warten && faellig) { neu.gemeldet = zeit; neu.gemeldetArt = b.art; await pushAnAlle('DienstDoc: ' + k.name, b.problem.charAt(0).toUpperCase() + b.problem.slice(1) + '. ' + (b.art === 'alt' ? 'Die alte Karte funktioniert weiter.' : 'Neue Downloads klappen gerade nicht.'), log); }
+        if (!warten && faellig) { neu.gemeldet = zeit; neu.gemeldetArt = b.art; await pushAnAlle('DienstDoc: ' + k.name, b.problem.charAt(0).toUpperCase() + b.problem.slice(1) + '. ' + (k.id === 'aed' ? 'Der AED-Knopf fragt so lange direkt bei Overpass.' : k.id === 'de' ? 'Die normale Karte läuft über OpenFreeMap weiter, betroffen sind nur der Ersatz bei einem Ausfall und die Offline-Karte.' : b.art === 'alt' ? 'Die alte Karte funktioniert weiter.' : 'Neue Downloads klappen gerade nicht.'), log); }
       } else if (x.gemeldet) await pushAnAlle('DienstDoc: ' + k.name, 'Wieder in Ordnung, Stand ' + b.stand.split('-').reverse().join('.') + '.', log);
       await speicher().ersetzen({ partitionKey: 'karte', rowKey: k.id, art: 'karte', betrag: 0, zeit, seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(neu) });
       log('Karte ' + k.id + ': ' + (b.problem || 'in Ordnung, Stand ' + b.stand));
@@ -3517,7 +3551,8 @@ function erstelleKern(deps) {
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_, kontrolle: kontrolleStand(await kontrolleLesen()),
-      karten: KARTEN.map((k) => Object.assign({ name: k.name }, karteLesen(alle.find((e) => e.partitionKey === 'karte' && e.rowKey === k.id)))),
+      karten: [DE_KARTE].concat(KARTEN, AED_KARTE).filter((k) => k.id !== 'bw' || !karteLesen(alle.find((e) => e.partitionKey === 'karte' && e.rowKey === 'de')).stand).map((k) => Object.assign({ id: k.id, name: k.name, aed: k.id === 'aed' }, karteLesen(alle.find((e) => e.partitionKey === 'karte' && e.rowKey === k.id)))),
+      kartenVerbrauch: Object.assign(kartenAuswerten(alle.filter((e) => e.partitionKey === 'kartenverbrauch')), { speicher: await karteStandHolen().catch(() => null) }),
       // Wunsch 08.12.2026: Abos (aktiv je Laufzeit, gekuendigt, beendet) und Verlauf der letzten Ereignisse
       abos: (()=>{ const o = { monat: 0, quartal: 0, jahr: 0, gekuendigt: 0, beendet: 0 };
         alle.filter((e) => e.partitionKey === 'pro' && e.aboSub).forEach((e) => { if (aboAktiv(e)) { o[e.aboTakt] = (o[e.aboTakt] || 0) + 1; if (e.aboKuendigt) o.gekuendigt++; } else o.beendet++; });
@@ -3739,7 +3774,10 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, karteWaechter, kontrolleErinnern, sperrfristErinnern, naechtlicheKopie, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  const { karte, aedPflegen, aedStand, kartePflegen, karteStand, _ablegen } = require('./karte').erstelleKarte({ ohneUhr: !!deps.jetzt, zaehlerSchreiben: async (tag, instanz, inhalt) => { if (speicherAn()) await speicher().ersetzen({ partitionKey: 'kartenverbrauch', rowKey: tag + '-' + instanz, art: 'kartenverbrauch', betrag: 0, zeit: new Date(jetzt()).toISOString(), seiten: 0, ref: '', status: 'ok', test: false, inhalt }); },
+     ablage: deps.ablage, herkunftListe, fetch: deps.kartenFetch || deps.fetch, jetzt, schlafen, melden: (t, log) => pushAnAlle('DienstDoc: Karten', t + '.', log || (() => {})) });
+  aedStandHolen = aedStand; karteStandHolen = karteStand;
+  return { karte, aedPflegen, kartePflegen, kartenKostenWarnen, _karten: { ablegen: _ablegen }, lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, karteWaechter, kontrolleErinnern, sperrfristErinnern, naechtlicheKopie, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };

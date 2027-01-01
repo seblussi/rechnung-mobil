@@ -12,7 +12,7 @@
 //
 // Bei JEDER Veröffentlichung: CACHE_NAME erhöhen und danach „node werkzeuge/sw_dateien.js“ ausführen (trägt die
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
-const CACHE_NAME = 'rechnungserfassung-v773';
+const CACHE_NAME = 'rechnungserfassung-v774';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 // Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
 // werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
@@ -25,7 +25,7 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'NBX+Idpy8/Wp7zKYQyT5qcFSbHGB5eslaWgmJBMzZTM=',
+  './Rechnungserfassung_Mobil.html': 'RboiDf9DY0IynbeIxsMXrqXUer/Vdo2AXIHpaGtuK+U=',
   './manifest.json': 'skI09QE6Jqh8wExuuXhN1Vz15ZwUgal71TWmUp1mqlI=',
   './': '5qS5SiWGqv7Q3X4vxXycNartxUvPx4swuJsc0mTFh+U=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
@@ -57,7 +57,7 @@ const DATEIEN = {
   './lokal/tresor.js': 'sg4uMcJjdB1DO7t3c04z05dqt+uD8vJAZerPWiqZwWw=',
 // <<< DATEIEN
 };
-const NIE_CACHEN = ['nominatim.openstreetmap.org', '/karten-bw/', 'routing.openstreetmap.de', 'overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee', 'tile.openstreetmap.org', 'tiles.openfreemap.org', 'project-osrm.org', 'graph.microsoft.com', 'login.microsoftonline.com', 'login.live.com'];
+const NIE_CACHEN = ['nominatim.openstreetmap.org', '/karten-bw/', '/api/karte/', 'routing.openstreetmap.de', 'overpass-api.de', 'overpass.kumi.systems', 'overpass.private.coffee', 'tile.openstreetmap.org', 'tiles.openfreemap.org', 'project-osrm.org', 'graph.microsoft.com', 'login.microsoftonline.com', 'login.live.com'];
 
 async function ladeGeprueft(cache, pfad, soll){
   const anfrage = new Request(pfad, { cache: 'no-store' });

@@ -31,5 +31,5 @@ module.exports = async ({ pr })=>{
   r = await lauf(36, { ohneTeile: true, v: { stand: '2027-02-12' } }); pr('Keine Teilabrufe möglich: erkannt', r.x.art === 'weg', r);
   r = await lauf(37, { html: true }); pr('Unlesbare Antwort bringt den Lauf nicht zum Absturz', !!r.x.problem, r);
   const st = JSON.parse((await kern.konto({ method: 'POST', headers: new Map([['origin', 'https://a.test'], ['x-forwarded-for', '1.2.3.4']]), params: { aktion: 'statistik' }, text: async ()=> JSON.stringify({ schluessel: 'stat' }) }, { log: ()=>{} })).body);
-  pr('Konsole bekommt das Ergebnis', Array.isArray(st.karten) && /Offline-Karte/.test(st.karten[0].name) && !!st.karten[0].geprueft, st.karten || st);
+  pr('Konsole bekommt das Ergebnis', Array.isArray(st.karten) && st.karten.some((k)=> /Offline-Karte/.test(k.name) && !!k.geprueft), st.karten || st);
 };

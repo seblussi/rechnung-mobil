@@ -13,14 +13,13 @@ for m in re.finditer(r'<script\b(?![^>]*\bsrc\s*=)([^>]*)>(.*?)</script[^>]*>', 
 connect = ["'self'", 'blob:', 'data:', 'https://api.osv.dev', 'https://registry.npmjs.org', 'https://api.github.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
   'https://*.microsoftpersonalcontent.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.svc.ms',
   # Nominatim/OSRM fehlen absichtlich (01.01.2027): Adresssuche und Routen laufen nur noch ueber die Weiterleitung
-  'https://overpass-api.de', 'https://overpass.kumi.systems', 'https://overpass.private.coffee',
-  'https://tiles.openfreemap.org', 'https://tile.openstreetmap.org', 'https://seblussi.github.io',
+  # Kartendienste, AED und Offline-Karte fehlen absichtlich (01.01.2027): alles laeuft ueber die Weiterleitung (/karte)
   'https://lxp-weiterleitung-19p.azurewebsites.net', 'https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net']
 richtlinie = '; '.join([
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval' " + ' '.join(hashes),
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org",
+  "img-src 'self' data: blob: https://lxp-weiterleitung-19p.azurewebsites.net",
   "font-src 'self' data:",
   "connect-src " + ' '.join(connect),
   "worker-src 'self' blob:",

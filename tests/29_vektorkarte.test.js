@@ -10,7 +10,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true });
   const c = p.context();
   const abrufe = [];
-  await c.route((u)=> String(u).startsWith(OFM), (r)=>{
+  await c.route(/azurewebsites\.net\/api\/karte\/ofm\//, (r)=>{   // seit 01.01.2027 ueber die Weiterleitung
     const u = r.request().url(); abrufe.push(u);
     const json = (o)=> r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(o) });
     if(/\/styles\//.test(u)) return json(STIL);

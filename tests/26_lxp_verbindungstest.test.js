@@ -11,6 +11,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const echt = window.fetch;
     window.fetch = async (url, opt)=>{
       const u = String(url);
+      if(/karte\/ofm\/planet$/.test(u)) return new Response('{}', { status: 200 });
       if(/konto\/geo$/.test(u)){ const b = JSON.parse(opt.body), a = /nominatim/.test(b.url) ? [{ lat: '48.4723', lon: '7.9407' }] : { routes: [{ distance: 64000 }] };
         return new Response(JSON.stringify(b.beleg && fall !== 'gut' ? { antwort: a, beleg: { host: 'eu.atlas.microsoft.com', region: 'North Europe', nummer: 'abc-123' }, ipTage: 14 } : a), { status: 200 }); }
       if(/konto\/karten-beleg$/.test(u)) return new Response(JSON.stringify(fall === 'altstand' ? { ok: false, fehlt: 'skript' } : { ok: true, stunden: 24, route: 7, suche: 12, letzte: '2026-12-22T05:55:00Z' }), { status: 200 });
@@ -64,6 +65,7 @@ module.exports = async ({ browser, basis, pr })=>{
   pr('403 (App-Adresse nicht erlaubt): klare Meldung', /lehnt diese App ab \(HTTP 403\)/.test(herkunft) && /ERLAUBTE_HERKUNFT/.test(herkunft), herkunft.slice(0, 300));
   await p.evaluate(()=>{ if(!kontoFest()) einstGeheZu('verbindungenErgebnis'); document.getElementById('verbindungenErgebnis').innerHTML = ''; });   // Einstellungen als Unterseiten (17.12.2026)
   await p.evaluate(async ()=>{ const echt = window.fetch; window.fetch = async (url, opt)=>{ const u = String(url);
+      if(/karte\/ofm\/planet$/.test(u)) return new Response('{}', { status: 200 });
       if(/konto\/geo$/.test(u)){ const b = JSON.parse(opt.body); return new Response(JSON.stringify(/nominatim/.test(b.url) ? [{ lat: '48.4723', lon: '7.9407' }] : { routes: [{ distance: 64000 }] }), { status: 200 }); }
       if(/_version$/.test(u)) return new Response(JSON.stringify({ weiterleitung: 7, zugangscode: true, code: AZURE_CODE_STAND }), { status: 200 });
       if(/printjobs$/.test(u)) return new Response('{"status":400}', { status: 400 });

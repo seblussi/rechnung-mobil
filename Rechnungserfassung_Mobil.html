@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-vv8qxGX4FozpJ1PjD8ckEK+75kY/izRyngSOdFMpgHg=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-ScOhWwrVj3ETcTB8Y7ADnquLPXjDcYjP+481E9LA5nE=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://lxp-weiterleitung-19p.azurewebsites.net; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -7502,6 +7502,11 @@ const GEO_DIREKT = ['nominatim.openstreetmap.org', 'router.project-osrm.org', 'r
 function geoDirektGesperrt(){ const m = document.querySelector('meta[http-equiv="Content-Security-Policy"]'), c = /connect-src ([^;]*)/.exec((m && m.content) || ''); return !!c && !GEO_DIREKT.some((h)=> c[1].includes(h)) && !/(^| )(\*|https:)( |$)/.test(c[1]); }
 let GEO_ZWECK = '';
 function geoZweck(z){ GEO_ZWECK = z; }
+// Wunsch 01.01.2027: Kartenbilder, Offline-Karte und AED ebenfalls nur ueber die Weiterleitung. Die Adressen in Stil und Zwischenspeicher bleiben
+// die der Dienste (gespeicherte Karten gelten weiter); erst beim Abruf werden sie auf den eigenen Server umgeschrieben.
+const KARTEN_WEGE = [['https://tiles.openfreemap.org/', 'ofm/'], ['https://tile.openstreetmap.org/', 'osm/'], ['https://seblussi.github.io/karten-bw/bw/', 'bw/']];
+function kartenServer(){ return LXP_WEITERLEITUNG_STANDARD + '/karte/'; }   // immer der Server des Anbieters, auch bei eigener Brief-Weiterleitung
+function kartenUrl(url){ const u = String(url); for(const [a, b] of KARTEN_WEGE) if(u.startsWith(a)) return kartenServer() + b + u.slice(a.length).replace(/\?\d+$/, ''); return u; }
 // Wunsch 01.01.2027: auch ohne Azure Maps nie mehr direkt vom Handy an Nominatim/OSRM, immer ueber die Weiterleitung (sie sieht dort nur sich selbst)
 async function geoFetch(url, opt){
   if(!GEO_OSM_HOSTS.test(String(url))) return fetch(url, opt);
@@ -8281,14 +8286,14 @@ function alphaDatenschutzHtml(){
     '<h3>3. Guthaben, Pro und Zahlungen</h3>' +
     '<p>Guthaben, Briefe und Pro führt der Server unter einer <b>pseudonymen Kennung</b> (Prüfsumme eines Schlüssels auf deinem Gerät), ohne Namen. Bezahlst du, gibst du die Zahlungsdaten direkt bei Stripe oder PayPal ein; der Server erhält nur Betrag, Status, eine Zahlungsnummer und eine Kennung des Zahlers (beim PayPal-Abo bzw. automatischen Aufladen zusätzlich die PayPal-Freigabe und eine gekürzte E-Mail-Adresse). Damit ist das Konto pseudonym, nicht anonym. Rechtsgrundlage: Vertrag; Belege nach Steuerrecht (Art. 6 Abs. 1 lit. b und c DSGVO).</p>' +
     '<h3>4. Zugriffsprotokoll</h3>' +
-    '<p>Zu jeder Anfrage speichert der Server IP-Adresse, Zeitpunkt und Art der Anfrage, getrennt von den Konten, und löscht sie nach <b>14 Tagen</b> – zur Abwehr von Angriffen und Missbrauch (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).</p>' +
+    '<p>Zu jeder Anfrage außer Kartenabrufen speichert der Server IP-Adresse, Zeitpunkt und Art der Anfrage, getrennt von den Konten, und löscht sie nach <b>14 Tagen</b> – zur Abwehr von Angriffen und Missbrauch (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO).</p>' +
     '<h3>5. Nutzungsstatistik</h3>' +
     '<p>Wie in den Bedingungen (Nr. 7) beschrieben: unter dem Kürzel deines Codes bzw. deines Kontos u. a. Prüfungen des Codes, Briefe (Anzahl, Seiten, Art, Tag, Dienst), aktive Tage, App-Version, Gerätetyp und Basis/Pro/Abo – <b>keine Patientendaten</b>. Dazu meldet die App höchstens einmal pro Woche ohne Kennung: App-Version, Gerätetyp, Monat der Einrichtung, Anzahl Briefe und Fälle, ob Guthabenkonto bzw. Abo genutzt werden. Einzeldaten 24 Monate, danach nur anonyme Monatssummen. Berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO); <b>Widerspruch</b> jederzeit per E-Mail.</p>' +
     '<h3>6. Rückmeldung und Name zum Freischaltcode</h3>' +
     '<p>Nur mit deiner <b>Einwilligung</b> (Bedingungen Nr. 8): Name, E-Mail-Adresse und genauere Nutzungsdaten zu deinem Freischaltcode und Konto, damit der Anbieter persönlich nachfragen und kurze Fragebögen schicken kann. Keine Patientendaten. Rechtsgrundlage: Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), freiwillig und jederzeit in den Einstellungen widerrufbar. Gelöscht beim Widerruf, nach 6 Monaten ohne Nutzung, beim Entzug des Codes, spätestens mit dem Ende der Betaphase.</p>' +
     '<h3>7. Karten, Adresssuche, Wege</h3>' +
     '<p><b>Adresssuche und Wege</b> laufen über den Server des Anbieters (Microsoft Azure, Frankfurt). Er gibt nur die gesuchte Adresse oder Position weiter, je nach Einstellung an Azure Maps (Microsoft, EU) oder an OpenStreetMap-Dienste (Nominatim, OSRM). Diese sehen weder deine IP-Adresse noch dein Gerät; Patientennamen werden nicht übertragen. Der Server speichert die Anfragen nicht, gleiche Anfragen an OpenStreetMap hält er höchstens etwa eine Stunde im Arbeitsspeicher.</p>' +
-    '<p><b>Kartenbilder</b> (OpenFreeMap, OpenStreetMap), Offline-Karte (GitHub) und <b>Defibrillatoren</b> (Overpass-API) lädt die App direkt von deinem Gerät. Diese Dienste sehen deine IP-Adresse und den Kartenausschnitt.</p>' +
+    '<p><b>Kartenbilder</b> (OpenFreeMap, OpenStreetMap), Offline-Karte (GitHub) und <b>Defibrillatoren</b> (Overpass-API) holt ebenfalls der Server des Anbieters. Diese Dienste sehen nur ihn und den Kartenausschnitt, nicht deine IP-Adresse. Kartenabrufe werden nicht protokolliert.</p>' +
     '<h3>8. Speicherdauer und deine Rechte</h3>' +
     '<p>Zugriffsprotokoll 14 Tage · Statistik 24 Monate (danach anonym) · Konto, Guthaben, Briefe bis zur Löschung · Belege nach Steuerrecht · Name und E-Mail (nur mit Einwilligung) bis zum Widerruf, spätestens bis zum Ende der Betaphase.</p>' +
     '<p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO) Beschweren kannst du dich bei einer Aufsichtsbehörde, z. B. beim Landesbeauftragten für den Datenschutz und die Informationsfreiheit Baden-Württemberg.</p>' +
@@ -10577,14 +10582,14 @@ function ansichtEinrichtung(schritt){
 // Sicherheitsbericht W3: kein "curl | bash" auf den jeweils aktuellen Stand, sondern genau diese Version (Pruefsumme,
 // eingetragen von werkzeuge/skript_pruefsumme.js); passt die Datei nicht, bricht sha256sum ab und nichts wird ausgefuehrt.
 // erwarteter Code-Stand der Konto-Weiterleitung des Anbieters (Stand der Launch, beim Übernehmen mitziehen), Wunsch 04.12.2026
-const AZURE_CODE_STAND = '5836a6422636';
+const AZURE_CODE_STAND = '0baeb76fe0cf';
 // 22.12.2026: wann welcher Server-Stand entstanden ist (traegt werkzeuge/azure_skript.js ein) -- fuer die Anzeige mit Datum und Uhrzeit
-const AZURE_STAENDE = { '5a374e23e6b6': '2026-12-25T17:15:23Z', '10bbc55ed8df': '2026-12-25T17:18:03Z', '876de149b0f2': '2026-12-25T19:11:11Z', 'a824455c037f': '2026-12-26T13:02:53Z', 'af33def4ad9c': '2026-12-26T13:45:22Z', 'da520b43da7d': '2026-12-26T16:31:57Z', '88e0aaac0685': '2026-12-27T01:16:14Z', 'ac50c36ac07f': '2026-12-27T01:28:17Z', 'be543244a66d': '2026-12-27T15:11:15Z', '1fb02aadbc74': '2026-12-27T15:47:59Z', 'cc98de3ee0e1': '2026-12-28T13:37:29Z', '07d26cd186ed': '2026-12-30T10:21:50Z', '07365eeffe8a': '2026-12-31T15:40:49Z', '9e408fecec0e': '2027-01-01T20:51:02Z', '5836a6422636': '2027-01-01T21:09:24Z' };
+const AZURE_STAENDE = { 'a824455c037f': '2026-12-26T13:02:53Z', 'af33def4ad9c': '2026-12-26T13:45:22Z', 'da520b43da7d': '2026-12-26T16:31:57Z', '88e0aaac0685': '2026-12-27T01:16:14Z', 'ac50c36ac07f': '2026-12-27T01:28:17Z', 'be543244a66d': '2026-12-27T15:11:15Z', '1fb02aadbc74': '2026-12-27T15:47:59Z', 'cc98de3ee0e1': '2026-12-28T13:37:29Z', '07d26cd186ed': '2026-12-30T10:21:50Z', '07365eeffe8a': '2026-12-31T15:40:49Z', '9e408fecec0e': '2027-01-01T20:51:02Z', '5836a6422636': '2027-01-01T21:09:24Z', 'ef93a0108c3a': '2027-01-01T22:01:08Z', 'a709aa06d109': '2027-01-01T22:11:57Z', '0baeb76fe0cf': '2027-01-01T22:13:26Z' };
 function azureStandText(c){ const t = AZURE_STAENDE[c]; return (c || '?') + (t ? ' (' + new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr)' : ''); }
 const AZURE_SKRIPT_STAND = 4;   // 21.12.2026: muss zu EINRICHTUNG_STAND in azure/einrichten.sh passen (tests/statisch.js prüft das); steigt nur, wenn neuer Server-Code Einstellungen braucht, die das Skript anlegt
 const EINR_AZURE_SHA256 = '472110b8c67f9ee31a90dd079e35965ce3730fc02d735bd4b6b09270f84047d7';
 const EINR_AZURE_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten.sh -o einrichten.sh && echo "' + EINR_AZURE_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh';
-const EINR_KONTO_SHA256 = '87836d217ff62cd2c2ca7ec99b7ec6fc3e861392c2e86e9ea899f1f19d49dd44';
+const EINR_KONTO_SHA256 = 'befb4b8976ee3770fc9407f537765dbfb8cb762735c2275688e1aaf2879cb045';
 const EINR_KONTO_BEFEHL = 'curl -fsSL https://seblussi.github.io/rechnung-mobil/azure/einrichten-konto.sh -o einrichten.sh && echo "' + EINR_KONTO_SHA256 + '  einrichten.sh" | sha256sum -c - && bash einrichten.sh ' + location.origin + ' konto';   // Statistik > Wartung
 async function einrFetchZeit(url, opt, ms){
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -14352,7 +14357,10 @@ async function verbindungenPruefen(ausgabe, opts){
     }catch(e){ km.zeilen.push({ text: 'Microsofts eigener Zähler: ' + (e.message || e), ok: null }); }
     const ip = neu('Wer sieht IP-Adressen?');
     ip.zeilen.push(an ? { text: 'Adresssuche und Routen: Microsoft sieht nur die Weiterleitung, nicht das Handy.', ok: true } : { text: 'Adresssuche und Routen: OpenStreetMap sieht nur die Weiterleitung, nicht das Handy.', ok: true });
-    ip.zeilen.push({ text: 'Kartenbilder kommen direkt von OpenFreeMap (Ersatz: OpenStreetMap), die AED-Suche von Overpass. Diese Dienste sehen IP-Adresse und Kartenausschnitt.', ok: null });
+    { const kd = ['tiles.openfreemap.org', 'tile.openstreetmap.org', 'overpass-api.de', 'overpass.private.coffee', 'overpass.kumi.systems'].filter((h)=> NETZ_HOSTS.has(h));
+      ip.zeilen.push(kd.length ? { text: 'Karten: direkter Kontakt zu ' + kd.join(', ') + '. Diese Dienste haben die IP-Adresse gesehen.', ok: false } : { text: 'Kartenbilder, Offline-Karte und AED-Suche: laufen über deine Weiterleitung. OpenFreeMap, OpenStreetMap, GitHub und Overpass sehen das Handy nicht.', ok: true });
+      try{ const r = await zeit(20000, fetch(kartenServer() + 'ofm/planet', { cache: 'no-store' })); km.zeilen.push(r.ok ? { text: 'Kartenbilder über die Weiterleitung: erreichbar.', ok: true } : { text: r.status === 404 ? 'Die Weiterleitung kennt die Karten noch nicht – in der Konsole „Neuen Code einspielen“.' : 'Kartenbilder über die Weiterleitung: HTTP ' + r.status + '.', ok: false }); }
+      catch(e){ km.zeilen.push({ text: 'Kartenbilder über die Weiterleitung: ' + (e.message || e), ok: false }); } }
     if(ipTage) ip.zeilen.push({ text: 'Deine Weiterleitung speichert IP-Adressen ' + ipTage + ' Tage zur Angriffsabwehr, ohne Bezug zum Konto.', ok: null });
   }
 
@@ -22648,7 +22656,7 @@ async function nfpOsmZusammensetzen(fortschritt){
       const [x, y] = kacheln[idx++];
       if(fortschritt){ try{ fortschritt(++fertig, kacheln.length); }catch(_){} }
       try{
-        const r = await fetch('https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png');
+        const r = await fetch(kartenUrl('https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png'));
         if(!r.ok) throw new Error('HTTP ' + r.status);
         const bmp = await createImageBitmap(await r.blob());
         // Kachelecken in Kartenpixel -> affine Abbildung je Kachel (Homographie lokal linear)
@@ -22860,7 +22868,7 @@ function osmAusschnitt(d, opt){
   for(let ty = Math.floor(y0 / 256); ty <= Math.floor((y1 - 1) / 256); ty++){
     if(ty < 0 || ty >= n) continue;
     for(let tx = Math.floor(x0 / 256); tx <= Math.floor((x1 - 1) / 256); tx++){
-      kacheln += '<img alt="" draggable="false" loading="lazy" src="https://tile.openstreetmap.org/' + z + '/' + (((tx % n) + n) % n) + '/' + ty + '.png" style="left:' +
+      kacheln += '<img alt="" draggable="false" loading="lazy" crossorigin="anonymous" src="' + htmlEsc(kartenServer()) + 'osm/' + z + '/' + (((tx % n) + n) % n) + '/' + ty + '.png" style="left:' +
         ((tx * 256 - x0) / bw * 100).toFixed(3) + '%; top:' + ((ty * 256 - y0) / bh * 100).toFixed(3) + '%; width:' + (256 / bw * 100 + 0.05).toFixed(3) + '%; height:' + (256 / bh * 100 + 0.05).toFixed(3) + '%;" class="osm-kachel">';
     }
   }
@@ -24309,7 +24317,7 @@ function vkKachelMerken(url, r){
   }).catch(()=>{});
 }
 async function vkNetzHolen(url, abort){
-  try{ const r = await fetch(url, { signal: abort && abort.signal }); return r.ok ? r : null; }
+  try{ const r = await fetch(kartenUrl(url), { signal: abort && abort.signal }); return r.ok ? r : null; }
   catch(e){ if(abort && abort.signal && abort.signal.aborted) throw e; return null; }
 }
 async function vkProtokollHolen(params, abort, url){
@@ -24330,6 +24338,10 @@ async function vkProtokollHolen(params, abort, url){
   if(!r){ if(m) return { data: new ArrayBuffer(0) }; throw new Error('Karte offline nicht verfügbar'); }
   if(params.type === 'json'){
     const j = await r.json();
+    if(j && j.sources){   // ganzer Kartenstil: auch alles, was er nennt, ueber vkofm (sonst wuerde MapLibre die Dienste direkt ansprechen)
+      Object.values(j.sources).forEach((s)=>{ if(s.url) s.url = vkZuProt(s.url); if(s.tiles) s.tiles = s.tiles.map(vkZuProt); });
+      if(j.glyphs) j.glyphs = vkZuProt(j.glyphs); if(typeof j.sprite === 'string') j.sprite = vkZuProt(j.sprite);
+    }
     if(j && Array.isArray(j.tiles)){
       j.tiles = j.tiles.map(vkZuProt);   // TileJSON: Kacheln ebenfalls ueber vkofm
       // offline mit einer Offline-Karte ohne Feinstufe: bis zur gespeicherten Stufe laden und darueber vergroessern
@@ -24374,7 +24386,7 @@ async function vkPmtOeffnen(basis){
       const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), 60000);
       let b;
       try{
-        const r = await fetch(basis + v.teile[i], { headers: { Range: 'bytes=' + innen + '-' + (innen + n - 1) }, signal: ac.signal, cache: 'no-store' });
+        const r = await fetch(kartenUrl(basis + v.teile[i]), { headers: { Range: 'bytes=' + innen + '-' + (innen + n - 1) }, signal: ac.signal, cache: 'no-store' });
         if(r.status !== 206) throw new Error('Kartenserver liefert keine Teilabrufe (HTTP ' + r.status + ')');
         b = new Uint8Array(await r.arrayBuffer());
       } finally{ clearTimeout(tm); }
@@ -24519,7 +24531,7 @@ async function vkEigeneKarteInfo(){
 }
 async function vkHolen(url, ms){
   const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), ms || 10000);
-  try{ const r = await fetch(url, { signal: ac.signal }); if(!r.ok) throw new Error('HTTP ' + r.status); return r; } finally{ clearTimeout(tm); }
+  try{ const r = await fetch(kartenUrl(url), { signal: ac.signal }); if(!r.ok) throw new Error('HTTP ' + r.status); return r; } finally{ clearTimeout(tm); }
 }
 // Kartenstil als Objekt (Netz, sonst gespeicherte Kopie), alle Adressen auf vkofm://
 // Karten schneller beim Wechsel der Ansicht (Wunsch 25.11.2026): Stil, TileJSON, Schriften/Symbole und zuletzt
@@ -25239,11 +25251,10 @@ async function vkStandortSchnell(){
   return standortHolen({ still: false });
 }
 // ---------- AED-Standorte (Defibrillatoren) aus OpenStreetMap ----------
-// Abfrage ueber die Overpass-API (nur der Kartenausschnitt wird gesendet, keine
+// Abfrage ueber die Weiterleitung bei der Overpass-API (nur der Kartenausschnitt wird gesendet, keine
 // Patientendaten). Ergebnis je Zelle (Kachel Zoom 10, ca. 25 km) 14 Tage im Geraet
 // gespeichert, damit es auch offline und ohne erneute Abfrage verfuegbar ist.
 const VK_AED_CACHE = 'vk-aed-v1', VK_AED_Z = 10, VK_AED_ALTER = 14 * 86400000;
-const VK_AED_SERVER = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 let vkAedLetzterFehler = '';
 const VK_AED_MEM = new Map(), VK_AED_LAEUFT = new Map(), VK_AED_KARTEN = new Set();
 const vkAedSchl = (x, y)=> 'https://vk-offline.local/aed/' + VK_AED_Z + '/' + x + '/' + y;
@@ -25257,41 +25268,25 @@ function vkAedText(t){
   const zug = { yes: 'öffentlich', public: 'öffentlich', permissive: 'öffentlich', customers: 'nur für Kunden', private: 'nicht öffentlich', no: 'nicht öffentlich' }[t.access] || '';
   return { n: t.name || t.operator || '', o: ort, z: [zeit, zug, t.indoor === 'yes' ? 'innen' : (t.indoor === 'no' ? 'außen' : '')].filter(Boolean).join(' · ') };
 }
-// Overpass erlaubt je Nutzer nur wenige gleichzeitige Abfragen (sonst Warten bzw. HTTP 429) --
-// deshalb je Server immer nur eine Abfrage gleichzeitig; der AED-Knopf hat Vorrang.
-const VK_OVP_SCHLANGE = new Map();
-function vkOverpassReihe(host, vorrang, f){
-  return new Promise((ok, fehler)=>{
-    let q = VK_OVP_SCHLANGE.get(host); if(!q){ q = { laeuft: false, warte: [] }; VK_OVP_SCHLANGE.set(host, q); }
-    const auftrag = async ()=>{ q.laeuft = true; try{ ok(await f()); }catch(e){ fehler(e); } finally{ q.laeuft = false; const n = q.warte.shift(); if(n) n(); } };
-    if(!q.laeuft) auftrag(); else if(vorrang) q.warte.unshift(auftrag); else q.warte.push(auftrag);
-  });
+// Wunsch 01.01.2027: nicht mehr direkt an Overpass, sondern ueber die Weiterleitung (/karte/aed). Sie fragt zwei Overpass-Server ab und
+// nennt ihnen nur den Ausschnitt; IP-Adresse und Geraet sehen sie nicht. Geht auch ohne Freischaltcode. Immer nur eine Hintergrund-Abfrage
+// gleichzeitig; der AED-Knopf (vkAedSchnell) wartet nicht darauf.
+let vkAedKette = Promise.resolve();
+async function vkAedServer(box, sek){
+  const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), (sek + 12) * 1000);
+  try{
+    const r = await fetch(kartenServer() + 'aed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store', signal: ac.signal, body: JSON.stringify({ box: box.map((v)=> +v.toFixed(5)), sek }) });
+    const j = await r.json().catch(()=> null);
+    if(!r.ok || !j) throw new Error((j && j.message) || 'HTTP ' + r.status);
+    vkAedRemarkPruefen(j); vkAedLetzterFehler = ''; return j;
+  }catch(e){ vkAedLetzterFehler = e && e.name === 'AbortError' ? 'Zeitüberschreitung' : String((e && e.message) || e); try{ console.warn('AED-Abfrage fehlgeschlagen', vkAedLetzterFehler); }catch(_){} throw e; }
+  finally{ clearTimeout(tm); }
 }
 async function vkAedAbfrage(box, ms, vorrang){
-  ms = ms || 25000;
-  const q = '[out:json][timeout:' + Math.round(ms / 1000) + '];nwr["emergency"="defibrillator"](' + [box.s, box.w, box.n, box.e].map(v=> v.toFixed(5)).join(',') + ');out center tags qt;';
-  let letzt = null; const fehler = [];
-  for(const url of VK_AED_SERVER) for(const get of [false, true]){
-    const host = url.split('/')[2];
-    try{
-      const j = await vkOverpassReihe(host, vorrang, async ()=>{
-        const ac = new AbortController(), tm = setTimeout(()=> ac.abort(), ms + 5000);
-        try{
-          const r = get ? await fetch(url + '?data=' + encodeURIComponent(q), { signal: ac.signal, cache: 'no-store' })
-            : await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
-          if(!r.ok) throw new Error('HTTP ' + r.status);
-          return await r.json();
-        } finally{ clearTimeout(tm); }
-      });
-      vkAedRemarkPruefen(j); vkAedLetzterFehler = '';
-      return (j.elements || []).map(el=>{ const lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
-        return lat == null ? null : Object.assign({ lat: +lat.toFixed(6), lon: +lon.toFixed(6) }, vkAedText(el.tags || {})); }).filter(Boolean);
-    }catch(e){ letzt = e; fehler.push(host + (get ? ' (GET)' : '') + ': ' + (e && e.name === 'AbortError' ? 'Zeitüberschreitung' : (e && e.message) || e));
-      if(e && /HTTP 4\d\d/.test(e.message || '') && !/429/.test(e.message)) break; }   // Anfragefehler: GET hilft nicht
-  }
-  vkAedLetzterFehler = fehler.join(' · ');
-  try{ console.warn('AED-Abfrage fehlgeschlagen', vkAedLetzterFehler); }catch(_){}
-  throw letzt || new Error('Overpass nicht erreichbar');
+  const los = ()=> vkAedServer([box.s, box.w, box.n, box.e], Math.round((ms || 25000) / 1000)), p = vorrang ? los() : vkAedKette.then(los); if(!vorrang) vkAedKette = p.catch(()=>{});
+  const j = await p;
+  return (j.elements || []).map(el=>{ const lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
+    return lat == null ? null : Object.assign({ lat: +lat.toFixed(6), lon: +lon.toFixed(6) }, vkAedText(el.tags || {})); }).filter(Boolean);
 }
 // Schnellabfrage fuer den AED-Knopf: nur der Umkreis (Standard 2,5 km = zu Fuss erreichbar), an zwei
 // Servern gleichzeitig, an der Warteschlange vorbei (die Hintergrund-Abfrage blockiert dann nicht), 10 s je Server.
@@ -25299,19 +25294,7 @@ async function vkAedAbfrage(box, ms, vorrang){
 async function vkAedSchnell(g, km){
   km = km || 2.5;
   const dLat = km / 111.32, dLon = km / (111.32 * Math.cos(g.lat * Math.PI / 180));
-  const q = '[out:json][timeout:10];nwr["emergency"="defibrillator"](' + [g.lat - dLat, g.lon - dLon, g.lat + dLat, g.lon + dLon].map(v=> v.toFixed(5)).join(',') + ');out center tags qt;';
-  const steuer = [], fehler = [];
-  const frage = (url)=>{ const ac = new AbortController(); steuer.push(ac); const tm = setTimeout(()=> ac.abort(), 10000);
-    return fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal })
-      .then(r=>{ if(!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j=>{ vkAedRemarkPruefen(j); return j; })
-      .catch(e=>{ fehler.push(url.split('/')[2] + ': ' + (e && e.name === 'AbortError' ? 'Zeitüberschreitung' : (e && e.message) || e)); throw e; })
-      .finally(()=> clearTimeout(tm)); };
-  const erst = (urls)=> Promise.any(urls.map(frage));
-  let j = null;
-  try{ j = await erst(VK_AED_SERVER.slice(0, 2)); }
-  catch(_){ try{ j = await erst(VK_AED_SERVER.slice(2)); }catch(__){ vkAedLetzterFehler = fehler.join(' · '); return null; } }
-  steuer.forEach(ac=>{ try{ ac.abort(); }catch(_){} });
-  vkAedLetzterFehler = '';
+  let j = null; try{ j = await vkAedServer([g.lat - dLat, g.lon - dLon, g.lat + dLat, g.lon + dLon], 10); }catch(_){ return null; }
   const liste = (j.elements || []).map(el=>{ const lat = el.lat != null ? el.lat : el.center && el.center.lat, lon = el.lon != null ? el.lon : el.center && el.center.lon;
     return lat == null ? null : Object.assign({ lat: +lat.toFixed(6), lon: +lon.toFixed(6) }, vkAedText(el.tags || {})); }).filter(Boolean);
   // in die Zellen einmischen (fehlende Zelle: am = 0 -> wird im Hintergrund noch vollstaendig geholt)
@@ -27471,7 +27454,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v773';
+const APP_VERSION = 'v774';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
