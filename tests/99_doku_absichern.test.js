@@ -14,6 +14,8 @@ module.exports = async ({ browser, basis, pr })=>{ const p = await geraet(browse
   await p.waitForTimeout(600); const f = await p.evaluate(()=> [...document.querySelectorAll('.beta-overlay.aktiv button')].filter((b)=> b.offsetWidth).map((b)=> b.textContent.trim()));
   if(process.env.ZIEL) await p.screenshot({ path: process.env.ZIEL + '/absichern_foto.png' });
   pr('Schnellfoto: Rückfrage statt Verlust', f.includes('Erneut versuchen') && f.includes('Foto verwerfen'), f);
+  const kl = (t)=> p.evaluate((t)=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> x.textContent.trim() === t); if(b) b.click(); return !!b; }, t);
+  await kl('Foto verwerfen'); await p.waitForTimeout(400); const zr = await kl('Zurück'); await p.waitForTimeout(500); pr('Verwerfen fragt nach; „Zurück“ behält das Foto', zr && await p.evaluate(()=> !!dokuSchnell && /noch nicht gespeichert/.test(document.querySelector('.beta-overlay.aktiv').innerText)));
   await p.evaluate(()=>{ dokuAusOneDrive = async (id)=>{ const d = { id, fotos: [], notizen: 'vorhanden' }; LS.set('doku_' + id, d); return d; }; [...document.querySelectorAll('.beta-overlay.aktiv button')].find((b)=> b.textContent.trim() === 'Erneut versuchen').click(); });
   await p.waitForSelector('.doku-gross [data-dg="fertig"]', { timeout: 8000 }); await p.waitForTimeout(800); await p.click('.doku-gross [data-dg="fertig"]'); await p.waitForFunction(()=> !document.querySelector('.doku-overlay'), null, { timeout: 8000 });
   const g = await p.evaluate(()=>{ const d = dokuLaden('DFERN-1') || {}; return { fotos: (d.fotos || []).length, notiz: d.notizen }; }); pr('Erneut versuchen: Foto liegt in der vorhandenen Doku, Notiz bleibt', g.fotos === 1 && g.notiz === 'vorhanden', g);

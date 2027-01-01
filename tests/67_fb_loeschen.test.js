@@ -1,4 +1,5 @@
 // Wunsch 02.12.2026: Fahrtenbuch-Eintrag mit Faellen loeschen -- fragen, ob die Faelle mitgeloescht werden.
+// Blatt 2026 ausdruecklich: seit dem Jahreswechsel oeffnet das Fahrtenbuch sonst 2027
 // Ja: GKV-Faelle (mit Doku) und LS/PT-Rechnungen (Zeile, Dateien, Doku) weg. Nein: Faelle bleiben, GKV als nicht zugeordnet.
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
@@ -10,7 +11,7 @@ module.exports = async ({ browser, basis, pr })=>{
     const fragen = []; const af = betaOverlay.frage, ae = betaOverlay.ergebnis, am = betaOverlay.meldung;
     betaOverlay.frage = async ()=> true; betaOverlay.ergebnis = async (t, h)=>{ fragen.push(t + ' ' + h); return /auch löschen/.test(t) ? antwort : 'ja'; }; betaOverlay.meldung = async (t)=>{ fragen.push('M ' + t); };
     try{
-      fbBuchCache = null; const buch = await fbBuchLaden(); const d = buch.dienste.find(x=> fbTagText(x.tag) === tag);
+      fbBuchCache = null; const buch = await fbBuchLaden('2026'); const d = buch.dienste.find(x=> fbTagText(x.tag) === tag);
       const namen = d.faelle.map(f=> f.art + ':' + f.name);
       const tok0 = await msGraphTokenHolen(), ue0 = await uebersichtLaden(tok0, betaZiel().uebersicht);
       const vorNamen = (ue0.zeilen || []).filter(z=> z.nr >= 2).map(z=> String((z.v || [])[5] || '') + ', ' + String((z.v || [])[6] || ''));
@@ -18,8 +19,8 @@ module.exports = async ({ browser, basis, pr })=>{
       const iso = d.tag.getFullYear() + '-' + zz2(d.tag.getMonth() + 1) + '-' + zz2(d.tag.getDate());
       const a0 = gkvFaelleLaden(); d.faelle.filter(f=> f.art === 'gkv').forEach((f, i)=> a0.push({ id: 'T' + tag + i, name: f.name, status: 'eingetragen', zeile: f.zeile, blatt: buch.blatt, datum: iso, zeit: f.zeit || '20:00', positionen: [] }));
       gkvFaelleSpeichern(a0);
-      await fbLoeschen(d, null);
-      fbBuchCache = null; const neu = await fbBuchLaden();
+      await fbLoeschen(d, null, null, { blatt: '2026' });
+      fbBuchCache = null; const neu = await fbBuchLaden('2026');
       const token = await msGraphTokenHolen(), ue = await uebersichtLaden(token, betaZiel().uebersicht);
       const reNamen = (ue.zeilen || []).filter(z=> z.nr >= 2).map(z=> String((z.v || [])[5] || '') + ', ' + String((z.v || [])[6] || ''));
       return { vorNamen, alle: fragen, namen, frage: fragen.find(t=> /auch löschen/.test(t)) || '', meldungen: fragen.filter(t=> /^M /.test(t)), dienstWeg: !neu.dienste.some(x=> fbTagText(x.tag) === tag), reNamen, gkv: gkvFaelleLaden().map(x=> ({ id: x.id, name: x.name, status: x.status, zeile: x.zeile || 0, dienst: x.dienst || '' })) };
