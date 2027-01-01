@@ -4,7 +4,7 @@ const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true });
   await p.setViewportSize({ width: 932, height: 430 });
-  await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
+  await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p); await p.evaluate(()=>{ demoDienstAn = 'aus'; LS.set('seitenhilfe', false); });
   await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); });
   const g = await p.evaluate(()=> [grossKleinKorrigieren('dr. med. hans müller'), grossKleinKorrigieren('prof. dr. rer. nat. anna berg'), grossKleinNormalisieren('DR. MED. ULF')]);
   pr('Großschreibung: „Dr. med.“, „Dr. rer. nat.“ bleiben klein', g[0] === 'Dr. med. Hans Müller' && g[1] === 'Prof. Dr. rer. nat. Anna Berg' && g[2] === 'Dr. med. Ulf', g);
