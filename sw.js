@@ -12,7 +12,7 @@
 //
 // Bei JEDER Veröffentlichung: CACHE_NAME erhöhen und danach „node werkzeuge/sw_dateien.js“ ausführen (trägt die
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
-const CACHE_NAME = 'rechnungserfassung-v769';
+const CACHE_NAME = 'rechnungserfassung-v770';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 // Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
 // werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
@@ -25,17 +25,17 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'F4Eg2SIZXtos+599BXE+cAiPuO6FgJePv3dYA1Xtjkk=',
+  './Rechnungserfassung_Mobil.html': 'sFB+he6Cy3mZcwCLHrLYRA87jQD5JBhmG1SPISuf2bM=',
   './manifest.json': 'skI09QE6Jqh8wExuuXhN1Vz15ZwUgal71TWmUp1mqlI=',
   './': '5qS5SiWGqv7Q3X4vxXycNartxUvPx4swuJsc0mTFh+U=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
   './lib/jszip.min.js': 'f4ObLUaIuEXBBev10vmAMHX5HqD+cr2qwXbDoE3T0sE=',
   './lib/pdfjs/pdf.min.mjs': 'UirSyDvIoAEOfwzGDQiSt3yNK/LJcC3BIogxHZQnD0I=',
   './lib/pdfjs/pdf.worker.min.mjs': 'tMg1Pe0NiNLiAJV0op604MP/fpQuzfUe9fcVZqlmfzE=',
-  './lib/maplibre/maplibre-gl.mjs': 'PnZSq8yFHBETDCz4QgRmpkBvohAFt96tYMPL2CLa9fk=',
+  './lib/maplibre/maplibre-gl.mjs': '+Z6zvoWNgoK7fQLHtVI+cztaHb0u2fzYDKBDnZ7isvU=',
   './lib/maplibre/maplibre-gl-shared.mjs': '47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=',
-  './lib/maplibre/maplibre-gl-worker.mjs': 'AxBqWm4M/31FnTb2ygw/3qFc/KzshbWtGTcKSVEt5Zg=',
-  './lib/maplibre/maplibre-gl.css': 'qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=',
+  './lib/maplibre/maplibre-gl-worker.mjs': '4/y26/EvYZImcBk4e51DDIQwOngQLoJwNA9TZgmdvVc=',
+  './lib/maplibre/maplibre-gl.css': '+T/hjl2XrgJTzSRmeB5fsPRFBPiVBrjXputZE8EKXwg=',
   './lib/qrcode/qrcode.js': 'eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=',
   './lib/banken.js': 'aelbdgzHW95ninFz0qckXpUyKKierKworLTb6UMXQLU=',
   './icd_katalog.js': 'FsOUaVmlU67By2PwKv8inbjI169q0piRZEjdjfvqTxU=',
