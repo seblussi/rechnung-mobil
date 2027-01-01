@@ -147,7 +147,9 @@
   }
 
   function auswerter(m, standardBlatt){
-    const memo = new Map(), laeuft = new Set();
+    const memo = new Map(), laeuft = new Set(), groesse = new Map();
+    // belegter Bereich je Blatt nur einmal je Rechenlauf ermitteln (01.01.2027: kostete zwei Drittel der Zeit beim Erstellen)
+    const genutztFest = (b)=>{ let g = groesse.get(b); if(!g) groesse.set(b, g = genutzt(b)); return g; };
     function wert(b, r, c){
       const k = b.name + '!' + r + ',' + c;
       if(memo.has(k)) return memo.get(k);
@@ -167,7 +169,7 @@
     function einzel(x){ if(x && x.bereich){ const { b, r1, c1 } = x; return wert(b, r1, c1); } return x; }
     function werteAus(x){
       if(x && x.bereich){
-        const out = []; const g = genutzt(x.b);
+        const out = []; const g = genutztFest(x.b);
         for(let r = x.r1; r <= Math.min(x.r2, g.r2); r++) for(let c = x.c1; c <= Math.min(x.c2, g.c2); c++) out.push(wert(x.b, r, c));
         return out;
       }
@@ -260,7 +262,7 @@
           case 'VLOOKUP': {
             const such = e(0), t2 = roh(1); if(!t2 || !t2.bereich) throw { xl: '#N/A' };
             const sp = zahl(e(2)) - 1, genau = A.length > 3 ? !wahr(e(3)) : false;
-            const g = genutzt(t2.b);
+            const g = genutztFest(t2.b);
             for(let r = t2.r1; r <= Math.min(t2.r2, g.r2); r++){
               const v = wert(t2.b, r, t2.c1);
               if(vergleichen(v, such, '=')) return wert(t2.b, r, t2.c1 + sp);

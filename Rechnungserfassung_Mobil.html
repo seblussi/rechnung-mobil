@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-hAbMlEbk6CKzRqs84bZFJsryn82yjNnVsRr2ZIimebA=' 'sha256-aJ7Hg/FcbMyotgK5ULv5Q+Db8WvtuuGfLluyodnrpZM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-VFKbh5qYLujSmR6XrPwqEs6+I+rJHETJVl5o0FHnkJQ=' 'sha256-QpkuaGwEXOPPC1zyvEAn1gvkLBWAeBoNANjDCSPwnw0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -12695,7 +12695,21 @@ async function uebersichtSchnellLaden(token, pfad){
   }catch(_){ return null; }
 }
 // Demo (Wunsch 31.12.2026): nur drei offene Rechnungen, davon eine im Verzug mit 1. Erinnerung; Tage immer ab heute, alles andere bezahlt
-let demoOffenFertig = false;
+let demoOffenFertig = false, demoBau = null, demoBauToken = '', demoDienstAn = false, demoDienstBau = null;
+// Faelle des laufenden Demo-Dienstes: echte Rechnungen mit PDF und Fahrtenbuch anlegen (einmal, beim ersten Lesen der Uebersicht)
+async function demoDienstRechnungen(token){
+  const ziel = betaZiel(); let kontext = null;
+  for(const art of ['ls', 'pt']) for(const f of ladeFaelle(art)){
+    if(!(f.hochgeladen && f.hochgeladen.demo)) continue;
+    try{
+      if(!kontext) kontext = { token, arzt: (await arztdatenLaden()).arzt, ziel, vorlagen: {} };
+      const fall = { ...f, art, idx: betaFallIndex(art, f.zeitstempel) }; delete fall.hochgeladen;
+      const e = await betaRechnungErstellen(fall, ()=>{}, async ()=> true, kontext);
+      betaFallAendern(art, f.zeitstempel, (x)=>{ x.hochgeladen = { renu: e.renu, ziel: betaZielKey(ziel), am: new Date().toISOString() }; x.bezug = { renu: e.renu }; x.rechnungsnummer = e.renu; });
+      if(typeof fahrtenbuchAusRechnung === 'function') await fahrtenbuchAusRechnung(fall, e, ()=>{});
+    }catch(e){ console.warn('Demo: Rechnung im Dienst', e); }
+  }
+}
 async function demoOffeneAnpassen(token, basis){
   if(demoOffenFertig || !istDemo()) return; demoOffenFertig = true;
   try{
@@ -12704,9 +12718,10 @@ async function demoOffeneAnpassen(token, basis){
     const zeilen = ((await gx(token, 'GET', url + "/range(address='A1:X400')?$select=values")) || {}).values || [];
     const setzen = (adr, wert)=> gx(token, 'PATCH', url + "/range(address='" + adr + "')", Object.assign({ values: [[wert]] }, wert === '' ? {} : { numberFormat: [[XL_FORMAT_DATUM]] }));
     const alle = zeilen.map((v, i)=> ({ nr: i + 1, v, tag: Number(v[1]) || 0 })).slice(1).filter((x)=> String(x.v[16] || '').trim() && Number(x.v[17])).sort((a, b)=> b.tag - a.tag || b.nr - a.nr);
-    const spaet = alle.slice(2).find((x)=> x.tag <= heute - 48) || alle[2];   // die im Verzug: juengste, die alt genug ist
+    const spaet = alle.slice(2).find((x)=> x.tag <= heute - 48) || alle[alle.length - 1];   // die im Verzug: juengste, die alt genug ist
     for(const x of alle){
-      const k = alle.indexOf(x), seit = k === 0 ? 5 : k === 1 ? 12 : x === spaet ? 47 : 0;
+      const k = alle.indexOf(x); if(x.tag >= heute - 1 && k < 3){ if(k === 1) await setzen('S' + x.nr, heute); continue; }   // laufender Dienst: zwei offen, eine gleich bezahlt
+      const frisch = alle[0].tag >= heute - 1, seit = x === spaet ? 47 : frisch ? 0 : k === 0 ? 5 : k === 1 ? 12 : 0;
       if(seit){ await setzen('R' + x.nr, Math.min(heute, Math.max(x.tag + 1, heute - seit))); if(x.v[18]) await setzen('S' + x.nr, ''); if(x === spaet) await setzen('V' + x.nr, heute - 9); else if(x.v[21]) await setzen('V' + x.nr, ''); }
       else if(!x.v[18]) await setzen('S' + x.nr, Math.min(heute - 1, Number(x.v[17]) + 18));
     }
@@ -12714,7 +12729,13 @@ async function demoOffeneAnpassen(token, basis){
 }
 async function uebersichtLaden(token, pfad){
   const basis = msGraphPfadUrl(pfad);
-  await demoOffeneAnpassen(token, basis);
+  // Demo: alle warten, bis die Beispielrechnungen fertig sind -- nur deren eigene Aufrufe (demoBauToken) nicht
+  // Die Rechnungen des laufenden Dienstes entstehen erst beim ersten Oeffnen der Rechnungsverwaltung, sonst stockt der Start auf langsamen Handys.
+  if(istDemo() && token !== demoBauToken){
+    if(!demoBau){ demoBauToken = token + '#demo'; demoBau = demoOffeneAnpassen(demoBauToken, basis); }
+    if(demoDienstAn && !demoDienstBau) demoDienstBau = demoBau.then(()=> demoDienstRechnungen(demoBauToken)).then(()=>{ demoOffenFertig = false; return demoOffeneAnpassen(demoBauToken, basis); });
+    await (demoDienstBau || demoBau);
+  }
   // Excel bei Microsoft braucht beim ersten Zugriff manchmal sehr lange oder
   // antwortet mit 502/503/504 -- dann einmal neu versuchen
   const versuche = async (url)=>{
@@ -15305,6 +15326,7 @@ function nachtHinweisZeichnen(){
     betaOverlay.schliessen(); if(a === 'ok'){ LS.set('nacht_wegegeld_ok', true); nachtHinweisZeichnen(); } };
 }
 async function ansichtRechnungenGesamt(neuLaden){
+  if(!demoDienstAn && istDemo()){ demoDienstAn = true; betaGesamtCache = null; neuLaden = true; }
   // 'still': nach eigenen Aenderungen -- bisherige Liste zeigen, nur Geaendertes nachladen
   const still = neuLaden === 'still'; if(still) neuLaden = !betaGesamtCache || !!betaGesamtCache.fehler || !!betaGesamtCache.laedt;
   // Wunsch 25.11.2026: neu gelesene Liste (z. B. nach Erinnerung/Senden aus der PDF) an derselben Stelle zeigen, nicht oben
@@ -17107,6 +17129,7 @@ function betaGesamtZeichnen(suchtext, ziel){
       // wieder kurz unter "Noch nicht hochgeladen" erscheint
       if(!hochgeladenHier && zeileMitPdf) nachtragen.push({ art: f.art, zs: f.zeitstempel, renu: q });
     }
+    else if(f.hochgeladen && f.hochgeladen.demo && istDemo()) { /* Demo: Rechnung entsteht gerade */ }
     else if(!ana && hochgeladenHier) { /* hochgeladen -- erscheint, sobald die Uebersicht geladen ist */ }
     else offen.push(f);
   });
@@ -27316,7 +27339,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v766';
+const APP_VERSION = 'v768';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -36045,7 +36068,9 @@ const Speicher = (()=>{
       Object.assign(w, { txtDatumExcel: de(t), txtZeitLS: hm(t), txtDatum: de(jetzt), txtName: name });
       if(art === 'ls') Object.assign(w, { txtSterbedatum: de(t), txtTodeszeit: hm(new Date(t.getTime() - 40 * 60000)) });
       f.zeitstempel = t.toISOString();
-      if(!offen){
+      // Wunsch 01.01.2027: in der Demo nichts unter „Noch nicht erstellt“ -- die Rechnungen entstehen beim ersten Oeffnen der Uebersicht (demoDienstRechnungen)
+      if(offen) f.hochgeladen = { renu: '', ziel: 'echt', am: t.toISOString(), demo: true };
+      else {
         const [nn, vn] = name.split(',').map(x=> x.trim()), renu = (nn[0] + (vn || 'X')[0]).toUpperCase() + String(t.getFullYear()).slice(2) + z2(t.getMonth() + 1) + z2(t.getDate()) + '-' + String(++renuNr).padStart(3, '0');
         f.rechnungsnummer = renu; f.hochgeladen = { renu, ziel: 'echt', am: new Date(t.getTime() + 25 * 60000).toISOString() };
       }

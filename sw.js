@@ -12,7 +12,7 @@
 //
 // Bei JEDER Veröffentlichung: CACHE_NAME erhöhen und danach „node werkzeuge/sw_dateien.js“ ausführen (trägt die
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
-const CACHE_NAME = 'rechnungserfassung-v766';
+const CACHE_NAME = 'rechnungserfassung-v768';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 // Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
 // werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
@@ -25,7 +25,7 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'X9kVOefHGVD5RWxa2YtNXvAfJPUIB2/vYWRDu7cC0Qg=',
+  './Rechnungserfassung_Mobil.html': 'uCb9HIQ18Rddn4Mta5ABl+kIP2SJdfX7VLXpGE+kMgs=',
   './manifest.json': 'skI09QE6Jqh8wExuuXhN1Vz15ZwUgal71TWmUp1mqlI=',
   './': '5qS5SiWGqv7Q3X4vxXycNartxUvPx4swuJsc0mTFh+U=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
@@ -50,7 +50,7 @@ const DATEIEN = {
   './lokal/docxpdf.js': '4UQ77dDAw1GjB6DwMBp9uwnlX6x0PGGQOUZKrA7i7MA=',
   './lokal/krypto.js': 'F9qXJgJvXiXM6RlTyStL8g2kXseipoWbm0dwUlKZKiU=',
   './lokal/lokalgraph.js': 'm1JWexsTvx9bUnWGRvROSUvoS+C9Z7WHZFHLlu3vJTA=',
-  './lokal/mappe.js': 'Cg+ru4c5mpM2zEo4Scrg/vr50vAYxOzg4wp+fQJYvOs=',
+  './lokal/mappe.js': 'rELsJZ+TnFEDGPOdImlQM/P7wG92VO2AF2s/8IsEbOw=',
   './lokal/tresor_start.js': 'QX6f1+mb/g0XFd+taiohQrOuA7J4J+YuKq+3dgJn26M=',
   './lokal/sperrliste.js': '4Ml51NOEu8uk1tqq9/FM0B4a8bBO1z3hLr7FgtWHFFY=',
   './lib/argon2.umd.min.js': 'rP4RsBWFL1k6rdxREW9x3HhQ5FUeazTULB+IzzljXwM=',
