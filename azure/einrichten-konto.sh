@@ -257,7 +257,7 @@ echo "5/6 Code einspielen ..."
 TMP="$(mktemp -d)"
 mkdir -p "$TMP/src/functions"
 # --- Funktionscode: erzeugt aus azure/funktion/ von werkzeuge/azure_skript.js (hier nicht von Hand aendern) ---
-CODE_STAND="07365eeffe8a"
+CODE_STAND="9e408fecec0e"
 mkdir -p "$TMP/src" "$TMP/src/functions"
 cat > "$TMP/host.json" <<'EOF_DATEI'
 {
@@ -475,6 +475,7 @@ app.timer('sicherung', {
     try { await kern.abosGesperrterStoppen((t) => context.log(t)); } catch (e) { context.log('Abo: Stoppen gesperrter Konten fehlgeschlagen'); }
     try { await kern.sperrfristErinnern((t) => context.log(t)); } catch (e) { context.log('Sperrfrist: Erinnerung fehlgeschlagen'); }
     try { await kern.kontrolleErinnern((t) => context.log(t)); } catch (e) { context.log('Sicherheitskontrolle: Erinnerung fehlgeschlagen'); }
+    try { await kern.karteWaechter((t) => context.log(t)); } catch (e) { context.log('Karte: Pruefung fehlgeschlagen'); }
     try { await kern.naechtlicheKopie((t) => context.log(t)); } catch (e) { context.log('Naechtliche Kopie fehlgeschlagen'); }
     try { await kern.aboPaypalVerlaengern((t) => context.log(t)); } catch (e) { context.log('PayPal-Abo: Verlaengerung fehlgeschlagen'); }
     try {
@@ -3776,6 +3777,41 @@ function erstelleKern(deps) {
     const verlauf = (await speicher().partition('kontrolle')).filter((e) => /^v-/.test(e.rowKey)).map((e) => e.zeit).sort().reverse().slice(0, 24);
     return Object.assign({ ok: true, punkte: KONTROLLE.map((p) => Object.assign({}, p, { erledigt: k.punkte[p.id] || '' })), verlauf, quartal: Object.assign({}, KV_PUNKT, kvStand(k)) }, kontrolleStand(k));
   }
+  // Wunsch 01.01.2027: Die Offline-Karte wird bei GitHub gebaut. Im Dezember 2026 scheiterte der Bau, niemand merkte es. Deshalb prueft der
+  // Server sie taeglich von aussen: erreichbar, vollstaendig, lesbar, nicht zu alt. Push bei neuem Problem, danach woechentlich, und einmal
+  // zur Entwarnung. Nicht erreichbar: erst am zweiten Tag melden (kurze Stoerung). Keine Nutzerdaten.
+  const KARTEN = [{ id: 'bw', name: 'Offline-Karte Baden-Württemberg', url: 'https://seblussi.github.io/karten-bw/bw/' }], KARTE_MAX_TAGE = 40;
+  async function karteAnsehen(k) {
+    const hole = (pfad, bereich) => holeFetch()(k.url + pfad, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(20000), headers: bereich ? { Range: 'bytes=' + bereich } : {} });
+    let v;
+    try { const r = await hole('verzeichnis.json?' + jetzt()); if (r.status !== 200) return { art: 'weg', problem: 'nicht erreichbar (Antwort ' + r.status + ')' }; v = await r.json(); } catch (_) { return { art: 'weg', problem: 'nicht erreichbar' }; }
+    const t = (v && Array.isArray(v.teile) && v.teile) || [], g = +(v && v.teilGroesse), n = +(v && v.groesse), stand = String((v && v.stand) || ''), rest = n - (t.length - 1) * g;
+    if (!t.length || !(rest > 0 && rest <= g) || !/^\d{4}-\d\d-\d\d$/.test(stand) || !t.every((x) => /^[\w-]+(\/[\w-]+)?\.\d{3}$/.test(x))) return { art: 'kaputt', problem: 'Verzeichnis der Karte ist fehlerhaft' };
+    try {
+      const a = await hole(t[0], '0-6'), b = await hole(t[t.length - 1], '0-0');
+      if (a.status !== 206 || b.status !== 206) return { art: 'weg', stand, problem: 'Kartenserver liefert keine Teilabrufe' };
+      if (Buffer.from(await a.arrayBuffer()).toString('latin1') !== 'PMTiles') return { art: 'kaputt', stand, problem: 'Kartendatei ist nicht lesbar' };
+      if (!String(b.headers.get('content-range') || '').endsWith('/' + rest)) return { art: 'kaputt', stand, problem: 'Kartendatei ist unvollständig' };
+    } catch (_) { return { art: 'weg', stand, problem: 'nicht erreichbar' }; }
+    const tage = Math.floor((jetzt() - Date.parse(stand + 'T00:00:00Z')) / 864e5);
+    return { art: tage > KARTE_MAX_TAGE ? 'alt' : '', stand, problem: tage > KARTE_MAX_TAGE ? 'seit ' + tage + ' Tagen nicht erneuert, der monatliche Bau bei GitHub ist ausgefallen' : '' };
+  }
+  const karteLesen = (e) => { try { return JSON.parse((e && e.inhalt) || '{}') || {}; } catch (_) { return {}; } };
+  async function karteWaechter(log) {
+    if (!speicherAn()) return false;
+    const alt = await speicher().partition('karte'), zeit = new Date(jetzt()).toISOString();
+    for (const k of KARTEN) {
+      const x = karteLesen(alt.find((e) => e.rowKey === k.id)), b = await karteAnsehen(k), neu = { geprueft: zeit, stand: b.stand || x.stand || '', art: b.art, problem: b.problem, seit: '', gemeldet: '', gemeldetArt: '' };
+      if (b.art) {
+        neu.seit = x.art ? x.seit || zeit : zeit; neu.gemeldet = x.gemeldet || ''; neu.gemeldetArt = x.gemeldetArt || '';
+        const warten = b.art === 'weg' && jetzt() - Date.parse(neu.seit) < 20 * 36e5, faellig = !neu.gemeldet || neu.gemeldetArt !== b.art || jetzt() - Date.parse(neu.gemeldet) > 6.9 * 864e5;
+        if (!warten && faellig) { neu.gemeldet = zeit; neu.gemeldetArt = b.art; await pushAnAlle('DienstDoc: ' + k.name, b.problem.charAt(0).toUpperCase() + b.problem.slice(1) + '. ' + (b.art === 'alt' ? 'Die alte Karte funktioniert weiter.' : 'Neue Downloads klappen gerade nicht.'), log); }
+      } else if (x.gemeldet) await pushAnAlle('DienstDoc: ' + k.name, 'Wieder in Ordnung, Stand ' + b.stand.split('-').reverse().join('.') + '.', log);
+      await speicher().ersetzen({ partitionKey: 'karte', rowKey: k.id, art: 'karte', betrag: 0, zeit, seiten: 0, ref: '', status: 'ok', test: false, inhalt: JSON.stringify(neu) });
+      log('Karte ' + k.id + ': ' + (b.problem || 'in Ordnung, Stand ' + b.stand));
+    }
+    return true;
+  }
   // taeglich: am Tag der Faelligkeit einmal an die Betreiber-Geraete melden
   async function kontrolleErinnern(log) {
     if (!speicherAn()) return false;
@@ -3937,6 +3973,7 @@ function erstelleKern(deps) {
       vorgemerkt, lxpGuthaben,
       monate: Object.values(monate).sort((a, b) => b.monat.localeCompare(a.monat)).map((m) => ({ ...m, konten: m.konten.size })),
       kontenDetail: liste_, kontrolle: kontrolleStand(await kontrolleLesen()),
+      karten: KARTEN.map((k) => Object.assign({ name: k.name }, karteLesen(alle.find((e) => e.partitionKey === 'karte' && e.rowKey === k.id)))),
       // Wunsch 08.12.2026: Abos (aktiv je Laufzeit, gekuendigt, beendet) und Verlauf der letzten Ereignisse
       abos: (()=>{ const o = { monat: 0, quartal: 0, jahr: 0, gekuendigt: 0, beendet: 0 };
         alle.filter((e) => e.partitionKey === 'pro' && e.aboSub).forEach((e) => { if (aboAktiv(e)) { o[e.aboTakt] = (o[e.aboTakt] || 0) + 1; if (e.aboKuendigt) o.gekuendigt++; } else o.beendet++; });
@@ -4158,7 +4195,7 @@ function erstelleKern(deps) {
     return r;
   };
 
-  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, kontrolleErinnern, sperrfristErinnern, naechtlicheKopie, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
+  return { lxp: mitProtokoll('briefe', lxp), konto: mitProtokoll('konto', konto), stripeWebhook: mitProtokoll('stripe', stripeWebhook), paypalWebhook: mitProtokoll('paypal', paypalWebhook), umfrage: mitProtokoll('umfrage', umfrage), zugriffeAufraeumen, statistikAufraeumen, aboPaypalVerlaengern, abosGesperrterStoppen, karteWaechter, kontrolleErinnern, sperrfristErinnern, naechtlicheKopie, zurueckSeite, _intern: { pdfSeiten, stripeSignaturOk, formular, kontoId } };
 }
 
 module.exports = { erstelleKern, pdfSeiten, stripeSignaturOk, formular, VERSION };
@@ -4218,7 +4255,7 @@ module.exports.sichern = sichern;
 EOF_DATEI
 cat > "$TMP/src/stand.js" <<'EOF_DATEI'
 // erzeugt von werkzeuge/azure_skript.js
-module.exports = { code: '07365eeffe8a' };
+module.exports = { code: '9e408fecec0e' };
 EOF_DATEI
 # --- Ende Funktionscode ---
 ( cd "$TMP" && if command -v zip >/dev/null; then zip -qr paket.zip package.json host.json src; else python3 -c "import zipfile,os; z=zipfile.ZipFile('paket.zip','w'); [z.write(os.path.join(d,f)) for d0 in ['package.json','host.json','src'] for d,_,fs in (os.walk(d0) if os.path.isdir(d0) else [('.',[],[d0])]) for f in fs]; z.close()"; fi )
