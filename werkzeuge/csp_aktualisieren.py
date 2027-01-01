@@ -12,7 +12,7 @@ for m in re.finditer(r'<script\b(?![^>]*\bsrc\s*=)([^>]*)>(.*?)</script[^>]*>', 
     if h not in hashes: hashes.append(h)
 connect = ["'self'", 'blob:', 'data:', 'https://api.osv.dev', 'https://registry.npmjs.org', 'https://api.github.com', 'https://graph.microsoft.com', 'https://login.microsoftonline.com', 'https://login.live.com',
   'https://*.microsoftpersonalcontent.com', 'https://*.1drv.com', 'https://*.livefilestore.com', 'https://*.svc.ms',
-  'https://nominatim.openstreetmap.org', 'https://router.project-osrm.org', 'https://routing.openstreetmap.de',
+  # Nominatim/OSRM fehlen absichtlich (01.01.2027): Adresssuche und Routen laufen nur noch ueber die Weiterleitung
   'https://overpass-api.de', 'https://overpass.kumi.systems', 'https://overpass.private.coffee',
   'https://tiles.openfreemap.org', 'https://tile.openstreetmap.org', 'https://seblussi.github.io',
   'https://lxp-weiterleitung-19p.azurewebsites.net', 'https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net']

@@ -912,6 +912,7 @@ function erstelleKern(deps) {
         const sl = (e.geraet || e.codePseudonym || 'x') + '|' + Math.floor(jetzt() / 60000);
         const n = (geoTakt.get(sl) || 0) + 1; geoTakt.set(sl, n); if (geoTakt.size > 5000) geoTakt.clear();
         if (n > 120) return json(429, cors, { status: 429, message: 'Zu viele Adresssuchen – bitte kurz warten.' });
+        if (daten && daten.dienst === 'osm') { const g = await geoOsm(daten.url); return json(g.status, cors, g.body); }   // ohne Azure Maps, ohne Zaehler, ohne Protokoll
         try {
           const beleg = daten && daten.beleg === true ? {} : null;   // nur fuer „Alles prüfen“ (22.12.2026)
           const g = await geoAnfrage(daten && daten.url, beleg);
@@ -1599,6 +1600,38 @@ function erstelleKern(deps) {
     return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
   }
 
+  // Wunsch 01.01.2027: Der Weg ohne Azure Maps (Alpha, Schalter „Adresssuche über Azure Maps“ aus) laeuft auch ueber diesen Server. Nominatim
+  // und OSRM sehen damit nur noch den Server, nie Handy, IP-Adresse oder Zugangscode. Regeln von OpenStreetMap: hoechstens eine Anfrage je
+  // Sekunde fuer ALLE Nutzer zusammen, eigene Kennung, gleiche Anfragen nicht wiederholen. Zwischenspeicher nur im Arbeitsspeicher (1 Stunde),
+  // kein Protokoll. Nur bekannte Pfade und Angaben, die Adresse wird neu zusammengesetzt.
+  const OSM_ERLAUBT = {
+    'nominatim.openstreetmap.org': { pfad: /^\/(search|reverse)$/, felder: ['format', 'limit', 'q', 'country', 'countrycodes', 'postalcode', 'addressdetails', 'viewbox', 'bounded', 'lat', 'lon', 'zoom'] },
+    'router.project-osrm.org': { pfad: /^\/(route|table)\/v1\/driving\/[-0-9.,;]{5,600}$/, felder: ['overview', 'geometries', 'alternatives', 'annotations'] },
+    'routing.openstreetmap.de': { pfad: /^\/routed-foot\/route\/v1\/driving\/[-0-9.,;]{5,600}$/, felder: ['overview', 'geometries', 'alternatives'] } };
+  const osmMerk = new Map(), osmReihe = {};
+  async function geoOsm(urlText) {
+    let u; try { u = new URL(String(urlText || '')); } catch (_) { return { status: 400, body: { status: 400, message: 'Adresse ungültig.' } }; }
+    const e = u.protocol === 'https:' && !u.port && !u.username && OSM_ERLAUBT[u.hostname];
+    if (!e || !e.pfad.test(u.pathname)) return { status: 400, body: { status: 400, message: 'Diese Adresse wird nicht weitergeleitet.' } };
+    const p = new URLSearchParams(); for (const f of e.felder) if (u.searchParams.has(f)) p.set(f, u.searchParams.get(f).slice(0, 200));
+    if (u.hostname === 'nominatim.openstreetmap.org') p.set('format', 'json');
+    const ziel = 'https://' + u.hostname + u.pathname + '?' + p.toString(), m = osmMerk.get(ziel);
+    if (m && jetzt() - m.t < 3600e3) return { status: 200, body: m.body };
+    const r = osmReihe[u.hostname] = osmReihe[u.hostname] || { n: 0, kette: Promise.resolve(), letzte: 0 };
+    if (r.n >= 15) return { status: 429, body: { status: 429, message: 'OpenStreetMap ist gerade ausgelastet, bitte kurz warten.' } };
+    r.n++;
+    const dran = r.kette.then(async () => { const w = r.letzte + 1100 - jetzt(); if (w > 0) await schlafen(w); r.letzte = jetzt(); }); r.kette = dran.catch(() => {});
+    try {
+      await dran;
+      const a = await holeFetch()(ziel, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(15000), headers: { Accept: 'application/json', 'Accept-Language': 'de', 'User-Agent': 'DienstDoc/1.0 (+https://dienstdoc.de; support@dienstdoc.de)' } });
+      const body = await a.json().catch(() => null);
+      if (a.status === 429 || a.status >= 500) return { status: a.status === 429 ? 429 : 503, body: { status: a.status, message: 'OpenStreetMap antwortet gerade nicht (' + a.status + ').' } };
+      if (!a.ok || body === null) return { status: a.ok ? 502 : 400, body: body || { status: a.status, message: 'OpenStreetMap: keine brauchbare Antwort (' + a.status + ').' } };
+      for (const [k, x] of osmMerk) if (jetzt() - x.t >= 3600e3 || osmMerk.size >= 500) osmMerk.delete(k); else break;
+      osmMerk.set(ziel, { t: jetzt(), body }); return { status: 200, body };
+    } catch (_) { return { status: 503, body: { status: 503, message: 'OpenStreetMap ist nicht erreichbar.' } }; }
+    finally { r.n--; }
+  }
   // Wunsch 22.12.2026: Microsofts eigener Zaehler des Azure-Maps-Kontos (Azure Monitor, Metrik „Usage“) -- unabhaengig von
   // unserem Code. Die Funktion liest ihn mit ihrer verwalteten Identitaet (Rolle „Monitoring Reader“ nur auf dem Karten-Konto).
   const ARM = 'https://management.azure.com';
