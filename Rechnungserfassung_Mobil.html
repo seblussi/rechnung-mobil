@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-jG4cTbhqwLPeE8tyFqZuqaEvLBSfBJIwHy23Sztplmg=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-0RFez8XW9WHLQWsXLPAPde1E85cpFLRySHUdZvSSF9k=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -9040,7 +9040,8 @@ async function rechnungsnummernVergeben(faelleAusw){
 // lokal als Kopie (Text im Geraet; Fotos verschluesselt in IndexedDB, nach dem Hochladen nur noch einige Tage).
 // =====================================================================
 const DOKU_ORDNER = 'KVBW Onedrive/Dokumentation';
-function dokuNeueId(){ const d = new Date(); return 'D' + d.getFullYear() + zz2(d.getMonth() + 1) + zz2(d.getDate()) + '-' + Math.random().toString(36).slice(2, 7); }
+const dokuFrisch = new Set();   // in dieser Sitzung neu vergebene Doku-IDs: dazu kann es noch nichts Gespeichertes geben
+function dokuNeueId(){ const d = new Date(), id = 'D' + d.getFullYear() + zz2(d.getMonth() + 1) + zz2(d.getDate()) + '-' + Math.random().toString(36).slice(2, 7); dokuFrisch.add(id); return id; }
 function dokuLaden(id){ return id ? LS.get('doku_' + id, null) : null; }
 // Dokumentation ganz loeschen: Fotos auf dem Geraet, Eintrag und Ordner in OneDrive (unwiderruflich)
 async function dokuGanzLoeschen(id){
@@ -9236,11 +9237,12 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     const altStand = opt.stand && typeof opt.stand === 'object' ? opt.stand : null;
     let bekannt = !hatOriginal || !!altStand, dreh = altStand ? (+altStand.dreh || 0) % 4 : 0, ausschnitt = (altStand && altStand.schnitt) || null, quelle = hatOriginal ? null : blob, arbeitet = false;
     let aktuell = blob, geaendert = false, url = URL.createObjectURL(blob);
+    const mehrere = !opt.neu && (opt.vor || opt.nach), HINWEIS = mehrere ? 'Wischen: nächstes Foto · Doppelt tippen oder spreizen: vergrößern' : 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen';
     const w = document.createElement('div'); w.className = 'doku-gross'; w.setAttribute('role', 'dialog');
     w.innerHTML = '<div class="dg-leiste"><button type="button" class="dg-k dg-zurueck" data-dg="zu" aria-label="zurück" title="Zurück"><svg class="pfeil-zurueck" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M10.5 5.5L4 12l6.5 6.5"/></svg></button><span class="dg-titel">' + htmlEsc(titel || 'Foto') + '</span>' +
       '<button type="button" class="dg-k" data-dg="links" aria-label="nach links drehen" title="nach links drehen">⟲</button><button type="button" class="dg-k" data-dg="rechts" aria-label="nach rechts drehen" title="nach rechts drehen">⟳</button>' +
       '<button type="button" class="dg-k" data-dg="original" title="auf das Original zurücksetzen" disabled>↺ Original</button>' + '<button type="button" class="dg-k" data-dg="schnitt">Zuschneiden</button><button type="button" class="dg-k" data-dg="abbruch" hidden>Abbrechen</button><button type="button" class="dg-k dg-gruen dg-haken" data-dg="ok" aria-label="Zuschnitt übernehmen" title="Zuschnitt übernehmen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></button></div>' +
-      '<div class="dg-buehne"><img alt=""></div><div class="dg-fuss">Zum Vergrößern zwei Finger spreizen oder doppelt tippen</div>' +
+      '<div class="dg-buehne"><img alt=""></div><div class="dg-fuss">' + HINWEIS + '</div>' +
       (opt.neu ? '<div class="dg-neu"><label class="dg-k dg-weiter">📷 Weiteres Foto<input type="file" accept="image/*" capture="environment" data-dg="weiter" hidden></label><button type="button" class="dg-k dg-gruen" data-dg="fertig">Fertig</button></div>' : '');
     if(opt.neu) ['schnitt', 'zu'].forEach((n)=> w.querySelector('[data-dg="' + n + '"]').remove());
     document.body.appendChild(w);
@@ -9253,16 +9255,23 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     const zoomUm = (faktor, cx, cy)=>{ const r = img.getBoundingClientRect(); const px = (cx - r.left) / s, py = (cy - r.top) / s; const ns = Math.min(6, Math.max(1, s * faktor)); tx += (s - ns) * px; ty += (s - ns) * py; s = ns; begrenzen(); };
     const laden = (b)=>{ URL.revokeObjectURL(url); url = URL.createObjectURL(b); img.src = url; s = 1; tx = 0; ty = 0; anwenden(); };
     img.src = url;
+    if(opt.alte){ const alte = opt.alte, von = opt.richtung > 0 ? 1 : -1; opt.alte = null; img.style.opacity = '0';
+      img.decode().catch(()=>{}).then(()=>{ alte.remove(); if(!w.isConnected) return; img.style.opacity = ''; if(img.animate) img.animate([{ transform: 'translateX(' + von * 100 + '%)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' }); }); }
+    // Wunsch 01.01.2027: in der Grossansicht zum naechsten/vorigen Foto wischen (auch Pfeiltasten); vergroessert verschiebt der Finger wie bisher das Foto
+    let wisch = null;
+    const wechseln = (r)=>{ if(arbeitet || schnitt || !mehrere || !(r > 0 ? opt.nach : opt.vor)) return false; arbeitet = true; opt.richtung = r; opt.alte = w;
+      const los = ()=>{ img.style.opacity = '0'; zu(); }; if(img.animate){ const a = img.animate([{ transform: img.style.transform, opacity: 1 }, { transform: 'translateX(' + -r * 100 + '%)', opacity: .2 }], { duration: 140, easing: 'ease-in' }); a.onfinish = los; } else los(); return true; };
     // Zeiger: ein Finger verschiebt (wenn vergroessert), zwei Finger zoomen
     const ptr = new Map(); let start = null, letzterTipp = 0;
     buehne.addEventListener('pointerdown', (e)=>{ if(schnitt) return; buehne.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(ptr.size === 1){ const jetzt = Date.now(); if(jetzt - letzterTipp < 300){ if(s > 1){ s = 1; begrenzen(); } else zoomUm(2.5, e.clientX, e.clientY); letzterTipp = 0; } else letzterTipp = jetzt; }
-      start = null; });
+      wisch = ptr.size === 1 && s === 1 && mehrere && !arbeitet ? { x: e.clientX, y: e.clientY, dx: 0 } : null; if(!wisch && s === 1) anwenden(); start = null; });
     buehne.addEventListener('pointermove', (e)=>{ if(schnitt || !ptr.has(e.pointerId)) return; const alt = ptr.get(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if(ptr.size === 2){ const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         if(start){ zoomUm(d / start.d, mx, my); tx += mx - start.mx; ty += my - start.my; begrenzen(); } start = { d, mx, my }; }
-      else if(ptr.size === 1 && s > 1){ tx += e.clientX - alt.x; ty += e.clientY - alt.y; begrenzen(); } });
-    const los = (e)=>{ ptr.delete(e.pointerId); start = null; };
+      else if(ptr.size === 1 && s > 1){ tx += e.clientX - alt.x; ty += e.clientY - alt.y; begrenzen(); }
+      else if(wisch){ const dx = e.clientX - wisch.x; if(Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - wisch.y)) return; letzterTipp = 0; wisch.dx = dx; img.style.transform = 'translateX(' + ((dx < 0 ? opt.nach : opt.vor) ? dx : dx / 4) + 'px)'; } });
+    const los = (e)=>{ ptr.delete(e.pointerId); start = null; const z = wisch; wisch = null; if(z && z.dx && !(e.type === 'pointerup' && Math.abs(z.dx) > 50 && wechseln(z.dx < 0 ? 1 : -1))) anwenden(); };
     buehne.addEventListener('pointerup', los); buehne.addEventListener('pointercancel', los);
     buehne.addEventListener('wheel', (e)=>{ if(schnitt) return; e.preventDefault(); zoomUm(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
     // Bearbeiten ueber eine Leinwand (JPEG wie beim Aufnehmen)
@@ -9293,7 +9302,7 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
     // „Original“ ist immer da, aber nur aktiv, wenn es etwas zurueckzusetzen gibt (Wunsch 27.12.2026)
     const origStand = ()=>{ k('original').disabled = !(dreh || !bekannt || (schnitt ? rahmen() : ausschnitt)); };
     const modus = (an)=>{ buehne.classList.toggle('schneiden', an); if(an) fuss.textContent = 'Kanten: zuschneiden · Ecken: entzerren'; if(opt.neu) return;
-      ['links', 'rechts', 'schnitt', 'zu'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); if(!an) fuss.textContent = 'Zum Vergrößern zwei Finger spreizen oder doppelt tippen'; };
+      ['links', 'rechts', 'schnitt', 'zu'].forEach((n)=>{ if(k(n)) k(n).hidden = an; }); ['abbruch', 'ok'].forEach((n)=> k(n).hidden = !an); if(!an) fuss.textContent = HINWEIS; };
     const rahmenAuf = async (ganz, sicher, ohneSuche)=>{
       if(schnitt) return; sicher = sicher || { aktuell, dreh, ausschnitt, bekannt, geaendert };
       // immer am ganzen Original, der bisherige Ausschnitt ist schon markiert; ohne Original am jetzigen Foto
@@ -9342,8 +9351,8 @@ function dokuBildBearbeiten(blob, titel, hatOriginal, opt){
       geaendert = true;
     };
     k('ok').onclick = einmal(async ()=>{ if(!schnitt) return; await uebernehmen(); schnitt.voll = null; schnittEnde(); });
-    const zu = ()=>{ URL.revokeObjectURL(url); w.remove(); document.removeEventListener('keydown', taste, true); fertig(!geaendert ? null : bekannt && !dreh && !ausschnitt ? (hatOriginal ? 'original' : null) : { blob: aktuell, stand: bekannt ? { dreh, schnitt: ausschnitt } : null }); };
-    const taste = (e)=>{ if(e.key === 'Escape'){ e.stopPropagation(); (k('fertig') || (schnitt ? k('abbruch') : k('zu'))).click(); } };
+    const zu = ()=>{ URL.revokeObjectURL(url); if(opt.alte !== w) w.remove(); document.removeEventListener('keydown', taste, true); fertig(!geaendert ? null : bekannt && !dreh && !ausschnitt ? (hatOriginal ? 'original' : null) : { blob: aktuell, stand: bekannt ? { dreh, schnitt: ausschnitt } : null }); };
+    const taste = (e)=>{ if(/^Arrow(Left|Right)$/.test(e.key) && mehrere && !schnitt){ e.preventDefault(); wechseln(e.key === 'ArrowRight' ? 1 : -1); return; } if(e.key === 'Escape'){ e.stopPropagation(); (k('fertig') || (schnitt ? k('abbruch') : k('zu'))).click(); } };
     document.addEventListener('keydown', taste, true);
     if(k('zu')) k('zu').onclick = zu;
     // nach der Aufnahme: „Fertig“ und „Weiteres Foto“ uebernehmen den Rahmen
@@ -9519,13 +9528,19 @@ function dokuNachholen(){
   window.addEventListener('online', ()=> setTimeout(dokuNachholen, 3000));
 })();
 async function dokuAusOneDrive(id){
+  dokuAusOneDrive.fehlt = '';
   try{
     const token = await msGraphTokenHolen(); if(!token) return null;
     const r = await fetch(msGraphPfadUrl(DOKU_ORDNER + '/' + id + '/doku.json') + '/content', { headers: { Authorization: 'Bearer ' + token } });
-    if(!r.ok) return null;
+    if(!r.ok){ if(r.status === 404) dokuAusOneDrive.fehlt = id; return null; }   // 404: dort sicher noch nichts gespeichert
     const d = await r.json(); if(d && d.id === id){ LS.set('doku_' + id, d); return d; }
   }catch(_){}
   return null;
+}
+// Doku eines Falls zum Oeffnen: Inhalt, 'neu' (es gibt sicher noch keine) oder null = gerade nicht erreichbar (Absicherung 01.01.2027)
+async function dokuHolen(id){
+  const d = dokuLaden(id); if(d) return d; if(dokuFrisch.has(id)) return 'neu';
+  return await dokuAusOneDrive(id) || (dokuAusOneDrive.fehlt === id ? 'neu' : null);
 }
 async function dokuFotoBlob(d, f){
   let b = await dokuDb.holen(d.id + '/' + f.name).catch(()=> null);
@@ -9581,7 +9596,7 @@ function dokuKnopfHtmlEnde(){}
 async function qdDokuOeffnen(id, f, zeichen){
   if(!id || qdDokuOeffnen.laeuft) return; qdDokuOeffnen.laeuft = true;
   try{
-    if(!dokuLaden(id)){ appToastAnzeigen('Dokumentation wird geladen …', 1500); if(!await dokuAusOneDrive(id)){ appToastAnzeigen('Die Dokumentation ist gerade nicht erreichbar (OneDrive).', 3000); return; } }
+    if(!dokuLaden(id)){ appToastAnzeigen('Dokumentation wird geladen …', 1500); if(!await dokuAusOneDrive(id)){ appToastAnzeigen('Die Dokumentation ist gerade nicht erreichbar. Bitte später noch einmal öffnen.', 3000); return; } }
     const dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(f.datumDe || '').trim());
     await dokuOeffnen({ id, ausListe: true, name: f.name || '', datum: dm ? dm[3] + '-' + zz2(+dm[2]) + '-' + zz2(+dm[1]) : (f.datum || ''), zeit: f.zeit || '', artText: { ls: 'Leichenschau', pt: 'Privatrechnung', gkv: 'GKV-Patient' }[f.art] || '', ls: f.art === 'ls' });
   } finally { qdDokuOeffnen.laeuft = false; }
@@ -9648,8 +9663,16 @@ async function dokuExportHtml(d){
 // --- Editor ---
 // fall: { id (Doku-ID), name, datum (ISO), zeit, alter, artText }
 async function dokuOeffnen(fall){
-  let d = dokuLaden(fall.id);
-  if(!d && typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet') d = await dokuAusOneDrive(fall.id);
+  // Nicht erreichbar: nie leer oeffnen, die leere Doku wuerde die vorhandene spaeter ueberschreiben. Ein gerade aufgenommenes Foto bleibt fuer einen neuen Versuch da.
+  if(dokuOeffnen.laedt) return null; dokuOeffnen.laedt = true; let d = null;
+  try{
+    while(!(d = await dokuHolen(fall.id))){
+      const foto = dokuSchnell && dokuSchnell.art === 'foto';
+      if(!foto){ dokuSchnell = null; appToastAnzeigen('Die Dokumentation ist gerade nicht erreichbar. Bitte später noch einmal öffnen.', 3500); return null; }
+      if(!await betaFrage('Die Dokumentation dieses Falls ist gerade nicht erreichbar.\n\nDas Foto ist noch nicht gespeichert.', 'Erneut versuchen', 'Foto verwerfen')){ dokuSchnell = null; return null; }
+    }
+  } finally { dokuOeffnen.laedt = false; }
+  const neu = d === 'neu'; if(neu) d = null;
   d = Object.assign({ id: fall.id, vital: {}, zustand: {}, ekg: { befunde: [], text: '' }, fotos: [], anamnese: '', befund: '', therapie: '', sonstiges: '', notizen: '' }, d || {});
   ['name', 'datum', 'zeit', 'artText'].forEach(k=>{ if(fall[k] && !(fall.ausListe && d[k])) d[k] = fall[k]; });
   if(fall.ls) d.ls = true;
@@ -9657,6 +9680,7 @@ async function dokuOeffnen(fall){
   const nurNotizen = dokuStil() !== 'detailliert';
   const altTexte = ['anamnese', 'befund', 'therapie', 'sonstiges'].filter(k=> String(d[k] || '').trim());
   if(fall.alter != null && fall.alter !== '' && (d.alter == null || d.alter === '')) d.alter = fall.alter;
+  if(neu) dokuSpeichernLokal(d);   // gleich anlegen, damit sie auch nach einem Neustart ohne Internet aufgeht
   const ov = document.createElement('div');
   ov.className = 'nfp-overlay doku-overlay';
   const feld = (k, label, einheit, attr)=> '<label class="doku-vw"><span>' + label + '</span><span class="doku-vw-in"><input type="text" inputmode="decimal" data-v="' + k + '" value="' + htmlEsc(d.vital[k] == null ? '' : d.vital[k]) + '"' + (attr || '') + '>' + (einheit ? '<i>' + einheit + '</i>' : '') + '</span></label>';
@@ -9731,11 +9755,15 @@ async function dokuOeffnen(fall){
   };
   // Foto gross ansehen und bearbeiten; neu = gerade aufgenommen (Wunsch 27.12.2026: Zuschneiden gleich anbieten)
   const fotoBearbeiten = async (i, neu, opt)=>{
-    const f = d.fotos[i]; if(!f) return;
-    const b = await dokuFotoBlob(d, f); if(!b) return;
+    opt = opt || {}; const alteWeg = ()=>{ if(opt.alte){ opt.alte.remove(); opt.alte = null; } };
+    const f = d.fotos[i]; if(!f){ alteWeg(); return; }
+    const b = await dokuFotoBlob(d, f); if(!b){ alteWeg(); if(!neu) appToastAnzeigen('Foto ' + (i + 1) + ' ist gerade nicht erreichbar.', 2500); return; }
     const erg = await dokuBildBearbeiten(b, 'Foto ' + (i + 1) + ' von ' + d.fotos.length, !!f.original,
-      Object.assign(opt || {}, { stand: f.stand, neu, original: ()=> dokuFotoBlob(d, { name: f.original, oben: !!f.originalOben }) }));
-    if(!erg) return;
+      Object.assign(opt, { stand: f.stand, neu, vor: i > 0, nach: i < d.fotos.length - 1, original: ()=> dokuFotoBlob(d, { name: f.original, oben: !!f.originalOben }) }));
+    if(erg) await fotoSichern(f, b, erg, neu);
+    if(opt.alte) await fotoBearbeiten(i + opt.richtung, false, { alte: opt.alte, richtung: opt.richtung });
+  };
+  const fotoSichern = async (f, b, erg, neu)=>{
     try{
       if(erg === 'original'){
         // gesichertes Original zurueck an seinen Platz, Sicherung entfernen
@@ -22016,7 +22044,7 @@ function ansichtGkv(bearbeitenId, opt){
       if(st.id){ const arr = gkvFaelleLaden(), x = arr.find(y=> y.id === st.id); if(x){ x.dokuId = st.dokuId; gkvFaelleSpeichern(arr); } }
     }
     st.name = el('gkvName').value.trim();
-    await dokuOeffnen({ id: st.dokuId, name: st.name, datum: st.datum, zeit: el('gkvZeit').value, artText: 'GKV-Patient' });
+    if(!await dokuOeffnen({ id: st.dokuId, name: st.name, datum: st.datum, zeit: el('gkvZeit').value, artText: 'GKV-Patient' })) return;
     const k = document.getElementById('dokuKurz'); if(k) k.textContent = dokuKurz(st.dokuId); dokuMinisFuellen(st.dokuId);
   };
   // wie bei LS/PT: Einsatzmeldung (Patient:, Strasse:, Ort:) aus der Zwischenablage
@@ -27343,7 +27371,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v768';
+const APP_VERSION = 'v769';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -33024,8 +33052,8 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     if(!idEl.value){ idEl.value = dokuNeueId(); idEl.dispatchEvent(new Event('input', { bubbles: true })); idEl.dispatchEvent(new Event('change', { bubbles: true })); }
     const wert = (id)=> ((document.getElementById(id) || {}).value || '').trim();
     const dn = normalisiereDatum(wert('txtDatumExcel')), dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(dn || '');
-    await dokuOeffnen({ id: idEl.value, name: wert('txtName'), datum: dm ? dm[3] + '-' + zz2(+dm[2]) + '-' + zz2(+dm[1]) : '', zeit: wert('txtZeitLS'),
-      alter: dokuAlterAusGeda(wert('txtGeda')), artText: art === 'ls' ? 'Leichenschau' : 'Privatrechnung' });
+    if(!await dokuOeffnen({ id: idEl.value, name: wert('txtName'), datum: dm ? dm[3] + '-' + zz2(+dm[2]) + '-' + zz2(+dm[1]) : '', zeit: wert('txtZeitLS'),
+      alter: dokuAlterAusGeda(wert('txtGeda')), artText: art === 'ls' ? 'Leichenschau' : 'Privatrechnung' })) return;
     const k = document.getElementById('dokuKurz'); if(k) k.textContent = dokuKurz(idEl.value); dokuMinisFuellen(idEl.value);
   };
   maskeSummeZeigen(positionenAuswahl ? positionenAuswahl.size : 0);
