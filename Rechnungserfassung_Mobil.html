@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-LC85uACgl+P4VCzwfYpyxEERKr47EW0qDlrqhWJ3YSw=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Y+sSlmOMn43BimAQ1q+8XljNUnpaOJ2CsNkL34b6h4I=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -9058,7 +9058,80 @@ function dokuSpeichernLokal(d){
   if(alt && Array.isArray(alt.fotos) && Array.isArray(d.fotos)) d.fotos.forEach(f=>{ const gleich = (a)=> a.name === f.name && a.am === f.am && (a.bearbeitet || '') === (f.bearbeitet || '') && (a.zurueck || '') === (f.zurueck || '');
     if(!f.oben && alt.fotos.some(a=> a.oben && gleich(a))) f.oben = true;
     if(f.original && !f.originalOben && alt.fotos.some(a=> a.originalOben && a.original === f.original)) f.originalOben = true; });
-  d.geaendert = new Date().toISOString(); LS.set('doku_' + d.id, d);
+  if(alt && alt.basis) d.basis = alt.basis;
+  d.offen = true; d.geaendert = new Date().toISOString(); LS.set('doku_' + d.id, d);
+}
+// ---------- Dieselbe Doku auf zwei Geraeten (Wunsch 01.01.2027): beide Staende zusammenfuehren statt ueberschreiben ----------
+// d.basis = Angaben beim letzten gemeinsamen Stand mit OneDrive, d.geloescht = geloeschte Fotos. Beides bleibt ausser „geloescht“ nur im Geraet.
+// Regeln: nur auf einer Seite geaendert = diese gilt. Beide geaendert: Texte werden aneinandergehaengt, bei Werten gilt der zuletzt gespeicherte und der
+// andere kommt in die Notizen. Fotos: alle von beiden Seiten; weg nur, was ausdruecklich geloescht wurde; bei Bearbeitung gilt die neueste.
+const DOKU_TEXTE = ['notizen', 'anamnese', 'befund', 'therapie', 'sonstiges'], DOKU_TRENN = '— gleichzeitig auf anderem Gerät —';
+const DOKU_WERTE = { spo2: 'SpO₂', af: 'AF', rrSys: 'RR sys', rrDia: 'RR dia', puls: 'Puls', temp: 'Temp', bz: 'BZ', gcs: 'GCS' };
+const dokuFotoId = (f)=> f.name + '|' + (f.am || ''), dokuFotoStand = (f)=> [f.bearbeitet || '', f.zurueck || ''].sort()[1];
+const dokuAngaben = (d)=>{ const o = {}; Object.keys(d).forEach((k)=>{ if(!/^(fotos|geloescht|basis|offen|obenAm|geaendert)$/.test(k)) o[k] = d[k]; }); return JSON.parse(JSON.stringify(o)); };
+function dokuTexteVereinen(l, r, b){
+  if(l.includes(r)) return l; if(r.includes(l)) return r;
+  if(b && l.startsWith(b) && r.startsWith(b)) return r.trimEnd() + '\n' + DOKU_TRENN + '\n' + l.slice(b.length).trim();
+  return r.trimEnd() + '\n' + DOKU_TRENN + '\n' + l.trim();
+}
+function dokuVereinen(lokal, fern){
+  const leer = (x)=> x == null || x === '' || x === false, gleich = (x, y)=> (leer(x) && leer(y)) || JSON.stringify(x) === JSON.stringify(y);
+  // Staende von frueher ohne gemeinsamen Stand: seit dem letzten Hochladen hier nichts geaendert = dann gilt OneDrive
+  const basis = lokal.basis || (!lokal.offen && lokal.obenAm && Date.parse(lokal.geaendert) - Date.parse(lokal.obenAm) < 3000 ? dokuAngaben(lokal) : null);
+  const neuer = String(lokal.geaendert || '') >= String(fern.geaendert || ''), abweichend = [], hinweis = (n, w)=>{ abweichend.push(n + ' ' + w); };
+  const wert = (l, r, b, name)=>{
+    if(gleich(l, r)) return l === undefined ? r : l;
+    if(basis){ if(gleich(l, b)) return r; if(gleich(r, b)) return l; } else { if(leer(l)) return r; if(leer(r)) return l; }
+    if(name && !leer(l) && !leer(r)) hinweis(name, neuer ? r : l);
+    return neuer ? l : r;
+  };
+  const B = basis || {}, neu = Object.assign({}, lokal);
+  const L = dokuAngaben(lokal), R = dokuAngaben(fern), gruppe = (k, namen)=>{ const l = L[k] || {}, r = R[k] || {}, b = B[k] || {}, o = {}; new Set([...Object.keys(l), ...Object.keys(r)]).forEach((x)=>{ o[x] = wert(l[x], r[x], b[x], namen && namen[x]); }); return o; };
+  const text = (l, r, b)=>{ l = String(l || ''); r = String(r || ''); b = String(b || ''); if(l === r) return l; if(basis){ if(l === b) return r; if(r === b) return l; } return !l ? r : !r ? l : dokuTexteVereinen(l, r, b); };
+  new Set([...Object.keys(L), ...Object.keys(R)]).forEach((k)=>{
+    if(k === 'id' || k === 'ekg' || DOKU_TEXTE.includes(k)) return;
+    neu[k] = k === 'vital' ? gruppe(k, DOKU_WERTE) : k === 'zustand' ? gruppe(k) : wert(L[k], R[k], B[k], k === 'alter' ? 'Alter' : '');
+  });
+  DOKU_TEXTE.forEach((k)=>{ if(k in L || k in R) neu[k] = text(L[k], R[k], B[k]); });
+  if(L.ekg || R.ekg){ const l = L.ekg || {}, r = R.ekg || {}, b = B.ekg || {}, bl = b.befunde || [], ll = l.befunde || [], rl = r.befunde || [];
+    neu.ekg = Object.assign({}, r, l, { text: text(l.text, r.text, b.text), befunde: [...new Set([...rl, ...ll])].filter((x)=> !(bl.includes(x) && !(ll.includes(x) && rl.includes(x)))) }); }
+  if(abweichend.length){ const z = 'Abweichend auf anderem Gerät: ' + abweichend.join(', '); if(!String(neu.notizen || '').includes(z)) neu.notizen = (String(neu.notizen || '').trimEnd() + '\n' + z).trim(); }
+  // Fotos
+  const weg = new Map(); [...(fern.geloescht || []), ...(lokal.geloescht || [])].forEach((x)=> weg.set(x, 1));
+  const fotos = (lokal.fotos || []).filter((f)=> !weg.has(dokuFotoId(f))).map((f)=> Object.assign({}, f)), ersetzt = [];
+  (fern.fotos || []).forEach((rf)=>{ if(weg.has(dokuFotoId(rf))) return; const von = Object.assign({}, rf, { oben: true }), i = fotos.findIndex((f)=> f.name === rf.name);
+    if(i < 0) fotos.push(von); else if(dokuFotoId(fotos[i]) !== dokuFotoId(rf) || dokuFotoStand(rf) > dokuFotoStand(fotos[i])){ fotos[i] = von; ersetzt.push(rf.name); } });
+  fotos.sort((a, b)=> String(a.am || '') < String(b.am || '') ? -1 : String(a.am || '') > String(b.am || '') ? 1 : 0);
+  neu.fotos = fotos; if(weg.size) neu.geloescht = [...weg.keys()];
+  neu.basis = dokuAngaben(fern);
+  const roh = (d)=> JSON.stringify([dokuAngaben(d), (d.fotos || []).map((f)=> dokuFotoId(f) + dokuFotoStand(f)).sort()]);
+  return { d: neu, anders: roh(neu) !== roh(lokal), ersetzt, weg: (lokal.fotos || []).filter((f)=> weg.has(dokuFotoId(f))) };
+}
+// Stand aus OneDrive holen und mit dem im Geraet vereinen. Nicht erreichbar = Fehler (dann wird auch nichts hochgeladen). gruendlich: auch Fotos pruefen,
+// die hier noch stehen, in OneDrive aber fehlen (auf dem anderen Geraet mit einem aelteren App-Stand geloescht)
+let dokuOffen = null;   // gerade geoeffnete Doku: { id, uebernehmen(d), name(alt, neu) }
+async function dokuAbgleich(id, token, gruendlich){
+  const url = (n)=> msGraphPfadUrl(DOKU_ORDNER + '/' + id + '/' + n), kopf = { headers: { Authorization: 'Bearer ' + token } };
+  const r = await fetch(url('doku.json') + '/content', Object.assign({ cache: 'no-store' }, kopf));
+  if(r.status === 404) return false; if(!r.ok) throw new Error('OneDrive antwortet nicht (' + r.status + ').');
+  const fern = await r.json(); if(!fern || fern.id !== id) throw new Error('doku.json in OneDrive ist nicht lesbar.');
+  const fehlt = new Set(), fernName = new Map((fern.fotos || []).map((f)=> [f.name, f]));
+  if(gruendlich) for(const f of (dokuLaden(id) || {}).fotos || []){
+    const g = fernName.get(f.name);
+    if(!g && f.oben){ const x = await fetch(url(f.name), kopf); if(x.status === 404) fehlt.add(dokuFotoId(f)); }
+    else if(g && !f.oben && dokuFotoId(g) !== dokuFotoId(f) && !(fern.geloescht || []).includes(dokuFotoId(f))){   // gleicher Name, anderes Foto: hier umbenennen, sonst ueberschreibt eins das andere
+      const neu = f.name.replace(/\.jpg$/i, '') + '_' + Math.random().toString(36).slice(2, 6) + '.jpg', b = await dokuDb.holen(id + '/' + f.name); if(!b) continue;
+      await dokuDb.setzen(id + '/' + neu, b); const akt = dokuLaden(id), af = akt && (akt.fotos || []).find((x)=> dokuFotoId(x) === dokuFotoId(f));
+      if(af){ af.name = neu; LS.set('doku_' + id, akt); if(dokuOffen && dokuOffen.id === id) dokuOffen.name(f, neu); await dokuDb.weg(id + '/' + f.name).catch(()=>{}); }
+    }
+  }
+  const lokal = dokuLaden(id); if(!lokal) return false;   // ab hier ohne Warten: nichts kann dazwischenkommen
+  if(fehlt.size) lokal.geloescht = [...new Set([...(lokal.geloescht || []), ...fehlt])];
+  const v = dokuVereinen(lokal, fern); LS.set('doku_' + id, v.d);
+  const offenHier = dokuOffen && dokuOffen.id === id; if(v.anders && offenHier) dokuOffen.uebernehmen(v.d);
+  const alte = [...v.ersetzt, ...v.weg.map((f)=> f.name)]; for(const n of alte) await dokuDb.weg(id + '/' + n).catch(()=>{});   // Kopie im Geraet ist ueberholt
+  if(v.anders && offenHier){ if(alte.length && dokuOffen && dokuOffen.id === id) dokuOffen.zeichnen(); appToastAnzeigen('Änderungen vom anderen Gerät übernommen.', 2500); }
+  return v.anders;
 }
 // --- Fotos lokal (IndexedDB) ---
 // Sicherheitsbericht P2: Fotos liegen NUR verschluesselt im Geraet (AES-GCM 256 mit dem Geraeteschluessel des
@@ -9445,6 +9518,8 @@ const DOKU_EKG = ['Sinusrhythmus', 'Vorhofflimmern', 'Tachykardie', 'Bradykardie
 async function dokuHochladen(d, meldung){
   const token = await msGraphTokenHolen(); if(!token) throw new Error('Keine Microsoft-Anmeldung aktiv.');
   const id = d.id, ordner = DOKU_ORDNER + '/' + id;
+  await dokuAbgleich(id, token, true);   // erst vereinen, dann hochladen
+  d = dokuLaden(id) || d;
   const offen = (d.fotos || []).filter(f=> !f.oben);
   for(let i = 0; i < offen.length; i++){
     const f = offen[i];
@@ -9454,7 +9529,7 @@ async function dokuHochladen(d, meldung){
     f.oben = true;
     // immer den neuesten Stand fortschreiben (die Maske kann inzwischen weiter bearbeitet worden sein)
     const akt = dokuLaden(id), af = akt && (akt.fotos || []).find(x=> x.name === f.name && x.am === f.am && (x.bearbeitet || '') === (f.bearbeitet || '') && (x.zurueck || '') === (f.zurueck || ''));
-    if(af){ af.oben = true; dokuSpeichernLokal(akt); await dokuDb.obenMerken(id + '/' + f.name).catch(()=>{}); }   // lokale Kopie wird nach DOKU_FOTO_TAGE Tagen geloescht
+    if(af){ af.oben = true; LS.set('doku_' + id, akt); await dokuDb.obenMerken(id + '/' + f.name).catch(()=>{}); }   // lokale Kopie wird nach DOKU_FOTO_TAGE Tagen geloescht
     else if(akt){ try{ await fetch(msGraphPfadUrl(ordner + '/' + f.name), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); }catch(_){} }   // waehrenddessen geloescht
   }
   if(meldung && offen.length) meldung('', offen.length, offen.length);
@@ -9464,11 +9539,13 @@ async function dokuHochladen(d, meldung){
     const blob = await dokuDb.holen(id + '/' + f.original); if(!blob) continue;
     await msGraphDateiHochladen(token, ordner + '/' + f.original, blob, 'image/jpeg');
     const akt = dokuLaden(id), af = akt && (akt.fotos || []).find(x=> x.original === f.original);
-    if(af){ af.originalOben = true; dokuSpeichernLokal(akt); await dokuDb.obenMerken(id + '/' + f.original).catch(()=>{}); }
+    if(af){ af.originalOben = true; LS.set('doku_' + id, akt); await dokuDb.obenMerken(id + '/' + f.original).catch(()=>{}); }
   }
+  await dokuAbgleich(id, token);   // waehrend der Fotos kann das andere Geraet gespeichert haben
   const akt = dokuLaden(id) || d;
-  await msGraphDateiHochladen(token, ordner + '/doku.json', JSON.stringify(akt, null, 1), 'application/json');
-  akt.obenAm = new Date().toISOString(); dokuSpeichernLokal(akt); d.obenAm = akt.obenAm;
+  await msGraphDateiHochladen(token, ordner + '/doku.json', JSON.stringify(akt, (k, v)=> k === 'basis' || k === 'offen' ? undefined : v, 1), 'application/json');
+  const nun = dokuLaden(id) || akt;   // inzwischen weiter bearbeitet: das bleibt, nur der gemeinsame Stand rueckt nach
+  nun.basis = dokuAngaben(akt); nun.obenAm = new Date().toISOString(); if(nun.geaendert === akt.geaendert) delete nun.offen; LS.set('doku_' + id, nun);
   return offen.length;
 }
 // Hochladen im Hintergrund (Wunsch 21.11.2026): Speichern wartet nicht auf die Fotos. Kleine Anzeige oben mit Fortschritt;
@@ -9517,7 +9594,7 @@ function dokuNachholen(){
   for(const k of Speicher.schluesselListe()){
     if(!/^doku_/.test(k)) continue;
     const id = k.slice(5);
-    if(/noch nicht in OneDrive/.test(dokuKurz(id))){ DokuUpload.starten(id); n++; }
+    if(/noch nicht in OneDrive/.test(dokuKurz(id)) || (dokuLaden(id) || {}).offen){ DokuUpload.starten(id); n++; }
   }
   return n;
 }
@@ -9534,7 +9611,7 @@ async function dokuAusOneDrive(id){
     const token = await msGraphTokenHolen(); if(!token) return null;
     const r = await fetch(msGraphPfadUrl(DOKU_ORDNER + '/' + id + '/doku.json') + '/content', { headers: { Authorization: 'Bearer ' + token } });
     if(!r.ok){ if(r.status === 404) dokuAusOneDrive.fehlt = id; return null; }   // 404: dort sicher noch nichts gespeichert
-    const d = await r.json(); if(d && d.id === id){ LS.set('doku_' + id, d); return d; }
+    const d = await r.json(); if(d && d.id === id){ const schon = dokuLaden(id); if(schon) return schon; (d.fotos || []).forEach((f)=>{ f.oben = true; }); d.basis = dokuAngaben(d); LS.set('doku_' + id, d); return d; }
   }catch(_){}
   return null;
 }
@@ -9665,7 +9742,7 @@ async function dokuExportHtml(d){
 // fall: { id (Doku-ID), name, datum (ISO), zeit, alter, artText }
 async function dokuOeffnen(fall){
   // Nicht erreichbar: nie leer oeffnen, die leere Doku wuerde die vorhandene spaeter ueberschreiben. Ein gerade aufgenommenes Foto bleibt fuer einen neuen Versuch da.
-  if(dokuOeffnen.laedt) return null; dokuOeffnen.laedt = true; let d = null;
+  if(dokuOeffnen.laedt) return null; dokuOeffnen.laedt = true; let d = null; const frischGeholt = !dokuLaden(fall.id);
   try{
     while(!(d = await dokuHolen(fall.id))){
       const foto = dokuSchnell && dokuSchnell.art === 'foto';
@@ -9673,7 +9750,7 @@ async function dokuOeffnen(fall){
       if(!await betaFrage('Die Dokumentation dieses Falls ist gerade nicht erreichbar.\n\nDas Foto ist noch nicht gespeichert.', 'Erneut versuchen', 'Foto verwerfen') && await betaFrage('Foto wirklich verwerfen?', 'Verwerfen', 'Zurück')){ dokuSchnell = null; return null; }   // auch das X oben landet hier
     }
   } finally { dokuOeffnen.laedt = false; }
-  const neu = d === 'neu'; if(neu) d = null;
+  const neu = d === 'neu'; if(neu) d = null; const abgleichen = !neu && !frischGeholt;
   d = Object.assign({ id: fall.id, vital: {}, zustand: {}, ekg: { befunde: [], text: '' }, fotos: [], anamnese: '', befund: '', therapie: '', sonstiges: '', notizen: '' }, d || {});
   ['name', 'datum', 'zeit', 'artText'].forEach(k=>{ if(fall[k] && !(fall.ausListe && d[k])) d[k] = fall[k]; });
   if(fall.ls) d.ls = true;
@@ -9731,24 +9808,26 @@ async function dokuOeffnen(fall){
       s.hinweise.map(h=> '<div class="doku-score orange"><span>' + htmlEsc(h) + '</span></div>').join('') +
       '<div class="doku-quelle">NEWS2 (RCP), qSOFA (Sepsis-3), CRB-65 mit D/S-Kriterien (S3-Leitlinie ambulant erworbene Pneumonie). Entscheidungshilfe – ersetzt nicht die ärztliche Gesamtbeurteilung.</div>';
   };
-  let fotoUrls = [];
+  let fotoUrls = [], zeichnung = 0;
   const fotosZeichnen = async ()=>{
+    const nr = ++zeichnung;
     fotoUrls.forEach(u=> URL.revokeObjectURL(u)); fotoUrls = [];
     const box = ov.querySelector('#dokuFotos');
     if(!d.fotos.length){ box.innerHTML = '<div class="doku-leer">Noch keine Fotos (z. B. Notfallschein).</div>'; return; }
     box.innerHTML = d.fotos.map((f, i)=> '<div class="doku-foto" data-foto="' + i + '"><span class="doku-foto-laedt">…</span><button type="button" class="doku-foto-weg" data-fotoweg="' + i + '" aria-label="Foto löschen">×</button></div>').join('');
     for(let i = 0; i < d.fotos.length; i++){
-      const b = await dokuFotoBlob(d, d.fotos[i]); const el = box.querySelector('[data-foto="' + i + '"]'); if(!el) continue;
+      const b = await dokuFotoBlob(d, d.fotos[i]); if(nr !== zeichnung) return; const el = box.querySelector('[data-foto="' + i + '"]'); if(!el) continue;
       if(b){ const u = URL.createObjectURL(b); fotoUrls.push(u); el.style.backgroundImage = 'url(' + u + ')'; try{ const bm = await createImageBitmap(b); el.style.aspectRatio = bm.width + ' / ' + bm.height; bm.close && bm.close(); }catch(_){} { const la = el.querySelector('.doku-foto-laedt'); if(la) la.remove(); } el.dataset.url = u; }
       else el.querySelector('.doku-foto-laedt').textContent = d.fotos[i].oben ? 'im OneDrive – Internet nötig' : 'nicht geladen';
     }
+    if(nr !== zeichnung) return;
     box.querySelectorAll('[data-foto]').forEach(el=> el.onclick = async (ev)=>{
       if(ev.target.closest('[data-fotoweg]') || !el.dataset.url) return;
       fotoBearbeiten(+el.dataset.foto, false);
     });
     box.querySelectorAll('[data-fotoweg]').forEach(b=> b.onclick = async ()=>{
-      if(!await betaFrage('Foto löschen?', 'Löschen', 'Abbrechen')) return;
-      const f = d.fotos.splice(+b.dataset.fotoweg, 1)[0];
+      const f = d.fotos[+b.dataset.fotoweg]; if(!f || !await betaFrage('Foto löschen?', 'Löschen', 'Abbrechen')) return;
+      const wo = d.fotos.indexOf(f); if(wo < 0) return; d.fotos.splice(wo, 1); d.geloescht = [...new Set([...(d.geloescht || []), dokuFotoId(f)])]; dokuSpeichernLokal(d);
       dokuDb.weg(d.id + '/' + f.name).catch(()=>{}); if(f.original) dokuOriginalWeg(d, f);
       if(f.oben){ try{ const token = await msGraphTokenHolen(); if(token) await fetch(msGraphPfadUrl(DOKU_ORDNER + '/' + d.id + '/' + f.name), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } }); }catch(_){} }
       dokuSpeichernLokal(d); fotosZeichnen();
@@ -9786,7 +9865,7 @@ async function dokuOeffnen(fall){
       try{
         const blob = await dokuFotoVerkleinern(datei);
         const nr = d.fotos.reduce((m, f)=> Math.max(m, +(/(\d+)/.exec(f.name) || [0, 0])[1]), 0) + 1;
-        const name = 'foto_' + zz2(nr) + '.jpg';
+        const name = 'foto_' + zz2(nr) + '_' + Math.random().toString(36).slice(2, 6) + '.jpg';   // eindeutig, auch wenn zwei Geraete gleichzeitig aufnehmen
         await dokuDb.setzen(d.id + '/' + name, blob);
         d.fotos.push({ name, am: new Date().toISOString(), oben: false });
       }catch(e){ appToastAnzeigen(e.message || String(e), 3000); }
@@ -9809,9 +9888,9 @@ async function dokuOeffnen(fall){
   });
   ov.addEventListener('input', ()=>{ lesen(); scoresZeichnen(); dokuSpeichernLokal(d); });
   ov.addEventListener('change', ()=>{ lesen(); scoresZeichnen(); dokuSpeichernLokal(d); });
-  const schliessen = ()=>{ fotoUrls.forEach(u=> URL.revokeObjectURL(u)); ov.remove(); if(!document.querySelector('.nfp-overlay')) document.body.classList.remove('nfp-offen'); fertigRes(d); };
+  const schliessen = ()=>{ if(dokuOffen === hier) dokuOffen = null; fotoUrls.forEach(u=> URL.revokeObjectURL(u)); ov.remove(); if(!document.querySelector('.nfp-overlay')) document.body.classList.remove('nfp-offen'); fertigRes(d); };
   // aus einer Liste geoeffnet und nur angesehen: ohne Speichern (und Warten auf OneDrive) gleich zurueck
-  const inhalt = ()=>{ lesen(); return JSON.stringify(d, (k, v)=> /^(oben|obenAm|originalOben|geaendert)$/.test(k) ? undefined : v); }, anfang = fall.ausListe ? inhalt() : '';
+  const inhalt = ()=>{ lesen(); return JSON.stringify(d, (k, v)=> /^(oben|obenAm|originalOben|geaendert|basis|offen)$/.test(k) ? undefined : v); }; let anfang = fall.ausListe ? inhalt() : '';
   const speichern = async (auchSchliessen)=>{
     if(anfang && auchSchliessen && inhalt() === anfang && !(d.fotos || []).some((f)=> !f.oben)){ schliessen(); return; }
     lesen(); dokuSpeichernLokal(d);
@@ -9840,7 +9919,22 @@ async function dokuOeffnen(fall){
       try{ await navigator.share({ files: [new File([html], datei, { type: 'text/html' })], title: datei }); }catch(_){}
     }
   };
+  // Aenderungen vom anderen Geraet in die offene Maske holen; was hier gerade getippt wird, steckt schon im vereinten Stand
+  const hier = { id: d.id, zeichnen: ()=> fotosZeichnen(), name: (f, neu)=>{ const x = d.fotos.find((y)=> dokuFotoId(y) === dokuFotoId(f)); if(x) x.name = neu; }, uebernehmen: (m)=>{
+    const unveraendert = anfang && inhalt() === anfang, weg = new Set(m.geloescht || []);
+    Object.entries(dokuAngaben(m)).forEach(([k, v])=>{ if(v && typeof v === 'object' && !Array.isArray(v) && d[k]) Object.assign(d[k], v); else d[k] = v; });
+    d.geloescht = [...new Set([...(d.geloescht || []), ...weg])]; d.basis = m.basis;
+    for(let i = d.fotos.length - 1; i >= 0; i--) if(weg.has(dokuFotoId(d.fotos[i]))) d.fotos.splice(i, 1);
+    (m.fotos || []).forEach((f)=>{ const x = d.fotos.find((y)=> y.name === f.name); if(!x){ if(!d.geloescht.includes(dokuFotoId(f))) d.fotos.push(Object.assign({}, f)); } else if(dokuFotoStand(f) > dokuFotoStand(x)){ Object.keys(x).forEach((k)=> delete x[k]); Object.assign(x, f); } });
+    const setz = (e, w)=>{ w = w == null ? '' : String(w); if(!e || e.value === w) return; const a = e.selectionStart, z = e.selectionEnd; e.value = w; if(document.activeElement === e) try{ e.setSelectionRange(a, z); }catch(_){} };
+    ov.querySelectorAll('[data-v]').forEach((i)=> setz(i, d.vital[i.dataset.v])); ov.querySelectorAll('[data-t]').forEach((i)=> setz(i, d[i.dataset.t])); setz(ov.querySelector('[data-ekgtext]'), d.ekg.text); setz(ov.querySelector('#dokuAlter'), d.alter);
+    ov.querySelectorAll('[data-z]').forEach((i)=>{ i.checked = !!d.zustand[i.dataset.z]; }); const o2 = ov.querySelector('[data-o2]'); if(o2) o2.checked = !!d.vital.o2;
+    ov.querySelectorAll('[data-ekg]').forEach((b)=> b.classList.toggle('an', (d.ekg.befunde || []).includes(b.dataset.ekg)));
+    scoresZeichnen(); fotosZeichnen(); if(unveraendert) anfang = inhalt();
+  } };
+  dokuOffen = hier;
   scoresZeichnen(); fotosZeichnen();
+  if(abgleichen && typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet') msGraphTokenHolen().then((t)=> t && dokuAbgleich(d.id, t, true)).catch(()=>{});   // ohne Internet gilt die Kopie im Geraet
   // Fotos, die noch nicht hochgeladen sind, im Hintergrund nachholen
   if(d.fotos.some(f=> !f.oben) && typeof msGraphStatus !== 'undefined' && msGraphStatus === 'angemeldet'){ dokuSpeichernLokal(d); DokuUpload.starten(d.id); }
   return ergebnis;
@@ -27372,7 +27466,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v769';
+const APP_VERSION = 'v770';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
