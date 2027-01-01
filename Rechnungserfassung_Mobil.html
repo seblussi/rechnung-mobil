@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-7wanhnqIOQL9uzot5lOFuBkmHawEpATFLopQLFl69Oc=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-6bJ9rgSHr835wnNYJZhzacJWPnHrz02cHIe0X9E9W/A=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -9973,7 +9973,7 @@ async function einrFehlt(){
   try{ if(typeof dienstprofile === 'function' && !dienstprofile().length && typeof ansichtEinrichtung === 'function' && /'dienst'/.test(String(ansichtEinrichtung))) f.push({ schritt: 'dienst', text: 'Dienstprofil (Ausgangspunkt fürs Wegegeld)' }); }catch(_){}
   // Weiterleitung: eigene Adresse, oder die Standard-Weiterleitung (leer bzw. Standard-Adresse) mit Zugangsdaten --
   // die Standard-Weiterleitung laesst nur freigegebene LetterXpress-Benutzer durch; ob man dazugehoert, zeigt "Prüfen"/der Versand
-  const zugang = !!((w.BRIEF_BENUTZER && (w.BRIEF_APIKEY || lxpKeyWoanders(w))) || (typeof kontoBriefe === 'function' && kontoBriefe())), wl = !!String(w.BRIEF_WEITERLEITUNG || '').trim() || !!String(w.BRIEF_ZUGANGSCODE || '').trim() || !!appCodeAktuell();
+  const zugang = !!((w.BRIEF_BENUTZER && (w.BRIEF_APIKEY || geheimWoanders('lxp', w))) || (typeof kontoBriefe === 'function' && kontoBriefe())), wl = !!String(w.BRIEF_WEITERLEITUNG || '').trim() || !!String(w.BRIEF_ZUGANGSCODE || '').trim() || !!appCodeAktuell();
   if(!zugang || !wl) f.push({ schritt: 'brief', text: 'Briefversand: ' + [!zugang ? 'LetterXpress-Zugang' : '', !wl ? 'Freischaltcode' : ''].filter(Boolean).join(' und ') });
   return f;
 }
@@ -13976,67 +13976,88 @@ async function iniHerunterladen(token){
   if(!antwort.ok) throw new Error('einstellungen.ini konnte nicht gelesen werden (HTTP '+antwort.status+')');
   const buffer = await antwort.arrayBuffer();
   const text = iniDekodieren(buffer), ini = iniParsen(text);
-  lxpIniPruefen(ini.werte);
+  iniGeheimPruefen(ini.werte);
   return {vorhanden:true, buffer, text, ...ini};
 }
-// ---------- LetterXpress-API-Key verschluesselt (Wunsch 01.01.2027) ----------
-// Mit App-Passwort (Datentresor) steht der API-Key nicht mehr lesbar in der einstellungen.ini: Er liegt verschluesselt auf dem Geraet
-// (LS 'lxp_geheim') und kommt ueber die verschluesselte Abgleichsdatei (SYNC_SAETZE.geheim) auf die anderen Geraete. Ein Key, der noch in der
-// ini steht, wird uebernommen und dort erst entfernt, wenn er nachweislich in der Abgleichsdatei liegt. Geraete ohne App-Passwort arbeiten wie
-// bisher mit der ini. {key, am, ausIni: kam aus der lesbaren Datei, alt: Hashes frueherer Keys (damit eine zurueckgespielte alte ini nichts ersetzt)}
-const LXP_GEHEIM = 'lxp_geheim', LXP_UMZUG_AM = '2020-01-01T00:00:00.000Z';
-let lxpIniGesehen = false, lxpIniLesbar = false, iniSchreibt = 0;
-function lxpGeheimAn(){ return !!window.TRESOR_MODUS && !window.DEMO_MODUS; }
-function lxpGeheim(){ const g = lxpGeheimAn() ? LS.get(LXP_GEHEIM, null) : null; return g && typeof g.key === 'string' ? g : null; }
-function lxpGeheimSetzen(k, getippt){
-  k = String(k == null ? '' : k).trim(); const g = lxpGeheim();
+// ---------- LetterXpress-API-Key und Kontoschluessel verschluesselt (Wunsch 01.01.2027) ----------
+// Mit App-Passwort (Datentresor) stehen beide nicht mehr lesbar in der einstellungen.ini: Sie liegen verschluesselt auf dem Geraet (LS
+// 'lxp_geheim', 'konto_geheim') und kommen ueber die verschluesselte Abgleichsdatei (SYNC_SAETZE.geheim) auf die anderen Geraete. Was noch in
+// der ini steht, wird uebernommen und dort erst entfernt, wenn es nachweislich in der Abgleichsdatei liegt; in der ini bleibt ein Vermerk
+// (…_ORT=verschluesselt). Geraete ohne App-Passwort arbeiten wie bisher mit der ini.
+// Eintrag: {key, am, ausIni: kam aus der lesbaren Datei, alt: Hashes frueherer Werte (eine zurueckgespielte alte ini ersetzt dann nichts)}
+// Der Kontoschluessel hier ist nur der GEMEINSAME (wie bisher der in der ini); welches Konto ein Geraet nutzt, steht weiter in LS
+// 'konto_schluessel' und wechselt nur ueber kontoGeraeteAbgleich (fragt, wenn auf beiden Konten etwas ist).
+const GEHEIM = {
+  lxp: { feld: 'BRIEF_APIKEY', ls: 'lxp_geheim', name: 'LetterXpress-API-Key' },
+  konto: { feld: 'KONTO_SCHLUESSEL', ls: 'konto_geheim', name: 'Kontoschlüssel des Guthabens', muster: /^[A-Za-z0-9_-]{32,128}$/ }
+};
+// Zeitpunkt, mit dem ein Eintrag in den Abgleich geht: von Hand = jetzt; sonst alt, damit er einen vorhandenen der anderen Geraete nie ersetzt
+const GEHEIM_AM = { ini: '2020-01-01T00:00:00.000Z', auto: '2019-01-01T00:00:00.000Z' };
+let iniGesehen = false, iniSchreibt = 0; const iniLesbar = { lxp: false, konto: false };
+function geheimAn(){ return !!window.TRESOR_MODUS && !window.DEMO_MODUS; }
+function geheim(id){ const g = geheimAn() ? LS.get(GEHEIM[id].ls, null) : null; return g && typeof g.key === 'string' ? g : null; }
+// art: 'hand' (eingetragen), 'ini' (stand lesbar in der ini), 'auto' (von der App angelegtes Konto)
+function geheimSetzen(id, k, art){
+  k = String(k == null ? '' : k).trim(); const g = geheim(id);
   if(g ? g.key === k : !k) return false;
   const alt = ((g && g.alt) || []).concat(g && g.key ? [syncHash(g.key)] : []).filter((h)=> h !== syncHash(k));
-  LS.set(LXP_GEHEIM, { key: k, am: getippt || g ? new Date().toISOString() : LXP_UMZUG_AM, ausIni: !getippt, alt: [...new Set(alt)].slice(-10) });
-  if(getippt){ const m = LS.get('sync_saetze_meta', {}) || {}; if(!m.geheim){ m.geheim = {}; LS.set('sync_saetze_meta', m); } }   // von Hand eingetragen gilt auch beim ersten Abgleich als neu
+  LS.set(GEHEIM[id].ls, { key: k, am: art === 'hand' || g ? new Date().toISOString() : GEHEIM_AM[art], ausIni: art === 'ini', alt: [...new Set(alt)].slice(-10) });
   return true;
 }
-// frisch gelesene ini: steht dort ein Key lesbar? Unbekannte Keys uebernehmen (auf einem Geraet ohne Passwort geaendert), fruehere nicht
-function lxpIniPruefen(werte){
-  if(!lxpGeheimAn()) return;
-  const k = String((werte || {}).BRIEF_APIKEY || '').trim(), g = lxpGeheim();
-  lxpIniGesehen = true; lxpIniLesbar = !!k;
-  if(k && !(g && (g.key === k || (g.alt || []).includes(syncHash(k))))) lxpGeheimSetzen(k);
+function geheimRoh(id, werte){ const d = GEHEIM[id], k = String((werte || {})[d.feld] || '').trim(); return k && (!d.muster || d.muster.test(k)) ? k : ''; }
+// frisch gelesene ini: steht dort etwas lesbar? Unbekanntes uebernehmen (auf einem Geraet ohne Passwort geaendert), Frueheres nicht
+function iniGeheimPruefen(werte){
+  if(!geheimAn()) return;
+  iniGesehen = true;
+  Object.keys(GEHEIM).forEach((id)=>{
+    const k = geheimRoh(id, werte), g = geheim(id); iniLesbar[id] = !!k;
+    if(k && !(g && (g.key === k || (g.alt || []).includes(syncHash(k))))) geheimSetzen(id, k, 'ini');
+  });
 }
-function iniMitGeheim(werte){ const g = lxpGeheim(); return g && werte ? Object.assign({}, werte, { BRIEF_APIKEY: g.key }) : werte; }
-// Nach dem Abgleich: Key aus der lesbaren ini entfernen -- nur, wenn genau dieser Key in der verschluesselten Datei steht
-async function lxpIniLeeren(token, stand){
-  const g = lxpGeheim(); if(!g || !lxpIniLesbar || iniSchreibt) return false;
-  if(!((((stand || {}).saetze || {}).geheim || {}).liste || []).some((x)=> x.id === 'lxp' && x.key === g.key)) return false;
+function iniMitGeheim(werte){
+  if(!werte || !geheimAn()) return werte;
+  const o = Object.assign({}, werte); Object.keys(GEHEIM).forEach((id)=>{ const g = geheim(id); if(g) o[GEHEIM[id].feld] = g.key; }); return o;
+}
+function iniOhneGeheim(zeilen, ids){ const f = ids.map((id)=> GEHEIM[id].feld); return zeilen.map((z)=>{ const p = z.indexOf('='), k = p > 0 ? z.slice(0, p).trim().toUpperCase() : ''; return f.includes(k) ? k + '=' : z; }); }
+// liegt verschluesselt woanders, ist auf diesem Geraet aber nicht da
+function geheimWoanders(id, werte){ const f = GEHEIM[id].feld; return !String((werte || {})[f] || '').trim() && (werte || {})[f + '_ORT'] === 'verschluesselt'; }
+// Nach dem Abgleich: aus der lesbaren ini entfernen -- nur, was genau so in der verschluesselten Datei steht
+async function iniGeheimLeeren(token, stand){
+  const oben = (((stand || {}).saetze || {}).geheim || {}).liste || [], sicher = (id)=>{ const g = geheim(id); return !!g && oben.some((x)=> x.id === id && x.key === g.key); };
+  if(iniSchreibt || !Object.keys(GEHEIM).some((id)=> iniLesbar[id] && sicher(id))) return false;
   const m = await fetch(msGraphPfadUrl(MSGRAPH_PFAD_INI) + '?$select=eTag', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' }); if(!m.ok) return false;
-  const etag = (await m.json()).eTag, frisch = await iniHerunterladen(token), k = String(frisch.werte.BRIEF_APIKEY || '').trim(), n = lxpGeheim();
-  if(!k || !n || n.key !== g.key) return false;   // schon leer bzw. inzwischen ein neuer Key: kommt mit dem naechsten Abgleich
-  const zeilen = iniOhneKey(frisch.zeilen); if(frisch.werte.BRIEF_APIKEY_ORT !== 'verschluesselt') zeilen.push('BRIEF_APIKEY_ORT=verschluesselt');
+  const etag = (await m.json()).eTag, frisch = await iniHerunterladen(token);
+  const ids = Object.keys(GEHEIM).filter((id)=> iniLesbar[id] && sicher(id));   // inzwischen Neues in der ini ist noch nicht oben: kommt mit dem naechsten Abgleich
+  if(!ids.length) return false;
+  const zeilen = iniOhneGeheim(frisch.zeilen, ids); ids.forEach((id)=>{ const o = GEHEIM[id].feld + '_ORT'; if(frisch.werte[o] !== 'verschluesselt') zeilen.push(o + '=verschluesselt'); });
   const text = zeilen.join('\r\n') + '\r\n';
   const a = await fetch(msGraphPfadUrl(MSGRAPH_PFAD_INI) + '/content', { method: 'PUT', headers: Object.assign({ Authorization: 'Bearer ' + token, 'Content-Type': 'text/plain' }, etag ? { 'If-Match': etag } : {}), body: cp1252Kodieren(text) });
   if(!a.ok) return false;   // inzwischen geaendert (412) oder gestoert: beim naechsten Abgleich erneut
-  lxpIniLesbar = false; iniCacheSpeichern(iniParsen(text).werte);
-  Tresor.protokoll('abgleich', 'LetterXpress-API-Key aus der einstellungen.ini entfernt, liegt jetzt verschlüsselt in der Abgleichsdatei');
+  ids.forEach((id)=>{ iniLesbar[id] = false; }); iniCacheSpeichern(iniParsen(text).werte);
+  Tresor.protokoll('abgleich', ids.map((id)=> GEHEIM[id].name).join(' und ') + ' aus der einstellungen.ini entfernt, jetzt verschlüsselt in der Abgleichsdatei');
   try{ lxpKeyHinweisZeigen(); }catch(_){}
   return true;
 }
-function iniOhneKey(zeilen){ return zeilen.map((z)=> /^\s*BRIEF_APIKEY\s*=/i.test(z) ? 'BRIEF_APIKEY=' : z); }
-function lxpKeyWoanders(w){ return !String((w || {}).BRIEF_APIKEY || '').trim() && (w || {}).BRIEF_APIKEY_ORT === 'verschluesselt'; }
+const GEHEIM_UMSTELLEN = 'Stelle dieses Gerät ebenfalls um (Einstellungen › App-Sperre › „Jetzt umstellen“).';
 function lxpFehltText(w, sonst){
-  if(!lxpKeyWoanders(w)) return sonst;
-  return lxpGeheimAn() ? 'Der LetterXpress-API-Key ist auf diesem Gerät noch nicht angekommen. Er kommt verschlüsselt mit dem nächsten Abgleich von deinem anderen Gerät.'
-    : 'Der LetterXpress-API-Key liegt verschlüsselt auf deinen Geräten mit App-Passwort. Stelle dieses Gerät ebenfalls um (Einstellungen › App-Sperre › „Jetzt umstellen“).';
+  if(!geheimWoanders('lxp', w)) return sonst;
+  return geheimAn() ? 'Der LetterXpress-API-Key ist auf diesem Gerät noch nicht angekommen. Er kommt verschlüsselt mit dem nächsten Abgleich von deinem anderen Gerät.'
+    : 'Der LetterXpress-API-Key liegt verschlüsselt auf deinen Geräten mit App-Passwort. ' + GEHEIM_UMSTELLEN;
+}
+function kontoFehltText(){
+  return geheimAn() ? 'Dein Guthabenkonto ist auf diesem Gerät noch nicht angekommen. Es kommt verschlüsselt mit dem nächsten Abgleich von deinem anderen Gerät.'
+    : 'Dein Guthabenkonto liegt verschlüsselt auf deinen Geräten mit App-Passwort. ' + GEHEIM_UMSTELLEN;
 }
 // kurzer Hinweis unter dem Feld „LetterXpress-API-Key“
 function lxpKeyHinweisHtml(w){
-  const g = lxpGeheim();
-  if(!g || !g.key) return lxpKeyWoanders(w) ? '<p class="hinweis">' + htmlEsc(lxpFehltText(w, '')) + '</p>' : '';
-  if(lxpIniLesbar) return '<p class="hinweis">Steht noch lesbar in der einstellungen.ini und wird beim nächsten Abgleich verschlüsselt.</p>';
+  const g = geheim('lxp');
+  if(!g || !g.key) return geheimWoanders('lxp', w) ? '<p class="hinweis">' + htmlEsc(lxpFehltText(w, '')) + '</p>' : '';
+  if(iniLesbar.lxp) return '<p class="hinweis">Steht noch lesbar in der einstellungen.ini und wird beim nächsten Abgleich verschlüsselt.</p>';
   return '<p class="hinweis">✓ Liegt verschlüsselt, nicht mehr in der einstellungen.ini.</p>' + (g.ausIni ? '<details class="alpha-text"><summary>Empfohlen: neuen Key erzeugen</summary><p>In früheren Kopien der einstellungen.ini im OneDrive (Einstellungen-Backups, Sicherungen, Versionsverlauf) steht der bisherige Key noch lesbar. Erzeuge bei LetterXpress einen neuen und trage ihn hier ein, dann ist der alte wertlos.</p></details>' : '');
 }
 // Key kam von einem anderen Geraet: offenes Einstellungsfeld nachziehen, sonst wuerde dort der alte wieder gespeichert
 function lxpKeyAngekommen(){
-  const el = document.getElementById('ini_BRIEF_APIKEY'), g = lxpGeheim(); if(!el || !g || document.activeElement === el) return;
+  const el = document.getElementById('ini_BRIEF_APIKEY'), g = geheim('lxp'); if(!el || !g || document.activeElement === el) return;
   el.value = g.key; if(betaIniBasis) betaIniBasis.BRIEF_APIKEY = g.key; lxpKeyHinweisZeigen();
 }
 function lxpKeyHinweisZeigen(){ const el = document.getElementById('lxpKeyHinweis'); if(el) el.innerHTML = lxpKeyHinweisHtml((iniCacheLaden() || {}).werte); }
@@ -14062,7 +14083,7 @@ async function msGraphDateiHochladen(token, pfad, inhalt, contentType){
   return antwort.json().catch(()=>null);
 }
 
-function iniCacheLaden(){ const c = LS.get(INI_CACHE_SCHLUESSEL, null); return c && c.werte && lxpGeheim() ? Object.assign({}, c, { werte: iniMitGeheim(c.werte) }) : c; }
+function iniCacheLaden(){ const c = LS.get(INI_CACHE_SCHLUESSEL, null); return c && c.werte && geheimAn() ? Object.assign({}, c, { werte: iniMitGeheim(c.werte) }) : c; }
 function iniCacheSpeichern(werte){ LS.set(INI_CACHE_SCHLUESSEL, {werte, geladenAm: Date.now()}); }
 
 // Laedt die ini und uebernimmt PRAXISADRESSE/REISE_BASIS_LUFTLINIE in die
@@ -14167,13 +14188,18 @@ async function iniAenderungenSchreibenJetzt(aenderungen, basisWerte, opt){
   const token = await msGraphTokenHolen();
   if(!token) throw new Error('Keine Microsoft-Anmeldung aktiv.');
   const frisch = await iniHerunterladen(token);
-  // mit App-Passwort: API-Key nie in die lesbare ini, sondern verschluesselt ablegen und abgleichen
-  const mitKey = lxpGeheimAn() && 'BRIEF_APIKEY' in aenderungen, keyAblegen = ()=>{ if(mitKey && lxpGeheimSetzen(aenderungen.BRIEF_APIKEY, true)) msGraphSyncSchreiben(); };
-  const keys = Object.keys(aenderungen).filter((k)=> !(mitKey && k === 'BRIEF_APIKEY'));
-  if(!keys.length){ keyAblegen(); return {geschrieben: mitKey ? 1 : 0}; }
+  // Guthabenkonto: liegt der gemeinsame Schluessel verschluesselt woanders und ist hier noch nicht angekommen, keinen anderen darueberschreiben
+  if('KONTO_SCHLUESSEL' in aenderungen && !geheim('konto') && geheimWoanders('konto', frisch.werte) && !(geheimAn() && opt && opt.vonHand)) return {abgebrochen:true};
+  // mit App-Passwort: API-Key und Kontoschluessel nie in die lesbare ini, sondern verschluesselt ablegen und abgleichen (in die ini nur der Vermerk)
+  const gIds = geheimAn() ? Object.keys(GEHEIM).filter((id)=> GEHEIM[id].feld in aenderungen) : [], gWerte = {};
+  if(gIds.length){ aenderungen = Object.assign({}, aenderungen);
+    gIds.forEach((id)=>{ const f = GEHEIM[id].feld; gWerte[id] = aenderungen[f]; delete aenderungen[f]; if(String(gWerte[id] || '').trim() && frisch.werte[f + '_ORT'] !== 'verschluesselt') aenderungen[f + '_ORT'] = 'verschluesselt'; }); }
+  const geheimAblegen = ()=>{ if(gIds.filter((id)=> geheimSetzen(id, gWerte[id], id === 'lxp' || (opt && opt.vonHand) ? 'hand' : 'auto')).length) msGraphSyncSchreiben(); };
+  const keys = Object.keys(aenderungen);
+  if(!keys.length){ geheimAblegen(); return {geschrieben: gIds.length}; }
   // Am PC zwischenzeitlich anders geaendert?
   const konflikte = keys.filter(k=>{
-    if(opt && opt.ohneRueckfrage) return false;
+    if((opt && opt.ohneRueckfrage) || /_ORT$/.test(k)) return false;
     const vorher = (basisWerte && k in basisWerte) ? basisWerte[k] : undefined;
     const jetzt = frisch.werte[k];
     return vorher !== jetzt && jetzt !== aenderungen[k];
@@ -14183,7 +14209,7 @@ async function iniAenderungenSchreibenJetzt(aenderungen, basisWerte, opt){
                        '\n\nTrotzdem mit den Werten aus der App überschreiben?', 'Überschreiben', 'Abbrechen');
     if(!ok) return {abgebrochen:true};
   }
-  keyAblegen();
+  geheimAblegen();
   // Sicherung des bisherigen Stands (seit dem automatischen Speichern
   // hoechstens alle 30 Minuten, sonst entstuende je Feld eine Sicherung)
   const letzteSicherung = Number(LS.get('ini_sicherung_am', 0)) || 0;
@@ -14192,7 +14218,7 @@ async function iniAenderungenSchreibenJetzt(aenderungen, basisWerte, opt){
     const d = new Date(), p2 = n=>String(n).padStart(2,'0');
     const stempel = d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'_'+p2(d.getHours())+'-'+p2(d.getMinutes())+'-'+p2(d.getSeconds());
     await msGraphOrdnerSicherstellen(token, MSGRAPH_PFAD_INI_BACKUPS);
-    await msGraphDateiHochladen(token, MSGRAPH_PFAD_INI_BACKUPS + '/einstellungen_' + stempel + '_vor_App.ini', lxpGeheim() ? cp1252Kodieren(iniOhneKey(frisch.zeilen).join('\r\n') + '\r\n') : frisch.buffer);   // Key nicht in weitere lesbare Kopien
+    await msGraphDateiHochladen(token, MSGRAPH_PFAD_INI_BACKUPS + '/einstellungen_' + stempel + '_vor_App.ini', geheimAn() ? cp1252Kodieren(iniOhneGeheim(frisch.zeilen, Object.keys(GEHEIM).filter((id)=> geheim(id))).join('\r\n') + '\r\n') : frisch.buffer);   // Schluessel nicht in weitere lesbare Kopien
   }
   // Zeilen ersetzen bzw. anhaengen -- alle anderen Zeilen bleiben byte-gleich
   const offen = new Set(keys);
@@ -26958,12 +26984,12 @@ function syncZusammenfuehren(entfernt){
 // vielen Stellen, die diese Listen schreiben.
 // ---------------------------------------------------------------------
 const SYNC_SAETZE = {
-  // LetterXpress-API-Key: nur in der verschluesselten Datei, nie in der Klartext-Datei (Geraete ohne App-Passwort)
+  // LetterXpress-API-Key und Kontoschluessel: nur in der verschluesselten Datei, nie in der Klartext-Datei (Geraete ohne App-Passwort)
   geheim: {
-    nur: ()=> lxpGeheimAn(),
-    pruefen: (x)=> x.id === 'lxp' && typeof x.key === 'string' && x.key.length <= 500 && typeof x.am === 'string' && (!x.alt || (Array.isArray(x.alt) && x.alt.every((h)=> typeof h === 'string'))),
-    laden: ()=>{ const g = lxpGeheim(); return g ? [Object.assign({ id: 'lxp' }, g)] : []; },
-    setzen: (a)=>{ const g = a.find((x)=> x.id === 'lxp'); if(!g) return; const { id, ...r } = g; LS.set(LXP_GEHEIM, r); try{ lxpKeyAngekommen(); }catch(_){} },
+    nur: ()=> geheimAn(), festeZeit: true,   // gilt immer der Zeitpunkt des Eintrags (auch beim ersten Abgleich), bei Gleichstand auf allen Geraeten derselbe
+    pruefen: (x)=> !!GEHEIM[x.id] && typeof x.key === 'string' && x.key.length <= 500 && typeof x.am === 'string' && (!x.alt || (Array.isArray(x.alt) && x.alt.every((h)=> typeof h === 'string'))),
+    laden: ()=> Object.keys(GEHEIM).map((id)=>{ const g = geheim(id); return g ? { id, key: g.key, am: g.am, ausIni: !!g.ausIni, alt: g.alt || [] } : null; }).filter(Boolean),
+    setzen: (a)=>{ a.forEach((x)=>{ if(GEHEIM[x.id]) LS.set(GEHEIM[x.id].ls, { key: x.key, am: x.am, ausIni: !!x.ausIni, alt: x.alt || [] }); }); try{ lxpKeyAngekommen(); }catch(_){} },
     zeit: (x)=> Date.parse(x.am || '') || 0
   },
   // Bestatter-Liste (in den Einstellungen bearbeitbar)
@@ -27044,9 +27070,9 @@ function syncSaetzeZusammenfuehren(entfernt){
     const neuLokal = new Set();
     const tAend = (x)=> Math.min(jetzt, (def.zeit && def.zeit(x)) || jetzt);
     lokal.forEach(x=>{ const id = String(x.id), h = syncHash(x); ids.add(id);
-      if(!m[id]){ m[id] = { h, t: erst ? 1 : tAend(x) }; if(!erst) neuLokal.add(id); }
+      if(!m[id]){ m[id] = { h, t: erst && !def.festeZeit ? 1 : tAend(x) }; if(!erst) neuLokal.add(id); }
       else if(m[id].h !== h){ m[id] = { h, t: tAend(x) }; neuLokal.add(id); } });
-    Object.keys(m).forEach(id=>{ if(!ids.has(id)){ w[id] = Math.min(jetzt, (def.wegZeit && def.wegZeit()) || jetzt); delete m[id]; } });
+    Object.keys(m).forEach(id=>{ if(!ids.has(id)){ if(!def.festeZeit) w[id] = Math.min(jetzt, (def.wegZeit && def.wegZeit()) || jetzt); delete m[id]; } });   // Schluessel (festeZeit): fehlt einer hier, ist er nicht geloescht, sondern kommt aus der Datei zurueck
     const rW = syncWegPruefen(syncObjekt(rS[k]) ? rS[k].geloescht : null);
     Object.keys(rW).forEach(id=>{ if(!w[id] || rW[id] > w[id]) w[id] = rW[id]; });
     Object.keys(w).forEach(id=>{ if(w[id] < grenze) delete w[id]; });
@@ -27057,7 +27083,7 @@ function syncSaetzeZusammenfuehren(entfernt){
       if(!syncObjekt(r) || r.id == null || (typeof r.id !== 'string' && typeof r.id !== 'number')) return;
       if(def.pruefen && !def.pruefen(r)) return;
       const { _t, ...x } = r, id = String(x.id), t = Number(_t) || 0, da = map.get(id);
-      if(!da || t > da.t){ map.set(id, { x, t, lokal: false, ersetzt: !!da });
+      if(!da || t > da.t || (def.festeZeit && t === da.t && syncHash(x) > syncHash(da.x))){ map.set(id, { x, t, lokal: false, ersetzt: !!da });
         // lokaler Stand vom anderen Geraet ersetzt -> Hinweis
         if(da && def.ersetzt && syncHash(da.x) !== syncHash(x)){ const { id: _i, ...a } = da.x, { id: _j, ...nn } = x; def.ersetzt(a, nn); } }
     });
@@ -27259,7 +27285,7 @@ async function faelleAbgleichen(schreiben){
     try{
       const token = await msGraphTokenHolen(); if(!token) return false;
       if(schreiben && typeof rechnungsnummernVorSyncVergeben === 'function'){ try{ await rechnungsnummernVorSyncVergeben(); }catch(_){} }
-      if(lxpGeheimAn() && !lxpIniGesehen){ try{ await iniHerunterladen(token); }catch(_){} }   // einmal je Sitzung: steht der LetterXpress-Key noch lesbar in der ini?
+      if(geheimAn() && !iniGesehen){ try{ await iniHerunterladen(token); }catch(_){} }   // einmal je Sitzung: steht noch ein Schluessel lesbar in der ini?
       let oben = null;   // Stand, der jetzt sicher im OneDrive liegt
       for(let versuch = 0; versuch < 3; versuch++){
         const { etag, daten, klartextDa } = await syncDateiLesen(token);
@@ -27281,7 +27307,7 @@ async function faelleAbgleichen(schreiben){
         if(r.ok && klartextDa) await syncKlartextLoeschen(token);
         break;
       }
-      if(oben){ try{ await lxpIniLeeren(token, oben); }catch(e){ console.warn('LetterXpress-Key aus der ini entfernen', e); } }
+      if(oben){ try{ await iniGeheimLeeren(token, oben); }catch(e){ console.warn('Schlüssel aus der ini entfernen', e); } }
       syncZuletzt = Date.now();
     }catch(e){
       // anderer Schluessel bzw. Abgleich pausiert: einmal je Sitzung deutlich melden
@@ -27384,7 +27410,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v774';
+const APP_VERSION = 'v775';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
@@ -28961,18 +28987,20 @@ function ansichtKontoPro(){
 // erzeugt einen zufaelligen Kontoschluessel (verschluesselt im Tresor, mit in der Sicherungsdatei); der Server
 // kennt nur dessen Hash. Aufladen ueber Stripe (Karte, SEPA, PayPal, Apple/Google Pay). Wer eigene
 // LetterXpress-Zugangsdaten eingetragen hat, verschickt weiter darueber.
-// Wunsch 02.12.2026: ein Konto fuer alle Geraete -- der Schluessel liegt (wie die LetterXpress-Zugangsdaten) in der einstellungen.ini
+// Wunsch 02.12.2026: ein Konto fuer alle Geraete -- der gemeinsame Schluessel liegt in der einstellungen.ini, mit App-Passwort seit 01.01.2027
+// verschluesselt in der Abgleichsdatei (siehe GEHEIM); kontoSchluesselIni liefert ihn in beiden Faellen
 const KONTO_SCHLUESSEL_RE = /^[A-Za-z0-9_-]{32,128}$/;
 function kontoSchluesselIni(){ const v = String((((typeof iniCacheLaden === 'function' && iniCacheLaden()) || {}).werte || {}).KONTO_SCHLUESSEL || '').trim(); return KONTO_SCHLUESSEL_RE.test(v) ? v : ''; }
-async function kontoSchluesselInIni(t){
+async function kontoSchluesselInIni(t, vonHand){
   try{ if(!KONTO_SCHLUESSEL_RE.test(t) || kontoSchluesselIni() === t || window.DEMO_MODUS) return false;
-    const r = await iniAenderungenSchreiben({ KONTO_SCHLUESSEL: t }, (iniCacheLaden() || {}).werte || {}, { ohneRueckfrage: true }); return !(r && r.abgebrochen); }catch(_){ return false; }
+    const r = await iniAenderungenSchreiben({ KONTO_SCHLUESSEL: t }, (iniCacheLaden() || {}).werte || {}, { ohneRueckfrage: true, vonHand: !!vonHand }); return !(r && r.abgebrochen); }catch(_){ return false; }
 }
 function kontoSchluesselAltMerken(t){ if(!t) return; const a = LS.get('konto_schluessel_alt', []) || []; if(!a.includes(t)){ a.push(t); LS.set('konto_schluessel_alt', a.slice(-10)); } }
 function kontoSchluessel(neu){
   let t = String(LS.get('konto_schluessel', '') || '');
   if(!t){ const ini = kontoSchluesselIni(); if(ini){ t = ini; LS.set('konto_schluessel', t); } }
   if(!t && neu){
+    if(geheimWoanders('konto', (iniCacheLaden() || {}).werte)) throw Object.assign(new Error(kontoFehltText()), { kontoWoanders: true });   // es gibt schon ein Konto: kein zweites anlegen
     const b = crypto.getRandomValues(new Uint8Array(32));
     t = btoa(String.fromCharCode.apply(null, b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     LS.set('konto_schluessel', t);
@@ -28985,6 +29013,7 @@ function kontoSchluessel(neu){
 async function kontoIniFrisch(){
   try{ if(window.DEMO_MODUS || typeof msGraphStatus === 'undefined' || msGraphStatus !== 'angemeldet') return false;
     const token = await msGraphTokenHolen(); if(!token) return false;
+    if(geheimAn()){ const v = syncZuletzt; await faelleAbgleichen(false); if(syncZuletzt === v) return false; }   // mit App-Passwort steht der Schluessel in der Abgleichsdatei
     const f = await iniHerunterladen(token); if(f && f.werte){ iniCacheSpeichern(f.werte); return true; } }catch(_){}
   return false;
 }
@@ -29003,7 +29032,7 @@ async function kontoGeraeteAbgleich(s){
       [{ label: 'Später', akt: 'nein' }, { label: 'Konto der anderen Geräte', akt: 'ini' }, { label: 'Dieses Konto', akt: 'lok', primaer: true }]);
     betaOverlay.schliessen();
     if(akt === 'ini'){ kontoSchluesselAltMerken(lok); LS.set('konto_schluessel', ini); return true; }
-    if(akt === 'lok'){ kontoSchluesselAltMerken(ini); await kontoSchluesselInIni(lok); appToastAnzeigen('Dieses Konto gilt jetzt auf allen Geräten.', 2500); }
+    if(akt === 'lok'){ kontoSchluesselAltMerken(ini); await kontoSchluesselInIni(lok, true); appToastAnzeigen('Dieses Konto gilt jetzt auf allen Geräten.', 2500); }
     return false;
   }catch(_){ return false; }
 }
@@ -29164,11 +29193,12 @@ function kontoGesperrtMelden(){
 }
 async function kontoAnfrage(aktion, daten){
   if(istDemo() && !window.__demoKontoTest) throw new Error('In der Demo werden keine echten Briefe verschickt und nichts gebucht.');
-  const w = ((iniCacheLaden() || {}).werte) || {};
+  if(geheimAn() && !LS.get('konto_schluessel', '') && !kontoSchluesselIni()) await kontoIniFrisch();   // erst nach dem Konto der anderen Geraete sehen, bevor eines angelegt wird
+  const w = ((iniCacheLaden() || {}).werte) || {}, token = kontoSchluessel(true);
   let r;
   try{
     r = await fetch(lxpBasisUrl(w) + '/konto/' + aktion, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(lxpMitZugang(Object.assign({ token: kontoSchluessel(true), app: APP_VERSION }, daten || {}), w)) });
+      body: JSON.stringify(lxpMitZugang(Object.assign({ token, app: APP_VERSION }, daten || {}), w)) });
   }catch(e){ throw new Error('Keine Verbindung (' + ((e && e.message) || e) + ').'); }
   const j = await r.json().catch(()=> null);
   if(!r.ok){ if(j && j.gesperrt) try{ kontoGesperrtMelden(); }catch(_){} if(j && j.entzogen) try{ nurLesenSetzen(true); }catch(_){} throw new Error((j && j.message) || ('Fehler ' + r.status)); }
@@ -29277,7 +29307,7 @@ async function ansichtKontoEcht(opt){
     app.classList.remove('kt-frisch');
     if(app.dataset.konto !== merk) return;
     if(document.querySelector('.kt-gut:not(.kt-skel-karte)')){ appToastAnzeigen('Konto gerade nicht erreichbar – angezeigt ist der letzte Stand.', 3500); return; }
-    app.innerHTML = '<div class="kt-k"><div class="kt-t">Guthaben für Briefversand</div><p class="kt-h">Das Konto ist gerade nicht erreichbar: ' + htmlEsc(e.message) + '</p><div class="kt-knr"><button type="button" class="kt-w" id="ktNochmal">Erneut versuchen</button></div></div>';
+    app.innerHTML = '<div class="kt-k"><div class="kt-t">Guthaben für Briefversand</div><p class="kt-h">' + (e.kontoWoanders ? '' : 'Das Konto ist gerade nicht erreichbar: ') + htmlEsc(e.message) + '</p><div class="kt-knr"><button type="button" class="kt-w" id="ktNochmal">Erneut versuchen</button></div></div>';
     document.getElementById('ktNochmal').onclick = ()=> ansichtKontoEcht(opt);
     return;
   }
@@ -29558,7 +29588,7 @@ function ansichtKontoAuto(s){
   zeichnen(); window.scrollTo(0, 0);
 }
 async function kontoSchluesselZeigen(){
-  const t = kontoSchluessel(true);
+  let t; try{ t = kontoSchluessel(true); }catch(e){ betaOverlay.meldung(e.message); return; }
   const akt = await betaOverlay.ergebnis('Kontoschlüssel',
     'Wer diesen Schlüssel hat, kann mit deinem Guthaben Briefe verschicken. Nur auf deinen eigenen Geräten eingeben, nicht weitergeben.' +
     '<p class="kt-schl-text">' + htmlEsc(t) + '</p>',
@@ -29577,7 +29607,7 @@ async function kontoSchluesselEingeben(s){
   if(akt !== 'ja') return;
   if(!/^[A-Za-z0-9_-]{32,128}$/.test(ein)){ appToastAnzeigen('Das ist kein gültiger Kontoschlüssel.', 3000); return; }
   kontoSchluesselAltMerken(String(LS.get('konto_schluessel', '') || ''));
-  LS.set('konto_schluessel', ein); kontoSchluesselInIni(ein);
+  LS.set('konto_schluessel', ein); kontoSchluesselInIni(ein, true);
   appToastAnzeigen('Schlüssel übernommen.', 2000);
   ansichtKontoEcht();
 }
