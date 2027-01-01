@@ -12,7 +12,7 @@
 //
 // Bei JEDER Veröffentlichung: CACHE_NAME erhöhen und danach „node werkzeuge/sw_dateien.js“ ausführen (trägt die
 // Prüfsummen ein; tests/statisch.js prüft das). Neue Dateien der App hier in DATEIEN aufnehmen.
-const CACHE_NAME = 'rechnungserfassung-v771';
+const CACHE_NAME = 'rechnungserfassung-v772';
 const CACHE_PRAEFIX = CACHE_NAME.replace(/\d+$/, '');   // alle Versionen dieser App: gleicher Anfang, andere Nummer
 // Pflicht-Update (Wunsch 03.12.2026): Nummer (aus CACHE_NAME) der letzten Veröffentlichung, ohne die nicht weitergearbeitet
 // werden darf -- z. B. neuer Orientierungswert, neue Wegepauschalen, geänderter EBM-/GOÄ-Katalog oder GOÄ-Punktwert.
@@ -25,7 +25,7 @@ const PFLICHT_GRUND = 'Das Wegegeld bei Nacht wird jetzt richtig berechnet (20 b
 const VERSION_NR = Number((CACHE_NAME.match(/\d+$/) || [0])[0]);
 const DATEIEN = {
 // >>> DATEIEN (Prüfsummen erzeugt von werkzeuge/sw_dateien.js – nicht von Hand ändern)
-  './Rechnungserfassung_Mobil.html': 'rMdzJpVb2Q21K0lY8Dmf12mMjNicJSMwdvQ8Yte3bME=',
+  './Rechnungserfassung_Mobil.html': '17U2v6cg2ukPi2r20fkT3iLGQ6tlRwmZSGLfUZ9BxA8=',
   './manifest.json': 'skI09QE6Jqh8wExuuXhN1Vz15ZwUgal71TWmUp1mqlI=',
   './': '5qS5SiWGqv7Q3X4vxXycNartxUvPx4swuJsc0mTFh+U=',
   './lib/msal/msal-browser.min.js': 'ed29shqACCY5dE5sUU1KTF91n0KHDceUrU9vvl1FfCA=',
@@ -38,8 +38,7 @@ const DATEIEN = {
   './lib/maplibre/maplibre-gl.css': 'qQeYoZUwF3kOWQ9+G9Nf8QOopCY5cstHKQt4rfhvjCA=',
   './lib/qrcode/qrcode.js': 'eeyG+ChWAFsciHkFz8z8++w4Icphx/1alS+qX3ePeRw=',
   './lib/banken.js': 'aelbdgzHW95ninFz0qckXpUyKKierKworLTb6UMXQLU=',
-  './icd_katalog.js': 'FsOUaVmlU67By2PwKv8inbjI169q0piRZEjdjfvqTxU=',
-  './nfp_karte_kvbw.jpg': '0BEX1W+mT93S49MA8AsXmlXEi3khZUDMMCBob2halSw=',
+  './icd_katalog.js': 'aTvAoUHSqh/V0xhYM5rVgmi5RrylzzqXwpBHEA993YY=',
   './goae_katalog.js': 'PBRzBt+w0+yrlw41MiREsySChdWuAt4joNqNbOSrp74=',
   './icon-192-maskable.png': '+V9SQekfCk4zFYjCa9UscFKadjLnoCOc4rDNgCA2LH4=',
   './icon-512-maskable.png': 'MzpydXDHTa3C59Ql+Z6ttsgOC2j/pI0zPtmd8Y9TPVM=',

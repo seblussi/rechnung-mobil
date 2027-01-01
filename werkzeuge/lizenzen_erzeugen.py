@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 # Erzeugt lib/LIZENZEN.txt (Open-Source-Lizenzen und Datenquellen) fuer rechnung-mobil bzw. rechnung-app.
+import sys as _s
+if '--neu' not in _s.argv: _s.exit('lib/LIZENZEN.txt wird seit 01.01.2027 von Hand gepflegt (ICD-10-GM, EBM, GOÄ, Android). Neu erzeugen wuerde das loeschen; nur mit --neu.')
+
 import sys, os
 repo = sys.argv[1]; launch = repo.rstrip('/').endswith('rechnung-app')
 lib = os.path.join(repo, 'lib')

@@ -1,6 +1,6 @@
 // Wunsch 20.12.2026: Restguthaben und Abo-Rest erstatten (Weiterleitung, ohne echtes Geld: Stripe/PayPal nachgebildet)
 const path = require('path'), crypto = require('crypto');
-const { erstelleKern } = require(path.join(__dirname, '..', 'azure', 'funktion', 'src', 'kern.js'));
+const { erstelleKern } = require('./kern');
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 function speicher(){
   const t = new Map(), k = (a, b)=> a + '|' + b;

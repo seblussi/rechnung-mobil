@@ -1,6 +1,6 @@
 // Wunsch 20.12.2026: Server-Code per Knopf einspielen, Bibliotheks-Update vorbereiten (GitHub-Abläufe, hier nachgebildet)
 const path = require('path');
-const { erstelleKern } = require(path.join(__dirname, '..', 'azure', 'funktion', 'src', 'kern.js'));
+const { erstelleKern } = require('./kern');
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 function speicher(){
   const t = new Map(), k = (a, b)=> a + '|' + b;

@@ -38,6 +38,7 @@ function server(){
   let gesamt = 0, fehl = 0; const t0 = Date.now();
   for(const n of dateien){
     console.log('\n== ' + n);
+    if(require('./kern').fehlt && /require\('\.\/kern'\)/.test(fs.readFileSync(path.join(__dirname, n), 'utf8'))){ console.log('  --     übersprungen: Server-Code liegt im privaten Repo rechnung-app'); continue; }
     const pr = (name, ok, info)=>{
       gesamt++; if(!ok) fehl++;
       const zusatz = info !== undefined && (!ok || process.env.AUSFUEHRLICH) ? '  -> ' + (typeof info === 'string' ? info : JSON.stringify(info)).slice(0, 600) : '';

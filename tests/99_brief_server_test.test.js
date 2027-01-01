@@ -1,7 +1,7 @@
 // Wunsch 28.12.2026: „Echt verschicken“ wird mit Grund abgelehnt, solange der Server auf Test steht (LXP_MODUS=test) – bis dahin ging still ein Testbrief raus
 const path = require('path'), crypto = require('crypto');
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
-const { erstelleKern } = require(path.join(__dirname, '..', 'azure', 'funktion', 'src', 'kern.js'));
+const { erstelleKern } = require('./kern');
 module.exports = async ({ browser, basis, pr })=>{
   const tab = new Map(), herkunft = new URL(basis).origin, lxp = [];
   const speicher = { async anlegen(e){ const k = e.partitionKey + '|' + e.rowKey; if(tab.has(k)) return false; tab.set(k, { ...e }); return true; }, async partition(pk){ return [...tab.values()].filter((e)=> e.partitionKey === pk).map((e)=> ({ ...e })); }, async alle(){ return [...tab.values()].map((e)=> ({ ...e })); }, async ersetzen(e){ tab.set(e.partitionKey + '|' + e.rowKey, { ...e }); },

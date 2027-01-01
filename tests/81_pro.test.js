@@ -2,7 +2,7 @@
 // Basisversion); Plakette PRO/BASIS, gesperrte Funktionen mit Hinweis. Echter Server-Kern im Testlauf (Aufbau wie 60_konto_echt).
 const path = require('path'), crypto = require('crypto');
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
-const { erstelleKern } = require(path.join(__dirname, '..', 'azure', 'funktion', 'src', 'kern.js'));
+const { erstelleKern } = require('./kern');
 module.exports = async ({ browser, basis, pr })=>{
   const B = process.env.BILDER;
   const herkunft = new URL(basis).origin;

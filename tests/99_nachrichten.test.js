@@ -1,7 +1,7 @@
 // Wunsch 24.12.2026: Rückmeldung als Nachricht in der App, Antworten in der Konsole (Reiter Nachrichten; geprüft im Launch-Repo). Echter Server-Kern im Testlauf.
 const path = require('path'), crypto = require('crypto');
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
-const { erstelleKern } = require(path.join(__dirname, '..', 'azure', 'funktion', 'src', 'kern.js'));
+const { erstelleKern } = require('./kern');
 module.exports = async ({ browser, basis, pr })=>{
   const Z = process.env.ZIEL, tab = new Map(), herkunft = new URL(basis).origin; let zeit = Date.now(), aus = false; const push = [];
   const speicher = { async anlegen(e){ const k = e.partitionKey + '|' + e.rowKey; if(tab.has(k)) return false; tab.set(k, { ...e }); return true; }, async partition(pk){ return [...tab.values()].filter((e)=> e.partitionKey === pk).map((e)=> ({ ...e })); }, async alle(){ return [...tab.values()].map((e)=> ({ ...e })); },

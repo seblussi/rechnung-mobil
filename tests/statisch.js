@@ -66,8 +66,11 @@ pr('alle von der Seite geladenen Skripte und Stile stehen in der Dateiliste des 
   pr('Pflicht-Update: PFLICHT_AB gesetzt, nicht größer als die eigene Nummer, bei Pflicht mit Grund', Number.isInteger(ab) && ab <= nr && (ab === 0 || !!grund), { ab, nr, grund }); }
 pr('Service Worker duldet keine fehlenden Dateien und schaltet nicht ungefragt um', !/\.catch\(\(\) => null\)/.test(sw) && /if\(!self\.registration\.active\) await self\.skipWaiting\(\)/.test(sw));
 
-{ const app = (html.match(/const AZURE_SKRIPT_STAND = (\d+);/) || [])[1], sk = (lies('azure/einrichten-konto.sh').match(/EINRICHTUNG_STAND=(\d+)/) || [])[1], ks = crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'azure', 'einrichten-konto.sh'))).digest('hex');
-  pr('Konto-Skript: Stand und Prüfsumme passen zur App', !!app && app === sk && html.includes("const EINR_KONTO_SHA256 = '" + ks + "';"), { app, sk }); }
+// 01.01.2027: Server-Code nur im privaten Repo -- er darf hier nicht wieder auftauchen; liegt rechnung-app daneben, müssen die Stände passen
+pr('kein Server-Code im öffentlichen Repo', !['azure/funktion', 'azure/einrichten-konto.sh', '.github/workflows/weiterleitung.yml'].some((f)=> fs.existsSync(path.join(W, f))));
+{ const L = path.join(W, '..', 'rechnung-app', 'Rechnungserfassung_Mobil.html'); if(fs.existsSync(L) && process.env.NUR_ALPHA !== '1'){ const l = fs.readFileSync(L, 'utf8'), w = (q, re)=> (q.match(re) || [])[1];
+  const a = [w(html, /const AZURE_CODE_STAND = '(\w+)'/), w(html, /const AZURE_SKRIPT_STAND = (\d+);/), w(html, /const EINR_KONTO_SHA256 = '(\w+)'/)], b = [w(l, /const AZURE_CODE_STAND = '(\w+)'/), w(l, /const AZURE_SKRIPT_STAND = (\d+);/), w(l, /const EINR_AZURE_SHA256 = '(\w+)'/)];
+  pr('Azure-Stände passen zu rechnung-app – bei Fehler: node werkzeuge/azure_skript.js', a.join() === b.join(), { a, b }); } }
 
 // Sicherheitsbericht Architektur 6: Patienten-/Nutzerdaten nie ungeschützt ins HTML. (1) Die Hilfsvorlage html`…`
 // maskiert selbst; (2) keine neue Stelle, die Name, Adresse, Geburtsdatum usw. ohne htmlEsc/html`…` in HTML einsetzt.
