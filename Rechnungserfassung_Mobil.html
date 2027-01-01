@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-Y+sSlmOMn43BimAQ1q+8XljNUnpaOJ2CsNkL34b6h4I=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-G+cKpc8E5LmOLBmxpS8XqcpQUiFK6AkgSuwpQfL3EBY=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -25316,15 +25316,17 @@ async function vkAedSchnell(g, km){
   vkAedAlleNeu();
   return liste;
 }
-// Fusswege zu den naechsten AEDs vorab (App-Start, alle paar Minuten), damit der AED-Knopf sofort die Route zeigt.
-// Nur mit bereits erteiltem Standort-Recht (keine Rueckfrage im Hintergrund).
-let vkAedVorab = null, vkAedVorabLaeuft = false;
+// AED-Standorte der Umgebung vorab laden (App-Start, alle paar Minuten; OpenStreetMap, kostenlos). Wunsch 01.01.2027: Fusswege NICHT mehr vorab --
+// das waren je Start und alle 10 min drei Azure-Routen, ohne dass jemand den AED-Knopf drueckte. Nur mit bereits erteiltem Standort-Recht.
+let vkAedVorab = null, vkAedVorabLaeuft = false, vkAedLetzter = null;   // vkAedLetzter: zuletzt berechneter Fussweg (gleicher Ort = keine neue Abfrage)
+// Kuerzester Fussweg unter den 3 naechsten. Ein Fussweg ist nie kuerzer als die Luftlinie: weitere AEDs nur abfragen, wenn sie noch gewinnen koennen
 async function vkAedFussKandidaten(s, liste){
-  const kand = liste.filter(a=> a.luft <= 2500).slice(0, 3);
-  if(!kand.length) return null;
-  const wege = await Promise.all(kand.map(a=> Promise.race([vkFussweg(s, a), new Promise(r=> setTimeout(()=> r(null), 8000))])));
-  let best = null;
-  kand.forEach((a, i)=>{ const w = wege[i], wert = w ? w.minuten : a.luft / 70; if(!best || wert < best.wert) best = { wert, a, w }; });
+  const kand = liste.filter(a=> a.luft <= 2500).slice(0, 3); if(!kand.length) return null;
+  const weg = (a)=> Promise.race([vkFussweg(s, a), new Promise(r=> setTimeout(()=> r(null), 8000))]), wert = (a, w)=> w ? w.meter : a.luft * 1.3;
+  const w0 = await weg(kand[0]); let best = { a: kand[0], w: w0, wert: wert(kand[0], w0) };
+  const rest = w0 ? kand.slice(1).filter((a)=> a.luft < best.wert) : [], wege = await Promise.all(rest.map(weg));   // kein Netz: nicht noch zweimal warten
+  rest.forEach((a, i)=>{ const x = wert(a, wege[i]); if(wege[i] && x < best.wert) best = { a, w: wege[i], wert: x }; });
+  if(best.w) vkAedLetzter = { s, am: Date.now(), best };
   return best;
 }
 async function vkAedVorabRechnen(){
@@ -25338,10 +25340,9 @@ async function vkAedVorabRechnen(){
     const s = { lat: p.coords.latitude, lon: p.coords.longitude };
     if(vkAedVorab && kmLuftlinieEinfach(vkAedVorab.s, s) < 0.075 && Date.now() - vkAedVorab.am < 10 * 60000) return;
     await vkAedVorladen(s);
-    let g = await vkAedGespeichert(s);
-    if(!g.liste.some(a=> a.luft <= 2500) && !g.frisch){ await vkAedSchnell(s); g = await vkAedGespeichert(s); }
-    const best = await vkAedFussKandidaten(s, g.liste);
-    vkAedVorab = { s, am: Date.now(), best };
+    const g = await vkAedGespeichert(s);
+    if(!g.liste.some(a=> a.luft <= 2500) && !g.frisch)await vkAedSchnell(s);
+    vkAedVorab = { s, am: Date.now() };
   }catch(_){} finally{ vkAedVorabLaeuft = false; }
 }
 setTimeout(vkAedVorabRechnen, 4000);
@@ -25691,8 +25692,8 @@ function vektorKarteOverlay(d, text, opt){
           '<div class="vk-navi-knoepfe"><button type="button" class="vk-navi vk-navi-app" data-lat="' + a.lat.toFixed(6) + '" data-lon="' + a.lon.toFixed(6) + '" data-art="fuss" data-name="AED">Route anzeigen</button>' +
           '<a class="vk-navi vk-navi-g" href="' + gUrl + '" target="_blank" rel="noopener">Google Maps</a></div></div>';
       };
-      // 0) im Hintergrund schon fuer diesen Standort berechnet (App-Start / alle 4 min): sofort mit Fussweg
-      const vb = vkAedVorab;
+      // 0) fuer diesen Ort eben erst berechnet: sofort mit Fussweg, ohne neue Abfrage
+      const vb = vkAedLetzter;
       if(vb && vb.best && kmLuftlinieEinfach(vb.s, s) < 0.075 && Date.now() - vb.am < 15 * 60000){
         const a = Object.assign({}, vb.best.a, { luft: kmLuftlinieEinfach(s, vb.best.a) * 1000 });
         zeigen(a, vb.best.w, vb.best.w ? '' : 'Fußweg nicht verfügbar – gerade Linie.'); return;
@@ -27466,7 +27467,7 @@ function linkOeffnen(u){
   if(w){ try{ w.opener = null; }catch(_){} }
   return w;
 }
-const APP_VERSION = 'v770';
+const APP_VERSION = 'v771';
 // Versionsnummer winzig und hochkant am rechten Rand der Kopfzeile (fuer Screenshots: welche Version laeuft?)
 (function(){
   const setzen = ()=>{
