@@ -4,7 +4,7 @@ const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
   await p.addInitScript(()=>{ const alt = window.matchMedia.bind(window); window.matchMedia = (q)=> /pointer: coarse/.test(q) ? { matches: true, addEventListener(){}, addListener(){}, removeEventListener(){} } : alt(q); });
-  await oeffnen(p, basis); await appLaeuft(p);
+  await oeffnen(p, basis); await appLaeuft(p); await p.evaluate(()=>{ demoDienstAn = 'aus'; LS.set('seitenhilfe', false); });   // ohne Beispielrechnungen des laufenden Dienstes und ohne Einfuehrung
   const Z = process.env.ZIEL, bild = (n)=> Z ? p.screenshot({ path: Z + '/' + n + '.png' }) : null, warte = (ms)=> p.waitForTimeout(ms);
   await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); LS.set('live_dienst', null); window.gkvStartGeoHolen = async ()=> null; window.gkvLuftlinie = async ()=> ({ fehler: 'aus' }); window.dienstZuordnungKlaeren = async ()=> ''; });
   // --- Datumsfeld

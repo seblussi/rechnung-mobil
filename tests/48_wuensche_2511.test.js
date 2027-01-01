@@ -5,7 +5,7 @@ module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true });
   await p.setViewportSize({ width: 412, height: 800 });
   await p.exposeFunction('__bild', async (n)=>{ if(process.env.BILDER) await p.screenshot({ path: process.env.BILDER + '/' + n + '.png' }); });
-  await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p);
+  await oeffnen(p, basis); if(appLaeuft) await appLaeuft(p); await p.evaluate(()=>{ demoDienstAn = 'aus'; LS.set('seitenhilfe', false); });   // ohne Beispielrechnungen des laufenden Dienstes und ohne Einfuehrung
   await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); });
 
   // 1. Scrollen: Element unter der klebenden Kopfzeile

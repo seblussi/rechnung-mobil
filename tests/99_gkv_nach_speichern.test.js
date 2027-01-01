@@ -2,7 +2,7 @@
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const p = await geraet(browser, basis, { demo: true }); await p.setViewportSize({ width: 412, height: 915 });
-  await oeffnen(p, basis); await appLaeuft(p);
+  await oeffnen(p, basis); await appLaeuft(p); await p.evaluate(()=>{ demoDienstAn = 'aus'; LS.set('seitenhilfe', false); });   // ohne Beispielrechnungen des laufenden Dienstes und ohne Einfuehrung
   await p.evaluate(()=>{ const b = [...document.querySelectorAll('.beta-overlay.aktiv button')].find((x)=> /Nein, danke/.test(x.textContent)); if(b) b.click(); LS.set('live_dienst', null);
     LS.set('gkv_faelle', gkvFaelleLaden().filter((x)=> !x.sammel).slice(-20));
     window.fahrtenbuchEintragen = async ()=> ({ zeile: 42, blatt: 'Dez' }); window.dienstZuordnungKlaeren = async ()=> ''; window.gkvLuftlinie = async ()=> ({ fehler: 'aus' }); msGraphStatus = 'angemeldet'; });

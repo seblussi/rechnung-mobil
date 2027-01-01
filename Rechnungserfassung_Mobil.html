@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-VFKbh5qYLujSmR6XrPwqEs6+I+rJHETJVl5o0FHnkJQ=' 'sha256-QpkuaGwEXOPPC1zyvEAn1gvkLBWAeBoNANjDCSPwnw0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-FC5VXrgy6b8WI35eBMo1e/L0pwEhOhdHbtyYkgj0j60=' 'sha256-KkGsHIHkV6F7qWhaUxDTsvJZojs5pTtYojXrul9mAHk=' 'sha256-qaZqgeBTiykQeZogC/C9mgCulnJmEuUu7l7rFb4Kvy0=' 'sha256-f9USzlPAdgbxynacgIq3xkA9dovp8i8YMjMVGjxHUTQ=' 'sha256-2o5U0PWXsxBBSvBKd0PVDNZRHMre7ps+LO+6gya6dyA=' 'sha256-D8RsMPcg6o7Asmr7rm3ReN1GivYGwbUyQtqXusIPjks=' 'sha256-jG4cTbhqwLPeE8tyFqZuqaEvLBSfBJIwHy23Sztplmg=' 'sha256-djRLgvVlkjsqDuNN82erHq+vFE7zj+dFh+W/AWfWsqk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://tiles.openfreemap.org; font-src 'self' data:; connect-src 'self' blob: data: https://api.osv.dev https://registry.npmjs.org https://api.github.com https://graph.microsoft.com https://login.microsoftonline.com https://login.live.com https://*.microsoftpersonalcontent.com https://*.1drv.com https://*.livefilestore.com https://*.svc.ms https://nominatim.openstreetmap.org https://router.project-osrm.org https://routing.openstreetmap.de https://overpass-api.de https://overpass.kumi.systems https://overpass.private.coffee https://tiles.openfreemap.org https://tile.openstreetmap.org https://seblussi.github.io https://lxp-weiterleitung-19p.azurewebsites.net https://lxp-weiterleitung-sergej-hzckh2ctb3b7ade5.germanywestcentral-01.azurewebsites.net; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
 <script>
 /* Clickjacking-Schutz: steckt die App in einem fremden Rahmen (andere Herkunft), zeigt sie sich leer an.
    Gleiche Herkunft (z. B. stilles Microsoft-Token-Erneuern per unsichtbarem Rahmen) bleibt erlaubt. */
@@ -6550,7 +6550,9 @@ function normalisiereDatum(eingabe){
   // "12.12" o.ä. (nur Tag.Monat, kein Jahr angegeben) -> aktuelles Jahr
   // annehmen, statt die Eingabe komplett abzulehnen.
   if(/^\d{1,2}\.\d{1,2}\.?$/.test(e)){
-    e = e.replace(/\.$/,'') + '.' + new Date().getFullYear();
+    const jetzt = new Date(), tm = e.replace(/\.$/,'').split('.');
+    // Jahreswechsel (01.01.2027): laege der Tag mehr als ein halbes Jahr in der Zukunft, ist das Vorjahr gemeint (im Januar „27.12“)
+    e = tm.join('.') + '.' + (jetzt.getFullYear() - (new Date(jetzt.getFullYear(), +tm[1] - 1, +tm[0]) - jetzt > 183 * 864e5 ? 1 : 0));
   }
   const teile = e.split('.');
   if(teile.length !== 3) return '';
@@ -12700,13 +12702,14 @@ let demoOffenFertig = false, demoBau = null, demoBauToken = '', demoDienstAn = f
 async function demoDienstRechnungen(token){
   const ziel = betaZiel(); let kontext = null;
   for(const art of ['ls', 'pt']) for(const f of ladeFaelle(art)){
-    if(!(f.hochgeladen && f.hochgeladen.demo)) continue;
+    if(!f.demoDienst || f.hochgeladen || f.rechnungsnummer) continue;
     try{
       if(!kontext) kontext = { token, arzt: (await arztdatenLaden()).arzt, ziel, vorlagen: {} };
-      const fall = { ...f, art, idx: betaFallIndex(art, f.zeitstempel) }; delete fall.hochgeladen;
+      const fall = { ...f, art, idx: betaFallIndex(art, f.zeitstempel) };
       const e = await betaRechnungErstellen(fall, ()=>{}, async ()=> true, kontext);
-      betaFallAendern(art, f.zeitstempel, (x)=>{ x.hochgeladen = { renu: e.renu, ziel: betaZielKey(ziel), am: new Date().toISOString() }; x.bezug = { renu: e.renu }; x.rechnungsnummer = e.renu; });
-      if(typeof fahrtenbuchAusRechnung === 'function') await fahrtenbuchAusRechnung(fall, e, ()=>{});
+      betaFallAendern(art, f.zeitstempel, (x)=>{ x.hochgeladen = { renu: e.renu, ziel: betaZielKey(ziel), am: new Date().toISOString() }; x.bezug = { renu: e.renu }; x.rechnungsnummer = e.renu; delete x.demoDienst; });
+      // Fahrtenbuch nur, solange der Dienst laeuft und der Fall darin liegt -- sonst kaeme eine Rueckfrage nach dem Dienst
+      const ld = liveDienstAktiv(), fe = ld && liveDienstFenster(ld), t = Date.parse(f.zeitstempel); if(fe && t >= fe.von.getTime() && t <= fe.bis.getTime()) await fahrtenbuchAusRechnung(fall, e, ()=>{});
     }catch(e){ console.warn('Demo: Rechnung im Dienst', e); }
   }
 }
@@ -12733,7 +12736,7 @@ async function uebersichtLaden(token, pfad){
   // Die Rechnungen des laufenden Dienstes entstehen erst beim ersten Oeffnen der Rechnungsverwaltung, sonst stockt der Start auf langsamen Handys.
   if(istDemo() && token !== demoBauToken){
     if(!demoBau){ demoBauToken = token + '#demo'; demoBau = demoOffeneAnpassen(demoBauToken, basis); }
-    if(demoDienstAn && !demoDienstBau) demoDienstBau = demoBau.then(()=> demoDienstRechnungen(demoBauToken)).then(()=>{ demoOffenFertig = false; return demoOffeneAnpassen(demoBauToken, basis); });
+    if(demoDienstAn === true && !demoDienstBau) demoDienstBau = demoBau.then(()=> demoDienstRechnungen(demoBauToken)).then(()=>{ demoOffenFertig = false; return demoOffeneAnpassen(demoBauToken, basis); });
     await (demoDienstBau || demoBau);
   }
   // Excel bei Microsoft braucht beim ersten Zugriff manchmal sehr lange oder
@@ -15441,6 +15444,7 @@ function betaOffenAnzahl(){
     if(!f) return;
     const ablage = betaFallAblage(f);
     if(ablage && ablage !== zk) return; // Fall der anderen Ablage
+    if(f.demoDienst && !f.uploadFehler && istDemo()) return;
     if(!f.hochgeladen || f.hochgeladen.ziel !== zk || f.uploadFehler) n++;
   }));
   return n;
@@ -17129,7 +17133,7 @@ function betaGesamtZeichnen(suchtext, ziel){
       // wieder kurz unter "Noch nicht hochgeladen" erscheint
       if(!hochgeladenHier && zeileMitPdf) nachtragen.push({ art: f.art, zs: f.zeitstempel, renu: q });
     }
-    else if(f.hochgeladen && f.hochgeladen.demo && istDemo()) { /* Demo: Rechnung entsteht gerade */ }
+    else if(f.demoDienst && !f.uploadFehler && istDemo()) { /* Demo: Rechnung entsteht gerade */ }
     else if(!ana && hochgeladenHier) { /* hochgeladen -- erscheint, sobald die Uebersicht geladen ist */ }
     else offen.push(f);
   });
@@ -33946,7 +33950,8 @@ function ansichtMaske(art, korrekturIdx, vorbelegt){
     if(!norm){ feldWarnung(id, ''); return; }
     const jahr = +norm.split('.')[2];
     const aktJahr = new Date().getFullYear();
-    if(jahr===aktJahr){ feldWarnung(id, ''); return; }
+    const her = Date.now() - alsDatum(norm).getTime();
+    if(jahr===aktJahr || (her >= 0 && her < 183 * 864e5)){ feldWarnung(id, ''); return; }   // letztes halbes Jahr ist in Ordnung (Dezember-Faelle im Januar)
     feldWarnung(id, `${bezeichnung}: Jahr ${jahr} weicht vom aktuellen Jahr (${aktJahr}) ab.
       <div class="aktionen">
         <button data-akt="korrigieren">Auf ${aktJahr} korrigieren</button>
@@ -34385,7 +34390,7 @@ function dzFormatieren(typ, t){
     if(/^\d{3,4}$/.test(t)) return d.padStart(4, '0').slice(0, 2) + ':' + d.padStart(4, '0').slice(2); if(/^\d{1,2}$/.test(t)) return t.padStart(2, '0') + ':00'; return t; }
   if(/^\d{8}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + d.slice(4);
   if(/^\d{6}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.20' + d.slice(4);
-  if(/^\d{4}$/.test(t)) return d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + new Date().getFullYear();
+  if(/^\d{4}$/.test(t)) return normalisiereDatum(d.slice(0, 2) + '.' + d.slice(2, 4)) || d.slice(0, 2) + '.' + d.slice(2, 4) + '.' + new Date().getFullYear();   // im Januar „2712“: Vorjahr
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(t); if(m) return String(m[1]).padStart(2, '0') + '.' + String(m[2]).padStart(2, '0') + '.' + (m[3].length === 2 ? '20' + m[3] : m[3]);
   return t;
 }
@@ -36069,7 +36074,7 @@ const Speicher = (()=>{
       if(art === 'ls') Object.assign(w, { txtSterbedatum: de(t), txtTodeszeit: hm(new Date(t.getTime() - 40 * 60000)) });
       f.zeitstempel = t.toISOString();
       // Wunsch 01.01.2027: in der Demo nichts unter „Noch nicht erstellt“ -- die Rechnungen entstehen beim ersten Oeffnen der Uebersicht (demoDienstRechnungen)
-      if(offen) f.hochgeladen = { renu: '', ziel: 'echt', am: t.toISOString(), demo: true };
+      if(offen) f.demoDienst = true;
       else {
         const [nn, vn] = name.split(',').map(x=> x.trim()), renu = (nn[0] + (vn || 'X')[0]).toUpperCase() + String(t.getFullYear()).slice(2) + z2(t.getMonth() + 1) + z2(t.getDate()) + '-' + String(++renuNr).padStart(3, '0');
         f.rechnungsnummer = renu; f.hochgeladen = { renu, ziel: 'echt', am: new Date(t.getTime() + 25 * 60000).toISOString() };

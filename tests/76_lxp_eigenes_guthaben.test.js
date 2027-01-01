@@ -4,7 +4,7 @@ const { geraet, oeffnen } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
   const B = process.env.BILDER;
   const p = await geraet(browser, basis, { demo: true });
-  await oeffnen(p, basis); await p.waitForTimeout(800);
+  await oeffnen(p, basis); await p.waitForTimeout(800); await p.evaluate(()=>{ demoDienstAn = 'aus'; });
   const anfragen = [];
   await p.exposeFunction('_merk', (u, b)=> anfragen.push({ u, b }));
   await p.evaluate(()=>{

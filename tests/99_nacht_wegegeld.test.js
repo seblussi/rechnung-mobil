@@ -1,7 +1,7 @@
 // Fehler bis 26.12.2026: Nacht-Wegegeld 19 bis 7 statt 20 bis 8 Uhr. Die Rechnungsverwaltung zeigt betroffene Rechnungen mit Betrag, ändert aber nichts.
 const { geraet, oeffnen, appLaeuft } = require('./hilfe');
 module.exports = async ({ browser, basis, pr })=>{
-  const p = await geraet(browser, basis, { demo: true }), Z = process.env.ZIEL; await p.setViewportSize({ width: 390, height: 844 }); await oeffnen(p, basis); await appLaeuft(p); await p.waitForTimeout(1200);
+  const p = await geraet(browser, basis, { demo: true }), Z = process.env.ZIEL; await p.setViewportSize({ width: 390, height: 844 }); await oeffnen(p, basis); await appLaeuft(p); await p.evaluate(()=>{ demoDienstAn = 'aus'; LS.set('seitenhilfe', false); }); await p.waitForTimeout(1200);
   await p.evaluate(async ()=>{ LS.set('seitenhilfe', false); document.querySelectorAll('.beta-overlay.aktiv').forEach((o)=> o.classList.remove('aktiv'));
     const ziel = betaZiel(), z = (nr, a, zeit, pos, renu)=>{ const v = new Array(30).fill(''); Object.assign(v, { 0: a, 1: '03.12.2026', 2: zeit, 5: 'Muster', 6: 'Eva', 15: 100, 16: renu, 17: '04.12.2026', 20: 'POS:' + pos + ' | KM:8' }); return { nr, v }; };
     const ue = { pfad: 'x', zeilen: [{ nr: 1, v: new Array(30).fill('Kopf') }, z(2, 'L', '19:30', '101,WN10', 'ME-001'), z(3, 'P', 19.25 / 24, '50,F,WN25', 'ME-002'), z(4, 'L', '07:15', '101,F,WT5', 'ME-003'), z(5, 'L', '20:10', '101,F,WN10', 'ME-004'), z(6, 'P', '12:00', '50,WT10', 'ME-005'), z(7, 'L', '19:10', '101,REISE', 'ME-006')] };
